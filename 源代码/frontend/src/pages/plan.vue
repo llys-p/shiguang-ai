@@ -50,6 +50,7 @@
         </view>
         <view v-if="!meal.entries.length" class="meta empty">待安排</view>
         <view v-for="entry in meal.entries" :key="entry.key" class="entry">
+          <image v-if="recipePhoto(entry.detail.dish.id, entry.detail.dish.title)" class="entry-photo" :src="recipePhoto(entry.detail.dish.id, entry.detail.dish.title).src" mode="aspectFill" lazy-load @click="openDetail(entry.key)" />
           <button class="entry-recipe" @click="openDetail(entry.key)">
             <view class="entry-title">{{ entry.detail.dish.title }} <text class="entry-arrow">›</text></view>
             <view v-if="entry.conflict.length" class="conflict">含忌口：{{ entry.conflict.join('、') }}</view>
@@ -95,6 +96,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api, getProfile, go } from '../kitchen'
+import { recipePhoto } from '../recipe-photos'
 import { removeGuestPlan, syncGuestPlans } from '../guest-plan'
 import { markCooked, readHousehold, shoppingNeeds } from '../household'
 import { effectiveGoal } from '../goal-periods'
@@ -377,6 +379,7 @@ onShow(() => {
 .meal-count { margin-left: 10rpx; color: #819080; font-size: 21rpx }
 .empty { margin-top: 10rpx }
 .entry { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: 8rpx; margin-top: 9rpx; padding: 8rpx 0 0; border-top: 1px solid #ebece2 }
+.entry-photo { width: 100rpx; height: 100rpx; flex: none; border-radius: 12rpx }
 .entry-recipe { min-width: 0; flex: 1; margin: 0; padding: 4rpx 0; text-align: left; background: transparent; color: #254c38; font: inherit; line-height: 1.35 }
 .entry-title { overflow: hidden; font-weight: 650; font-size: 27rpx; white-space: nowrap; text-overflow: ellipsis }
 .entry-arrow { color: #7b8c7f }

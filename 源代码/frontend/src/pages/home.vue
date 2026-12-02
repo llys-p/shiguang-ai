@@ -18,6 +18,7 @@
     <view class="card today-card">
       <view class="row card-head"><text class="section first">今天的三餐</text><text class="meta">{{ todayDone }}/{{ plannedToday }} 已吃</text></view>
       <view v-for="meal in mealRows" :key="meal.id" class="meal-row" @click="openPlan">
+        <image v-if="meal.photo" class="meal-photo" :src="meal.photo.src" mode="aspectFill" lazy-load />
         <view class="meal-main">
           <text class="meal-name">{{ meal.label }}</text>
           <text class="meta">{{ meal.detail }}</text>
@@ -48,6 +49,7 @@
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { go } from '../kitchen'
+import { recipePhoto } from '../recipe-photos'
 import { effectiveGoal } from '../goal-periods'
 import { getPlanEntries, planMeals, todayDate } from '../meal-plan'
 import { readActualMeals } from '../progress'
@@ -80,7 +82,7 @@ const mealRows = computed(() => planMeals.map((meal) => {
   const detail = rows.length
     ? rows.map((entry) => entry.detail.dish.title).join('、')
     : diaryRows.length ? '已手动记录：' + diaryRows.map((food) => food.name).join('、') : '还没有安排'
-  return { id: meal.id, label: meal.label, status, detail }
+  return { id: meal.id, label: meal.label, status, detail, photo: rows.length ? recipePhoto(rows[0].detail.dish.id, rows[0].detail.dish.title) : null }
 }))
 const plannedToday = computed(() => todayEntries.value.length)
 const todayDone = computed(() => todayEntries.value.filter((entry) => eaten.value.some((row) => row.key === entry.key)).length)
@@ -126,6 +128,7 @@ onShow(() => {
 .card-head { align-items: baseline }
 .first { margin-top: 0 }
 .meal-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 16rpx 0; border-top: 1px solid #ebece2 }
+.meal-photo { width: 88rpx; height: 88rpx; flex: none; border-radius: 12rpx }
 .meal-main { min-width: 0 }
 .meal-name { font-weight: 650; margin-right: 12rpx }
 .meal-status { flex: none; font-size: 24rpx; padding: 4rpx 14rpx; border-radius: 20rpx; background: #efeadd; color: #655434 }

@@ -211,7 +211,7 @@ const videoTutorial = computed(() =>
   !isSnapshot.value && sourceLink.value ? recipeVideoTutorial(detail.value?.dish?.id) : null,
 )
 const videoLink = computed(() => tutorialUrl(videoTutorial.value?.url))
-const photo = computed(() => !isSnapshot.value ? recipePhoto(detail.value?.dish?.id, detail.value?.dish?.title) : null)
+const photo = computed(() => recipePhoto(detail.value?.dish?.id, detail.value?.dish?.title))
 function openPhotoSource() {
   if (!photo.value) return
   // #ifdef H5
