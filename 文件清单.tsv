@@ -1,10 +1,10 @@
+.gitattributes	337
 .gitignore	102
 启动食光AI.cmd	114
-启动食光AI.ps1	2708
-使用说明.md	1938
+启动食光AI.ps1	3061
+使用说明.md	2112
 停止食光AI.cmd	113
 停止食光AI.ps1	829
-文件清单.tsv	47515
 项目材料\实验报告-食光AI-图文完善稿.docx	553607
 项目材料\食光_AI——智能菜谱推荐系统（答辩修改版）.pptx	21760216
 项目材料\图\小程序预览图\08_推荐结果页原型_新增.png	157183
@@ -824,6 +824,6 @@
 运行程序\runtime\lib\tzdb.dat	103988
 运行程序\runtime\lib\tzmappings	16304
 运行程序\runtime\release	1096
-README.md	933
-Start-Share.ps1	2708
+README.md	1193
+Start-Share.ps1	3061
 Stop-Share.ps1	829

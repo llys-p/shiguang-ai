@@ -3,13 +3,18 @@ $root = $PSScriptRoot
 $java = Join-Path $root '运行程序\runtime\bin\java.exe'
 $jar = Join-Path $root '运行程序\backend\kitchen-0.1.0.jar'
 $html = Join-Path $root '运行程序\frontend\h5\index.html'
+$modules = Join-Path $root '运行程序\runtime\lib\modules'
 $state = Join-Path $root '.run'
 $pidFile = Join-Path $state 'service.pid'
 $portFile = Join-Path $state 'service.port'
 
 if (-not (Test-Path -LiteralPath $java) -or -not (Test-Path -LiteralPath $jar) -or
-    -not (Test-Path -LiteralPath $html)) {
+    -not (Test-Path -LiteralPath $html) -or -not (Test-Path -LiteralPath $modules)) {
     throw '运行文件不完整，请重新解压整个共享文件夹。'
+}
+if ((Get-Item -LiteralPath $jar).Length -lt 1000000 -or
+    (Get-Item -LiteralPath $modules).Length -lt 1000000) {
+    throw '运行文件尚未完整下载。请安装 Git LFS 后执行 git lfs pull；GitHub 默认 ZIP 只含大文件指针。'
 }
 New-Item -ItemType Directory -Force -Path $state | Out-Null
 

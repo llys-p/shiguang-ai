@@ -4,9 +4,19 @@
 
 ## 组员快速启动
 
-1. 在 GitHub 页面点 **Code → Download ZIP**，解压后进入文件夹；也可以用 `git clone` 获取。
+1. 在 Windows 上准备 **Git 和 Git LFS**，打开 PowerShell 执行：
+
+   ```powershell
+   git lfs install
+   git clone https://github.com/llys-p/shiguang-ai.git
+   cd shiguang-ai
+   git lfs pull
+   ```
+
 2. 双击 [`启动食光AI.cmd`](启动食光AI.cmd)。浏览器会自动打开本机地址。
 3. 结束时双击 [`停止食光AI.cmd`](停止食光AI.cmd)。
+
+GitHub 的 **Code → Download ZIP** 默认只包含大文件指针，缺少运行所需的 Java 和后端程序；请按上面的克隆步骤获取完整文件。
 
 不需要预装 Java、Maven、Node.js 或 MySQL。详细说明见 [`使用说明.md`](使用说明.md)。
 
