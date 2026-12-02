@@ -1,0 +1,9 @@
+/.run/
+/data-local/
+*.log
+**/.env
+**/.env.local
+**/node_modules/
+**/target/
+**/dist/
+**/test-results/

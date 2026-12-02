@@ -1,0 +1,15 @@
+{
+  "component": true,
+  "usingComponents": {
+    "reasoning-summary": "./ReasoningSummary",
+    "profile-snapshot": "./ProfileSnapshot",
+    "recipe-recommendations": "./RecipeRecommendations",
+    "meal-plan-preview": "./MealPlanPreview",
+    "shopping-list": "./ShoppingList",
+    "inventory-preview": "./InventoryPreview",
+    "preference-preview": "./PreferencePreview",
+    "goal-preview": "./GoalPreview",
+    "action-confirmation": "./ActionConfirmation",
+    "unsupported-block": "./UnsupportedBlock"
+  }
+}

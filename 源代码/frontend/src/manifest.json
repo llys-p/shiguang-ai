@@ -1,0 +1,21 @@
+{
+  "name": "食光AI",
+  "appid": "",
+  "description": "按手边的食材搭配家常菜",
+  "versionName": "0.1.0",
+  "versionCode": "10",
+  "vueVersion": "3",
+  "mp-weixin": {
+    "appid": "touristappid",
+    "setting": {
+      "urlCheck": false
+    },
+    "usingComponents": true
+  },
+  "uniStatistics": {
+    "enable": false
+  },
+  "h5": {
+    "title": "食光AI"
+  }
+}

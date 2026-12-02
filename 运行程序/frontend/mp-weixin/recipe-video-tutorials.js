@@ -1,0 +1,1 @@
+"use strict";const t={28:{title:"紫菜蛋花汤视频教程",author:"超子美食",url:"https://www.bilibili.com/video/BV1ct4y1H7sh/"},30:{title:"酸辣土豆丝视频教程",author:"美食强",url:"https://www.bilibili.com/video/BV16Z4y1r7MT/"}};exports.recipeVideoTutorial=function(i){return t[i]||null};

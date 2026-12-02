@@ -1,0 +1,66 @@
+{
+  "pages": [
+    "pages/home",
+    "pages/select",
+    "pages/results",
+    "pages/detail",
+    "pages/library",
+    "pages/profile",
+    "pages/plan",
+    "pages/personal",
+    "pages/dashboard",
+    "pages/pantry",
+    "pages/ai-meal",
+    "pages/ai-workbench",
+    "pages/recipe-editor",
+    "pages/record",
+    "pages/goal",
+    "pages/roles",
+    "pages/settings",
+    "pages/api-settings"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#f7f4eb",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f7f4eb"
+  },
+  "tabBar": {
+    "color": "#68746b",
+    "selectedColor": "#254c38",
+    "backgroundColor": "#fffdf6",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/home",
+        "text": "今日",
+        "iconPath": "static/tab-icons/today-normal.png",
+        "selectedIconPath": "static/tab-icons/today-selected.png"
+      },
+      {
+        "pagePath": "pages/plan",
+        "text": "计划",
+        "iconPath": "static/tab-icons/plan-normal.png",
+        "selectedIconPath": "static/tab-icons/plan-selected.png"
+      },
+      {
+        "pagePath": "pages/ai-workbench",
+        "text": "AI智能推荐",
+        "iconPath": "static/tab-icons/ai-normal.png",
+        "selectedIconPath": "static/tab-icons/ai-selected.png"
+      },
+      {
+        "pagePath": "pages/pantry",
+        "text": "冰箱",
+        "iconPath": "static/tab-icons/fridge-normal.png",
+        "selectedIconPath": "static/tab-icons/fridge-selected.png"
+      },
+      {
+        "pagePath": "pages/personal",
+        "text": "我的",
+        "iconPath": "static/tab-icons/personal-normal.png",
+        "selectedIconPath": "static/tab-icons/personal-selected.png"
+      }
+    ]
+  },
+  "usingComponents": {}
+}

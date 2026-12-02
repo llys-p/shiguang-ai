@@ -1,0 +1,58 @@
+const { test, expect } = require('@playwright/test')
+
+async function stock(page, name, count) {
+  const search = page.locator('.search input')
+  await search.fill(name)
+  const add = page.getByText(new RegExp(`＋ ${name} · 1`)).first()
+  for (let i = 0; i < count; i++) await add.click()
+}
+async function expand(page, label) {
+  const head = page.locator('.group-head:visible').filter({ hasText: label })
+  if (await head.count()) {
+    const text = await head.first().innerText()
+    if (text.includes('展开')) await head.first().click()
+  }
+}
+
+test('按个和根登记库存，计划采购与做饭后扣除同一份库存', async ({ page }) => {
+  await page.goto('/index.html')
+  await page.getByText('冰箱', { exact: true }).last().click()
+  await stock(page, '鸡蛋', 4)
+  await stock(page, '西葫芦', 1)
+  await expand(page, '蛋、豆、肉和海鲜')
+  await expand(page, '蔬菜')
+  await expect(page.locator('.stock-row').filter({ hasText: '鸡蛋' })).toContainText('约4个')
+  await expect(page.locator('.stock-row').filter({ hasText: '西葫芦' })).toContainText('约1根')
+
+  await page.getByText('用冰箱食材找菜谱', { exact: true }).click()
+  await page.getByText('查看推荐', { exact: true }).click()
+  await page.locator('.card:visible').filter({ hasText: '西葫芦炒蛋' }).click()
+  await page.getByText('加入饮食计划', { exact: true }).click()
+  await page.getByText('保存安排', { exact: true }).click()
+  await expect(page.getByText('已加入饮食计划。', { exact: true })).toBeVisible()
+  await page.getByText('查看饮食计划', { exact: true }).click()
+
+  await page.getByText('冰箱', { exact: true }).last().click()
+  await expect(page.getByText('需买 100 克 · 已买', { exact: true })).toBeVisible()
+  await page.getByText('需买 100 克 · 已买', { exact: true }).click()
+  await expect(page.getByText('冰箱食材够用', { exact: false })).toBeVisible()
+
+  await page.getByText('计划', { exact: true }).last().click()
+  await page.locator('.entry:visible').getByText('做', { exact: true }).click()
+  await expect(page.getByText('已做', { exact: true })).toBeVisible()
+  const household = await page.evaluate(() => JSON.parse(localStorage.getItem('sg.household')).data)
+  expect(household.stock).toMatchObject({ 2: 0, 3: 0 })
+  await page.getByText('冰箱', { exact: true }).last().click()
+  await expand(page, '蔬菜')
+  await expect(page.locator('.stock-row').filter({ hasText: '西葫芦' })).toHaveCount(0)
+})
+
+test('冰箱推荐按人数核对用量，一根西葫芦不会误判为备齐', async ({ page }) => {
+  await page.goto('/index.html')
+  await page.getByText('冰箱', { exact: true }).last().click()
+  await stock(page, '鸡蛋', 4)
+  await stock(page, '西葫芦', 1)
+  await page.getByText('用冰箱食材找菜谱', { exact: true }).click()
+  await page.getByText('查看推荐', { exact: true }).click()
+  await expect(page.locator('.card:visible').filter({ hasText: '西葫芦炒蛋' })).toContainText('缺 100 克')
+})

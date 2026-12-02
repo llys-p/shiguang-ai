@@ -1,0 +1,131 @@
+{
+  "pages": [
+    {
+      "path": "pages/home",
+      "style": {
+        "navigationBarTitleText": "食光 AI"
+      }
+    },
+    {
+      "path": "pages/select",
+      "style": {
+        "navigationBarTitleText": "搭配食材"
+      }
+    },
+    {
+      "path": "pages/results",
+      "style": {
+        "navigationBarTitleText": "推荐结果"
+      }
+    },
+    {
+      "path": "pages/detail",
+      "style": {
+        "navigationBarTitleText": "菜谱详情"
+      }
+    },
+    {
+      "path": "pages/library",
+      "style": {
+        "navigationBarTitleText": "我的菜谱"
+      }
+    },
+    {
+      "path": "pages/profile",
+      "style": {
+        "navigationBarTitleText": "饮食画像"
+      }
+    },
+    {
+      "path": "pages/plan",
+      "style": {
+        "navigationBarTitleText": "每周饮食计划"
+      }
+    },
+    {
+      "path": "pages/personal",
+      "style": {
+        "navigationBarTitleText": "个人面板"
+      }
+    },
+    {
+      "path": "pages/dashboard",
+      "style": {
+        "navigationBarTitleText": "饮食管理周报"
+      }
+    },
+    {
+      "path": "pages/pantry",
+      "style": {
+        "navigationBarTitleText": "我的冰箱"
+      }
+    },
+    {
+      "path": "pages/ai-meal",
+      "style": {
+        "navigationBarTitleText": "AI 帮我选菜"
+      }
+    },
+    {
+      "path": "pages/ai-workbench",
+      "style": {
+        "navigationBarTitleText": "食光 AI 工作台",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/recipe-editor",
+      "style": {
+        "navigationBarTitleText": "自建菜谱"
+      }
+    },
+    {
+      "path": "pages/record",
+      "style": {
+        "navigationBarTitleText": "饮食与身体记录"
+      }
+    },
+    {
+      "path": "pages/goal",
+      "style": {
+        "navigationBarTitleText": "饮食目标"
+      }
+    },
+    {
+      "path": "pages/roles",
+      "style": {
+        "navigationBarTitleText": "角色档案"
+      }
+    },
+    {
+      "path": "pages/settings",
+      "style": {
+        "navigationBarTitleText": "设置与数据"
+      }
+    },
+    {
+      "path": "pages/api-settings",
+      "style": {
+        "navigationBarTitleText": "API 设置"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarBackgroundColor": "#f7f4eb",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f7f4eb"
+  },
+  "tabBar": {
+    "color": "#68746b",
+    "selectedColor": "#254c38",
+    "backgroundColor": "#fffdf6",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/home", "text": "今日", "iconPath": "static/tab-icons/today-normal.png", "selectedIconPath": "static/tab-icons/today-selected.png" },
+      { "pagePath": "pages/plan", "text": "计划", "iconPath": "static/tab-icons/plan-normal.png", "selectedIconPath": "static/tab-icons/plan-selected.png" },
+      { "pagePath": "pages/ai-workbench", "text": "AI智能推荐", "iconPath": "static/tab-icons/ai-normal.png", "selectedIconPath": "static/tab-icons/ai-selected.png" },
+      { "pagePath": "pages/pantry", "text": "冰箱", "iconPath": "static/tab-icons/fridge-normal.png", "selectedIconPath": "static/tab-icons/fridge-selected.png" },
+      { "pagePath": "pages/personal", "text": "我的", "iconPath": "static/tab-icons/personal-normal.png", "selectedIconPath": "static/tab-icons/personal-selected.png" }
+    ]
+  }
+}

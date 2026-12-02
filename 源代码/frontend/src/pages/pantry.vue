@@ -1,0 +1,266 @@
+<template>
+  <view class="page">
+    <view class="heading">我的冰箱</view>
+    <view v-if="error" class="message">{{ error }}<button v-if="!ready" class="small retry" @click="load">重试</button></view>
+    <template v-if="ready">
+      <view class="card overview">
+        <view class="section first">库存概览</view>
+        <view class="metrics">
+          <view><text class="metric">{{ stockedCount }}</text><view class="meta">种食材</view></view>
+          <view><text class="metric">{{ customCount }}</text><view class="meta">自定义</view></view>
+          <view><text class="metric" :class="{ warn: shopping.length }">{{ shopping.length }}</text><view class="meta">待采购</view></view>
+        </view>
+        <view v-if="priorityRows.length" class="priority">
+          <view class="meta">优先消耗提醒 · 本周计划会用到，先用掉它们</view>
+          <view v-for="item in priorityRows" :key="item.id" class="subline row">
+            <text>{{ item.name }}</text>
+            <text class="meta">计划需 {{ item.grams }} 克 · 冰箱有 {{ item.stock }} 克</text>
+          </view>
+        </view>
+        <view v-else class="meta">本周计划里用到的食材，如果冰箱里还有，会在这里提醒先用掉。</view>
+      </view>
+
+      <view class="card quick-card">
+        <view class="section first">快速添加</view>
+        <input v-model="search" class="search" placeholder="搜食材，如鸡蛋、番茄、菠菜" aria-label="搜索冰箱食材" maxlength="40" />
+        <view class="meta">{{ search.trim() ? '找到这些食材' : '常用食材，点一下添加' }}</view>
+        <view class="chips quick-list">
+          <button v-for="item in suggestions" :key="item.id" class="chip" @click="changeCatalog(item, 1)">＋ {{ item.name }} · 1{{ catalogUnit(item.id).unit }}</button>
+        </view>
+        <view v-if="search.trim() && !suggestions.length" class="meta">目录里没有找到，可以把它作为自己的食材添加。</view>
+        <view v-if="search.trim() && !exactCatalog && (!suggestions.length || existingCustom)" class="custom-add">
+          <view v-if="!existingCustom" class="row"><text class="meta">按什么单位记？</text><picker :range="unitLabels" :value="unitIndex" @change="unitIndex = Number($event.detail.value)"><view class="small">{{ unitLabels[unitIndex] }}　⌄</view></picker></view>
+          <button class="secondary" @click="addCustom">{{ existingCustom ? '再加' : '添加' }}「{{ search.trim() }}」· 1{{ existingCustom ? customUnit(existingCustom.unit).unit : unitLabels[unitIndex] }}</button>
+        </view>
+      </view>
+
+      <view class="section">我的库存 · {{ stockedCount }} 种</view>
+      <view v-if="!stockedCount" class="message">冰箱还是空的。试试上方的常用食材，点一下就能加入。</view>
+      <view v-for="group in stockedGroups" :key="group.id" class="group">
+        <button class="group-head" @click="toggleGroup(group.id)">
+          <text>{{ group.label }} · {{ group.items.length }} 种</text>
+          <text aria-hidden="true">{{ isOpen(group.id) ? '收起 ▲' : '展开 ▼' }}</text>
+        </button>
+        <view v-if="isOpen(group.id)" class="group-body">
+          <view v-for="item in group.items" :key="item.id" class="subline row stock-row">
+            <view class="stock-main"><view>{{ item.name }}</view><view class="meta">{{ displayAmount(household.stock[item.id], catalogUnit(item.id)) }}</view></view>
+            <view class="row controls">
+              <button class="small" :aria-label="'减少' + item.name" @click="changeCatalog(item, -1)">−</button>
+              <button class="small" :aria-label="'增加' + item.name" @click="changeCatalog(item, 1)">＋</button>
+              <button class="small" :aria-label="'移除' + item.name" @click="removeCatalog(item)">移除</button>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view v-if="household.custom.length" class="group">
+        <button class="group-head" @click="toggleGroup('custom')">
+          <text>自己添加的食材 · {{ household.custom.length }} 种</text>
+          <text aria-hidden="true">{{ isOpen('custom') ? '收起 ▲' : '展开 ▼' }}</text>
+        </button>
+        <view v-if="isOpen('custom')" class="group-body">
+          <view v-for="item in household.custom" :key="item.id" class="subline custom-row">
+            <view class="row"><input :value="item.name" class="custom-name" maxlength="40" aria-label="自定义食材名称" @blur="renameCustom(item.id, $event.detail.value)" /><button class="small" @click="removeCustom(item.id)">移除</button></view>
+            <view class="row"><text class="meta">{{ displayAmount(item.grams, customUnit(item.unit)) }}</text><view class="row controls"><button class="small" @click="changeCustom(item, -1)">−</button><button class="small" @click="changeCustom(item, 1)">＋</button></view></view>
+          </view>
+        </view>
+      </view>
+
+      <button class="secondary" @click="showCatalog = !showCatalog">{{ showCatalog ? '收起完整食材库 ▲' : '添加更多食材 · 完整食材库 ▼' }}</button>
+      <view v-if="showCatalog">
+        <view v-for="group in groupedCatalog" :key="group.id" class="group">
+          <button class="group-head" @click="toggleGroup('catalog-' + group.id)">
+            <text>{{ group.label }} · {{ group.items.length }} 种</text>
+            <text aria-hidden="true">{{ isOpen('catalog-' + group.id) ? '收起 ▲' : '展开 ▼' }}</text>
+          </button>
+          <view v-if="isOpen('catalog-' + group.id)" class="chips catalog-chips">
+            <button v-for="item in group.items" :key="item.id" class="chip" @click="changeCatalog(item, 1)">＋ {{ item.name }} · 1{{ catalogUnit(item.id).unit }}</button>
+          </view>
+        </view>
+      </view>
+      <view class="meta note">数量按常见重量估算，大小和包装不同会有差异；计划中的采购克数也只是参考。</view>
+
+      <view class="section">采购清单</view>
+      <view class="card shop-card">
+        <view class="row">
+          <view class="meta">{{ weekLabel }} 的计划与库存对比</view>
+          <button class="small" @click="go('plan?date=' + anchor)">去计划</button>
+        </view>
+        <view v-if="!weekEntries.length" class="message">这一周还没有安排菜，先去计划页安排再回来采购。</view>
+        <view v-else-if="!shopping.length" class="message">冰箱食材够用，暂时不用采购。</view>
+        <view v-for="item in shopping" :key="item.id" class="subline shop-row">
+          <view class="shop-main">
+            <view>{{ item.name }}</view>
+            <view class="meta">计划需 {{ item.grams }} 克 · 冰箱有 {{ item.stock }} 克</view>
+          </view>
+          <button class="small buy" @click="purchased(item)">需买 {{ item.buy }} 克 · 已买</button>
+        </view>
+      </view>
+      <button class="secondary" @click="go('select?pantry=1')">用冰箱食材找菜谱</button>
+    </template>
+  </view>
+</template>
+<script setup>
+import { computed, ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { api, go, toast } from '../kitchen'
+import { addShoppingItem, findCatalogIngredient, ingredientNameKey, newCustomIngredientId, pantryForCatalog, pantryName, readHousehold, replaceStock, shoppingNeeds } from '../household'
+import { groupIngredients } from '../ingredient-groups'
+import { getPlanEntries, planWeekDates, todayDate } from '../meal-plan'
+import { catalogUnit, customUnit, customUnitChoices, displayAmount, stepAmount } from '../pantry-units'
+
+const catalog = ref([]), household = ref({ stock: {}, custom: [], customLinks: {}, cooked: [] })
+const error = ref(''), ready = ref(false), search = ref(''), showCatalog = ref(false), unitIndex = ref(0)
+const openGroups = ref([])
+const anchor = ref(todayDate())
+const unitLabels = customUnitChoices.map(item => item.unit)
+const popular = [2, 1, 21, 9, 11, 18, 4, 8]
+const exactCatalog = computed(() => findCatalogIngredient(search.value.trim(), catalog.value))
+const existingCustom = computed(() => household.value.custom.find(item => ingredientNameKey(item.name) === ingredientNameKey(search.value.trim())))
+const suggestions = computed(() => {
+  const text = search.value.trim()
+  if (!text) return popular.flatMap(id => catalog.value.find(item => item.id === id) || [])
+  return catalog.value.filter(item => item.name.includes(text) || item.id === exactCatalog.value?.id).slice(0, 12)
+})
+const stockedGroups = computed(() => groupIngredients(catalog.value.filter(item => household.value.stock[item.id] > 0)))
+const customCount = computed(() => household.value.custom.filter(item => item.grams > 0).length)
+const stockedCount = computed(() => stockedGroups.value.reduce((count, group) => count + group.items.length, customCount.value))
+const groupedCatalog = computed(() => groupIngredients(catalog.value))
+const weekDates = computed(() => planWeekDates(anchor.value))
+const planEntries = ref([])
+const weekEntries = computed(() => planEntries.value.filter(entry => weekDates.value.includes(entry.date)))
+const shopping = computed(() => {
+  try { return shoppingNeeds(weekEntries.value, household.value).filter(item => item.buy) }
+  catch { return [] }
+})
+const weekIngredients = computed(() => {
+  const totals = new Map()
+  for (const entry of weekEntries.value) {
+    for (const item of entry.detail.ingredients) {
+      const row = totals.get(item.id) || { id: item.id, name: item.name, grams: 0 }
+      row.grams += item.grams
+      totals.set(item.id, row)
+    }
+  }
+  return [...totals.values()]
+})
+const priorityRows = computed(() => weekIngredients.value
+  .map(item => ({ ...item, stock: Math.max(0, household.value.stock[item.id] || 0) }))
+  .filter(item => item.stock > 0))
+const weekLabel = computed(() => {
+  const dates = weekDates.value
+  return Number(dates[0].slice(5, 7)) + '月' + Number(dates[0].slice(8)) + '日 — ' + Number(dates[6].slice(5, 7)) + '月' + Number(dates[6].slice(8)) + '日'
+})
+
+function isOpen(id) { return openGroups.value.includes(id) }
+function toggleGroup(id) {
+  openGroups.value = isOpen(id) ? openGroups.value.filter(value => value !== id) : [...openGroups.value, id]
+}
+
+async function load() {
+  ready.value = false; error.value = ''
+  try {
+    const [items, stored] = await Promise.all([api('/catalog'), Promise.resolve(readHousehold())])
+    catalog.value = items.ingredients
+    const matched = pantryForCatalog(stored, catalog.value)
+    household.value = matched.custom.length !== stored.custom.length
+      ? replaceStock(matched.stock, matched.custom, matched.customLinks) : matched
+    planEntries.value = getPlanEntries()
+    ready.value = true
+  } catch (e) { error.value = e.message }
+}
+function changeCatalog(item, delta) {
+  try {
+    const stock = { ...readHousehold().stock }
+    stock[item.id] = stepAmount(stock[item.id] || 0, catalogUnit(item.id), delta)
+    household.value = replaceStock(stock)
+    error.value = ''
+  } catch (e) { error.value = e.message }
+}
+function removeCatalog(item) {
+  try {
+    const stock = { ...readHousehold().stock }
+    delete stock[item.id]
+    household.value = replaceStock(stock)
+    error.value = ''
+  } catch (e) { error.value = e.message }
+}
+function changeCustom(item, delta) {
+  try {
+    const current = readHousehold()
+    const custom = current.custom.map(row => row.id === item.id
+      ? { ...row, grams: stepAmount(row.grams, customUnit(row.unit), delta) } : row)
+    household.value = replaceStock(current.stock, custom)
+    error.value = ''
+  } catch (e) { error.value = e.message }
+}
+function addCustom() {
+  try {
+    const name = pantryName(search.value)
+    const current = readHousehold()
+    const catalogMatch = findCatalogIngredient(name, catalog.value)
+    if (catalogMatch) { changeCatalog(catalogMatch, 1); return }
+    const unit = unitLabels[unitIndex.value]
+    const existing = current.custom.find(item => ingredientNameKey(item.name) === ingredientNameKey(name))
+    const custom = existing ? current.custom.map(item => item.id === existing.id
+      ? { ...item, grams: stepAmount(item.grams, customUnit(item.unit), 1) } : item)
+      : [...current.custom, { id: newCustomIngredientId(), name, unit, grams: customUnit(unit).grams }]
+    household.value = replaceStock(current.stock, custom)
+    error.value = ''; search.value = ''; toast('已放进冰箱')
+  } catch (e) { error.value = e.message }
+}
+function renameCustom(id, value) {
+  try {
+    const name = pantryName(value)
+    const current = readHousehold()
+    household.value = replaceStock(current.stock, current.custom.map(item => item.id === id ? { ...item, name } : item))
+    error.value = ''
+  } catch (e) { error.value = e.message; household.value = readHousehold() }
+}
+function removeCustom(id) {
+  try {
+    const current = readHousehold()
+    household.value = replaceStock(current.stock, current.custom.filter(item => item.id !== id))
+    error.value = ''
+  } catch (e) { error.value = e.message }
+}
+function purchased(item) {
+  try {
+    household.value = addShoppingItem(item)
+    error.value = ''
+    toast('已补入冰箱 ' + item.name)
+  } catch (e) { error.value = e.message }
+}
+onLoad((params) => {
+  if (params?.week && /^\d{4}-\d{2}-\d{2}$/.test(params.week)) anchor.value = params.week
+})
+onShow(load)
+</script>
+<style scoped>
+.overview { padding: 22rpx 24rpx }
+.overview .first { margin-top: 0 }
+.metrics { display: flex; justify-content: space-between; gap: 12rpx; margin: 16rpx 0 8rpx }
+.metrics > view { flex: 1; text-align: center }
+.metric { color: #254c38; font-size: 38rpx; font-weight: 700 }
+.metric.warn { color: #a74b28 }
+.priority { margin-top: 10rpx }
+.quick-card { margin-top: 22rpx }
+.search { box-sizing: border-box; width: 100%; min-height: 80rpx; margin: 16rpx 0; padding: 16rpx; border-radius: 12rpx; background: #f2f1e7 }
+.quick-list { margin: 14rpx 0 }
+.custom-add { margin-top: 20rpx }
+.group { margin: 12rpx 0 }
+.group-head { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #fffdf6; border: 1px solid #dedfcf; border-radius: 16rpx; padding: 20rpx 24rpx; color: #254c38; font: inherit; font-weight: 650; font-size: 30rpx; line-height: 1.4 }
+.group-body { margin-top: 6rpx; padding: 0 6rpx }
+.stock-row { gap: 12rpx }
+.stock-main { min-width: 0; flex: 1 }
+.controls { flex: none; gap: 8rpx; flex-wrap: wrap }
+.controls button { min-width: 58rpx }
+.custom-row { margin: 14rpx 0 }
+.custom-name { flex: 1; min-width: 0; padding: 10rpx; border-radius: 8rpx; background: #f2f1e7 }
+.catalog-chips { margin: 10rpx 0 6rpx }
+.note { margin: 24rpx 0 }
+.shop-card { padding: 22rpx 24rpx }
+.shop-row { display: flex; align-items: center; justify-content: space-between; gap: 12rpx }
+.shop-main { min-width: 0; flex: 1 }
+.buy { flex: none; font-size: 24rpx; padding: 10rpx 16rpx }
+.retry { margin-left: 10rpx }
+</style>

@@ -1,0 +1,378 @@
+<template>
+  <view class="page">
+    <view v-if="loading" class="message">正在打开菜谱…</view>
+    <view v-else-if="!detail" class="message">
+      {{ error }}
+      <button class="small" @click="load">重试</button>
+    </view>
+    <template v-else>
+      <view class="meta">
+        {{
+          planKey ? '计划中的菜谱' : customKey ? '我的自定义菜谱' : '家常菜谱'
+        }}
+        · {{ detail.servings }} 人份
+      </view>
+      <view class="heading">{{ detail.dish.title }}</view>
+      <view class="copy">{{ detail.dish.intro }}</view>
+      <view class="meta">
+        {{ detail.dish.minutes }} 分钟 ·
+        {{ detail.tools.map((t) => t.name).join('、') || '厨具未指定' }}
+      </view>
+      <view v-if="!isSnapshot" class="serving-control">
+        <text>按人数调整食材</text>
+        <button class="small" :disabled="loading || detail.servings <= 1" @click="changeServings(-1)">−</button>
+        <text>{{ detail.servings }} 人</text>
+        <button class="small" :disabled="loading || detail.servings >= 12" @click="changeServings(1)">＋</button>
+      </view>
+      <view v-if="conflict.length" class="message">
+        含本餐忌口食材：{{ conflict.join('、') }}
+      </view>
+      <view class="section">食材准备与冰箱核对</view>
+      <view
+        v-for="line in detail.ingredients"
+        :key="line.id"
+        class="subline row"
+      >
+        <view><text>{{ line.name }}　{{ line.grams }} 克</text><view class="stock-note" :class="{ short: stockFor(line.id) < line.grams }">{{ stockFor(line.id) >= line.grams ? '冰箱够用' : '冰箱有 ' + stockFor(line.id) + ' 克 · 还缺 ' + (line.grams - stockFor(line.id)) + ' 克' }}</view></view>
+        <button
+          v-if="!isSnapshot && !detail.flavorExtras?.some(extra => extra.id === line.id)"
+          class="small"
+          :disabled="busy"
+          @click="suggest(line)"
+        >
+          换食材
+        </button>
+      </view>
+      <view class="meta">油、盐和水按步骤酌量使用。</view>
+      <view v-if="detail.sourceNote" class="meta">步骤中提到的其它可选调味品请自行准备，暂不计入冰箱库存与采购清单。</view>
+      <view class="meta">库存取自当前设备的家庭冰箱；没有登记的食材显示为 0 克，实际下厨前请核对。</view>
+      <view class="card tutorial-note">
+        <view class="title">烹饪前准备</view>
+        <view class="copy">{{ guidance?.prep || detail.steps?.[0] || '先核对食材和厨具，洗净食材，再按步骤切配。' }}</view>
+      </view>
+      <view v-if="detail.flavorTips?.length" class="card">
+        <view class="title">按这餐口味调整</view>
+        <view v-for="(tip, index) in detail.flavorTips" :key="index" class="copy">{{ tip }}</view>
+      </view>
+      <view v-if="busy" class="message">正在为{{ swapping }}搭配替代食材…</view>
+      <view v-if="error" class="message">{{ error }}</view>
+      <view v-if="offer" class="card">
+        <view class="accent">{{ offer.source }}</view>
+        <view class="title">{{ offer.preview.dish.title }}</view>
+        <view class="copy">{{ offer.note }}</view>
+        <view class="meta">
+          调整后：{{
+            offer.preview.ingredients
+              .map((i) => i.name + ' ' + i.grams + ' 克')
+              .join('、')
+          }}
+        </view>
+        <button class="small" @click="editing = !editing">
+          {{ editing ? '收起编辑' : '编辑名称和做法' }}
+        </button>
+        <view v-if="editing">
+          <view class="meta">菜谱名称</view>
+          <input
+            v-model="offer.preview.dish.title"
+            class="field"
+            maxlength="40"
+            placeholder="给这道菜起个名字"
+          />
+          <view v-for="(_, i) in offer.preview.steps" :key="i">
+            <view class="meta">步骤 {{ i + 1 }}</view>
+            <textarea
+              v-model="offer.preview.steps[i]"
+              class="field instruction"
+              auto-height
+              maxlength="300"
+            />
+          </view>
+        </view>
+        <view
+          v-else
+          v-for="(s, i) in offer.preview.steps"
+          :key="i"
+          class="step"
+        >
+          <text class="num">{{ i + 1 }}</text>
+          {{ s }}
+        </view>
+        <button class="primary" @click="confirm">确认保存为自定义菜谱</button>
+        <button class="secondary" @click="offer = null">取消</button>
+      </view>
+      <view class="section">烹饪步骤</view>
+      <view v-for="(step, i) in detail.steps" :key="i" class="step">
+        <text class="num">{{ i + 1 }}</text>
+        {{ step }}
+      </view>
+      <view v-if="guidance" class="card tutorial-note">
+        <view class="title">火候与口感技巧</view><view class="copy">{{ guidance.tip }}</view>
+        <view class="title sub-title">常见失误与补救</view><view class="copy">{{ guidance.fix }}</view>
+        <view class="title sub-title">保存与重新加热</view><view class="copy">{{ guidance.storage }}</view>
+      </view>
+      <view v-if="safetyNote" class="card tutorial-note"><view class="title">熟透与食品安全</view><view class="copy">{{ safetyNote }}</view></view>
+      <view class="meta">本页尚无经过份量核算的热量、三大营养素及费用；原文估值仅在下方单独展示，不计入饮食记录。</view>
+      <view v-if="sourceLink" class="card">
+        <view class="title">原文教程与来源</view>
+        <view class="meta">来源 · {{ detail.tutorial.platform }}</view>
+        <view v-if="detail.tutorial.author" class="meta">
+          作者 · {{ detail.tutorial.author }}
+        </view>
+        <view v-if="detail.sourceNote" class="copy">本项目整理说明：{{ detail.sourceNote }}</view>
+        <!-- #ifdef H5 -->
+        <button class="small" @click="openTutorial">打开原教程</button>
+        <!-- #endif -->
+        <button class="small" @click="copyTutorial">复制教程链接</button>
+      </view>
+      <view v-if="videoLink" class="card">
+        <view class="title">同名菜视频参考</view>
+        <view class="copy">{{ videoTutorial.title }} · {{ videoTutorial.author }}</view>
+        <view class="meta">独立视频教程，做法和用量可能与本页不同；以本页食材清单和步骤安排计划。</view>
+        <!-- #ifdef H5 -->
+        <button class="small" @click="openVideo">打开视频教程</button>
+        <!-- #endif -->
+        <button class="small" @click="copyVideo">复制视频链接</button>
+      </view>
+      <view v-if="detail.sourceCalories" class="card">
+        <view class="title">原文热量参考</view>
+        <view class="copy">{{ detail.sourceCalories }}</view>
+        <view class="meta">来源原文的预估值，未核对份量和计算方法；不计入饮食记录或目标计算。</view>
+      </view>
+      <PlanRecipe
+        :detail="detail"
+        :blocked="conflict.length > 0"
+        :initial-date="planDate"
+        :initial-meal="planMeal"
+      />
+      <button
+        v-if="authored"
+        class="secondary"
+        @click="go('recipe-editor?key=' + encodeURIComponent(customKey))"
+      >
+        编辑菜谱
+      </button>
+      <button v-if="!isSnapshot" class="secondary" @click="favorite">
+        {{ starred ? '取消收藏' : '收藏菜谱' }}
+      </button>
+      <button class="small" @click="go('library')">打开我的菜谱</button>
+    </template>
+  </view>
+</template>
+<script setup>
+import { ref, computed } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import PlanRecipe from '../components/PlanRecipe.vue'
+import { recipeVideoTutorial } from '../recipe-video-tutorials'
+import { tutorialGuidance } from '../recipe-tutorial-guidance'
+import { readHousehold } from '../household'
+import { getPlannedDetail } from '../meal-plan'
+import {
+  api,
+  go,
+  selection,
+  library,
+  toggleFavorite,
+  saveCustom,
+  tutorialUrl,
+  toast,
+} from '../kitchen'
+const detail = ref(null),
+  offer = ref(null),
+  loading = ref(true),
+  busy = ref(false),
+  error = ref(''),
+  starred = ref(false),
+  swapping = ref('')
+const customKey = ref(''),
+  planKey = ref(''),
+  planDate = ref(''),
+  planMeal = ref(''),
+  authored = ref(false),
+  editing = ref(false),
+  q = ref(null)
+const pendingFlavorTips = ref([]), pendingFlavorExtras = ref([])
+const stock = ref({})
+const isSnapshot = computed(() => Boolean(planKey.value || customKey.value))
+const guidance = computed(() => tutorialGuidance(detail.value?.dish?.id))
+const safetyNote = computed(() => {
+  const names = detail.value?.ingredients?.map(line => line.name).join('、') || ''
+  if (/鸡胸肉|鸡肉/.test(names)) return '鸡肉中心须达到 74°C；只看表面颜色不足以判断。接触生鸡肉的刀具和案板要清洗后再处理熟食。'
+  if (/鸡蛋/.test(names)) return '鸡蛋要煮至蛋白和蛋黄凝固；混合蛋料理中心达到 71°C。剩菜应在做熟后 2 小时内冷藏，再食用时充分加热。'
+  return guidance.value ? '剩菜应在做熟后 2 小时内放入冰箱冷藏；再次食用时充分加热。' : ''
+})
+const sourceLink = computed(() => tutorialUrl(detail.value?.tutorial?.url))
+const videoTutorial = computed(() =>
+  !isSnapshot.value && sourceLink.value ? recipeVideoTutorial(detail.value?.dish?.id) : null,
+)
+const videoLink = computed(() => tutorialUrl(videoTutorial.value?.url))
+let id, servings
+const conflict = computed(
+  () =>
+    detail.value?.ingredients
+      .filter((i) => q.value.avoid.includes(i.id))
+      .map((i) => i.name) || [],
+)
+function refreshStar() {
+  starred.value = library().favorites.some((d) => d.dish.id === id)
+}
+function stockFor(ingredientId) { return Math.max(0, Number(stock.value[ingredientId]) || 0) }
+async function changeServings(delta) {
+  const next = (detail.value?.servings || 0) + delta
+  if (isSnapshot.value || next < 1 || next > 12 || loading.value) return
+  servings = next
+  await load()
+}
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    q.value = selection()
+    stock.value = readHousehold().stock || {}
+    servings = servings || q.value.servings
+    if (planKey.value) {
+      detail.value = getPlannedDetail(planKey.value)
+      if (!detail.value) throw new Error('这条饮食计划已移除。')
+    } else if (customKey.value) {
+      const entry = library().custom.find(
+        (c) => c.key === customKey.value,
+      )
+      detail.value = entry?.detail
+      authored.value = Boolean(entry?.authored)
+      if (!detail.value) throw new Error('本机没有找到这道自定义菜谱。')
+    } else {
+      detail.value = await api('/recipes/' + id + '?servings=' + servings)
+      if (pendingFlavorTips.value.length) {
+        detail.value = {
+          ...detail.value,
+          flavorTips: pendingFlavorTips.value,
+          flavorExtras: pendingFlavorExtras.value,
+          ingredients: [...detail.value.ingredients, ...pendingFlavorExtras.value],
+          steps: [...detail.value.steps, ...pendingFlavorTips.value.map(tip => '调味调整：' + tip)],
+        }
+      }
+    }
+    refreshStar()
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    loading.value = false
+  }
+}
+onLoad((params) => {
+  id = Number(params.id)
+  servings = Number(params.servings)
+  customKey.value = params.key ? decodeURIComponent(params.key) : ''
+  planKey.value = params.planKey ? decodeURIComponent(params.planKey) : ''
+  planDate.value = params.planDate || ''
+  planMeal.value = params.planMeal || ''
+  try {
+    const tips = JSON.parse(decodeURIComponent(params.flavorTips || '[]'))
+    const extras = JSON.parse(decodeURIComponent(params.flavorExtras || '[]'))
+    if (Array.isArray(tips) && tips.length <= 2 && tips.every(tip => typeof tip === 'string' && tip.length <= 150) &&
+        Array.isArray(extras) && extras.length === tips.length && extras.every(line =>
+          [41, 42].includes(line.id) && typeof line.name === 'string' && Number.isInteger(line.grams) &&
+          line.grams > 0 && line.grams <= 120)) {
+      pendingFlavorTips.value = tips
+      pendingFlavorExtras.value = extras
+    }
+  } catch { /* 无效口味参数时仍显示基础菜谱 */ }
+  load()
+})
+onShow(() => {
+  if (customKey.value && detail.value) {
+    load()
+    return
+  }
+  try {
+    q.value = selection()
+    stock.value = readHousehold().stock || {}
+    refreshStar()
+  } catch (e) {
+    detail.value = null
+    error.value = e.message
+  }
+})
+// #ifdef H5
+function openTutorial() {
+  window.open(sourceLink.value, '_blank', 'noopener,noreferrer')
+}
+function openVideo() {
+  window.open(videoLink.value, '_blank', 'noopener,noreferrer')
+}
+// #endif
+function copyTutorial() {
+  uni.setClipboardData({
+    data: sourceLink.value,
+    fail: () => toast('复制链接失败，请重试'),
+  })
+}
+function copyVideo() {
+  uni.setClipboardData({
+    data: videoLink.value,
+    fail: () => toast('复制链接失败，请重试'),
+  })
+}
+async function suggest(line) {
+  if (busy.value) return
+  offer.value = null
+  editing.value = false
+  error.value = ''
+  busy.value = true
+  swapping.value = line.name
+  try {
+    offer.value = await api('/recipes/' + id + '/substitutions', {
+      sourceId: line.id,
+      servings,
+      avoid: q.value.avoid,
+      available: q.value.ingredients,
+    })
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    busy.value = false
+  }
+}
+function favorite() {
+  try {
+    starred.value = toggleFavorite(detail.value)
+    toast(starred.value ? '已加入收藏' : '已取消收藏')
+  } catch (e) {
+    error.value = e.message
+  }
+}
+function confirm() {
+  const draft = offer.value.preview
+  if (!draft.dish.title.trim() || draft.steps.some((s) => !s.trim())) {
+    toast('请填写菜谱名称和每一步做法')
+    return
+  }
+  try {
+    saveCustom(draft)
+    offer.value = null
+    toast('已保存到我的菜谱')
+  } catch (e) {
+    error.value = e.message
+  }
+}
+</script>
+<style scoped>
+.field {
+  width: 100%;
+  box-sizing: border-box;
+  background: #f2f1e7;
+  border-radius: 10rpx;
+  padding: 14rpx;
+  margin: 6rpx 0 18rpx;
+  height: 78rpx;
+}
+.instruction {
+  min-height: 80rpx;
+  height: auto;
+}
+.serving-control { display:flex; align-items:center; gap:12rpx; flex-wrap:wrap; margin:20rpx 0; color:#42624b }
+.serving-control .small { margin:0; min-width:58rpx }
+.stock-note { margin-top:4rpx; font-size:22rpx; color:#488052 }
+.stock-note.short { color:#a66a43 }
+.tutorial-note { margin:18rpx 0 }
+.sub-title { margin-top:20rpx }
+</style>

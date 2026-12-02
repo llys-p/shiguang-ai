@@ -1,0 +1,106 @@
+package cn.shiguang.kitchen;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.LocalDate;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+/** A private guest plan boundary until the app has account login and recovery. */
+@RestController
+@RequestMapping("/api")
+class GuestPlanController {
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private final JdbcTemplate jdbc;
+    private final MenuMapper recipes;
+
+    GuestPlanController(JdbcTemplate jdbc, MenuMapper recipes) {
+        this.jdbc = jdbc;
+        this.recipes = recipes;
+    }
+
+    record Session(String token) {}
+    record Add(@Positive int recipeId, @NotNull LocalDate date,
+               @NotBlank @Pattern(regexp = "breakfast|lunch|dinner") String meal,
+               @Min(1) @Max(12) int servings) {}
+    record Entry(String id, int recipeId, LocalDate date, String meal, int servings) {}
+
+    @PostMapping("/plan-sessions")
+    @Transactional
+    Session issueSession() {
+        byte[] secret = new byte[32];
+        RANDOM.nextBytes(secret);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
+        jdbc.update("INSERT INTO plan_guest (token_hash) VALUES (?)", digest(token));
+        return new Session(token);
+    }
+
+    @GetMapping("/plans/entries")
+    List<Entry> list(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        String owner = owner(authorization);
+        return jdbc.query("""
+                SELECT id, recipe_id, planned_date, meal, servings FROM plan_guest_entry
+                WHERE token_hash=? ORDER BY planned_date, meal, created_at LIMIT 500
+                """, (rs, row) -> new Entry(rs.getString("id"), rs.getInt("recipe_id"),
+                rs.getDate("planned_date").toLocalDate(), rs.getString("meal"), rs.getInt("servings")), owner);
+    }
+
+    @PostMapping("/plans/entries")
+    @Transactional
+    Entry add(@RequestHeader(value = "Authorization", required = false) String authorization,
+              @Valid @RequestBody Add request) {
+        String owner = owner(authorization);
+        if (request.date().isBefore(LocalDate.now()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "只能安排今天或未来日期");
+        if (recipes.dish(request.recipeId()) == null)
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "菜谱不存在");
+        Entry entry = new Entry(UUID.randomUUID().toString(), request.recipeId(), request.date(),
+                request.meal(), request.servings());
+        try {
+            jdbc.update("""
+                    INSERT INTO plan_guest_entry (id, token_hash, recipe_id, planned_date, meal, servings)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, entry.id(), owner, entry.recipeId(), java.sql.Date.valueOf(entry.date()),
+                    entry.meal(), entry.servings());
+        } catch (DuplicateKeyException duplicate) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "这道菜已经安排在该餐次");
+        }
+        return entry;
+    }
+
+    @DeleteMapping("/plans/entries/{id}")
+    @Transactional
+    void remove(@RequestHeader(value = "Authorization", required = false) String authorization,
+                @PathVariable String id) {
+        if (jdbc.update("DELETE FROM plan_guest_entry WHERE id=? AND token_hash=?", id, owner(authorization)) != 1)
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "计划记录不存在");
+    }
+
+    private String owner(String authorization) {
+        if (authorization == null || !authorization.matches("Bearer [A-Za-z0-9_-]{43}"))
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "需要当前角色的访问令牌");
+        String hash = digest(authorization.substring(7));
+        Integer found = jdbc.queryForObject("SELECT COUNT(*) FROM plan_guest WHERE token_hash=?", Integer.class, hash);
+        if (found == null || found == 0) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "访问令牌无效");
+        return hash;
+    }
+
+    private static String digest(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+}

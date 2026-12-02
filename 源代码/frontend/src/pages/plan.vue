@@ -1,0 +1,397 @@
+<template>
+  <view class="page">
+    <view class="heading">饮食计划</view>
+    <view class="week-nav">
+      <button class="small" @click="moveWeek(-7)">上一周</button>
+      <button class="small" :class="{ picked: currentWeek }" @click="openThisWeek">本周</button>
+      <button class="small" @click="moveWeek(7)">下一周</button>
+    </view>
+    <view class="week-range">{{ rangeLabel }}</view>
+    <view class="days">
+      <button
+        v-for="day in days"
+        :key="day.date"
+        class="day-chip"
+        :class="{ picked: day.date === selectedDate, today: day.date === today }"
+        @click="selectDate(day.date)"
+      >
+        <view class="day-name">{{ day.weekday }}</view>
+        <view class="day-num">{{ day.day }}</view>
+        <view class="day-dot" :class="{ filled: day.planned > 0 }" />
+      </button>
+    </view>
+
+    <view v-if="readError" class="message">{{ readError }}<button class="small retry" @click="refresh">重试</button></view>
+    <template v-else>
+      <view v-if="actionError" class="message">{{ actionError }}</view>
+      <view v-if="planNotice" class="message" aria-live="polite">{{ planNotice }}</view>
+
+      <view class="row day-head">
+        <view>
+          <view class="section first">{{ selectedLabel }}</view>
+          <view class="meta">{{ selectedDone }}/{{ selectedEntries.length }} 已吃 · 完成状态只按你确认的记录</view>
+        </view>
+        <text v-if="selectedDate === today" class="today-tag">今天</text>
+      </view>
+
+      <view class="row arrange-row">
+        <button class="primary arrange" :disabled="planning" @click="arrangeDay">{{ planning ? '正在安排…' : 'AI 安排这一天' }}</button>
+        <button class="secondary arrange" :disabled="planning" @click="arrangeWeek">AI 安排本周</button>
+      </view>
+      <view class="meta">规则排餐：只从数据库现有菜谱、你的目标、忌口、厨具和库存里挑，不会编造菜名；只填空位，不改动已安排的菜。</view>
+
+      <view v-for="meal in dayMeals" :key="meal.id" class="card meal-card">
+        <view class="row meal-head">
+          <view><text class="meal-title">{{ meal.label }}</text><text class="meal-count">{{ meal.entries.length }} 道</text></view>
+          <view class="row meal-tools">
+            <button class="small" @click="go('ai-meal?date=' + selectedDate + '&meal=' + meal.id)">推荐</button>
+            <button class="small" @click="go('select?pantry=1&planDate=' + selectedDate)">自己选</button>
+          </view>
+        </view>
+        <view v-if="!meal.entries.length" class="meta empty">待安排</view>
+        <view v-for="entry in meal.entries" :key="entry.key" class="entry">
+          <button class="entry-recipe" @click="openDetail(entry.key)">
+            <view class="entry-title">{{ entry.detail.dish.title }} <text class="entry-arrow">›</text></view>
+            <view v-if="entry.conflict.length" class="conflict">含忌口：{{ entry.conflict.join('、') }}</view>
+          </button>
+          <view class="entry-actions">
+            <button v-if="!household.cooked.includes(entry.key)" class="small" aria-label="已做并扣库存" @click="cook(entry)">做</button>
+            <text v-else class="small done">已做</text>
+            <button v-if="entry.date <= today && !eaten.some(row => row.key === entry.key)" class="small" aria-label="记录已吃" @click="eat(entry)">记吃</button>
+            <text v-else-if="eaten.some(row => row.key === entry.key)" class="small done">已吃</text>
+            <button class="small more-trigger" aria-label="更多操作" @click="toggleMore(entry.key)">⋯</button>
+          </view>
+          <view v-if="expanded.includes(entry.key)" class="more">
+            <view class="entry-detail">{{ entry.detail.servings }} 人份 · 约 {{ entry.detail.dish.minutes }} 分钟</view>
+            <button class="small" :class="{ picked: feedback.some(row => row.dishId === entry.detail.dish.id && row.rating === 'like') }" @click="rate(entry, 'like')">喜欢</button>
+            <button class="small" :class="{ picked: feedback.some(row => row.dishId === entry.detail.dish.id && row.rating === 'dislike') }" @click="rate(entry, 'dislike')">不喜欢</button>
+            <button class="small" @click="confirmRemove(entry)">移除</button>
+          </view>
+        </view>
+      </view>
+
+      <view class="card week-card">
+        <view class="section first">本周概览</view>
+        <view class="metrics">
+          <view><text class="metric">{{ weekEntries.length }}</text><view class="meta">已安排</view></view>
+          <view><text class="metric">{{ weekDone }}</text><view class="meta">已吃</view></view>
+          <view><text class="metric">{{ shoppingCount }}</text><view class="meta">待采购</view></view>
+        </view>
+        <view v-if="shoppingRows.length" class="summary">
+          <view v-for="item in shoppingRows.slice(0, 4)" :key="item.id" class="subline row">
+            <text>{{ item.name }}</text><text class="meta">需买 {{ item.buy }} 克</text>
+          </view>
+        </view>
+        <view v-else class="meta">按本周尚未做的菜和冰箱库存，暂时不需要采购。</view>
+        <button class="secondary" @click="go('pantry?week=' + anchor)">查看本周食材需求与采购清单</button>
+        <button class="secondary" @click="go('dashboard?date=' + anchor)">查看本周饮食报告</button>
+      </view>
+      <view v-if="!weekEntries.length" class="message">这周还没有安排。可以点「AI 安排这一天」，或到冰箱按现有食材挑菜。</view>
+    </template>
+  </view>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { api, getProfile, go } from '../kitchen'
+import { removeGuestPlan, syncGuestPlans } from '../guest-plan'
+import { markCooked, readHousehold, shoppingNeeds } from '../household'
+import { effectiveGoal } from '../goal-periods'
+import { rateRecipe, readActualMeals, readRecipeFeedback, recordEaten } from '../progress'
+import {
+  getPlanEntries, planMeals, planWeekDates, removePlanEntry,
+  savePlanEntry, shiftPlanDate, todayDate,
+} from '../meal-plan'
+import { currentRole } from '../roles'
+
+const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const today = ref(todayDate())
+const anchor = ref(today.value)
+const selectedDate = ref(today.value)
+const entries = ref([])
+const avoid = ref([])
+const readError = ref('')
+const actionError = ref('')
+const planNotice = ref('')
+const planning = ref(false)
+const household = ref({ stock: {}, cooked: [] })
+const eaten = ref([])
+const feedback = ref([])
+const expanded = ref([])
+const role = ref(currentRole())
+
+const dates = computed(() => planWeekDates(anchor.value))
+const currentWeek = computed(() => dates.value.includes(today.value))
+const weekEntries = computed(() => entries.value.filter((entry) => dates.value.includes(entry.date)))
+const shoppingRows = computed(() => shoppingNeeds(weekEntries.value, household.value).filter((item) => item.buy))
+const shoppingCount = computed(() => shoppingRows.value.length)
+const weekDone = computed(() => weekEntries.value.filter((entry) => eaten.value.some((row) => row.key === entry.key)).length)
+const rangeLabel = computed(() => {
+  const visible = dates.value.filter(Boolean)
+  const start = visible[0]
+  const end = visible[visible.length - 1]
+  const upper = start.slice(0, 4) === end.slice(0, 4) ? shortDate(end) : fullDate(end)
+  return fullDate(start) + ' — ' + upper
+})
+const days = computed(() => dates.value.flatMap((date, index) => {
+  if (!date) return []
+  return [{
+    date,
+    weekday: weekdays[index],
+    day: Number(date.slice(8)),
+    planned: weekEntries.value.filter((entry) => entry.date === date).length,
+  }]
+}))
+const selectedEntries = computed(() => weekEntries.value.filter((entry) => entry.date === selectedDate.value))
+const selectedDone = computed(() => selectedEntries.value.filter((entry) => eaten.value.some((row) => row.key === entry.key)).length)
+const selectedLabel = computed(() => {
+  const day = days.value.find((item) => item.date === selectedDate.value)
+  return (day ? day.weekday + ' · ' + shortDate(selectedDate.value) : shortDate(selectedDate.value))
+})
+const dayMeals = computed(() => planMeals.map((meal) => ({
+  ...meal,
+  entries: selectedEntries.value.filter((entry) => entry.meal === meal.id).map((entry) => ({
+    ...entry,
+    conflict: entry.detail.ingredients.filter((item) => avoid.value.includes(item.id)).map((item) => item.name),
+  })),
+})))
+
+function shortDate(value) {
+  const [, month, day] = value.split('-')
+  return Number(month) + '月' + Number(day) + '日'
+}
+function fullDate(value) {
+  return Number(value.slice(0, 4)) + '年' + shortDate(value)
+}
+
+function refresh() {
+  today.value = todayDate()
+  readError.value = ''
+  actionError.value = ''
+  try {
+    role.value = currentRole()
+    entries.value = getPlanEntries()
+    avoid.value = getProfile().avoid
+    household.value = readHousehold()
+    eaten.value = readActualMeals()
+    feedback.value = readRecipeFeedback()
+  } catch (e) {
+    readError.value = e.message
+  }
+}
+
+function moveWeek(offset) {
+  const next = shiftPlanDate(anchor.value, offset)
+  if (!next) return
+  anchor.value = next
+  selectedDate.value = planWeekDates(next)[0]
+  planNotice.value = ''
+}
+function openThisWeek() {
+  today.value = todayDate()
+  anchor.value = today.value
+  selectedDate.value = today.value
+  planNotice.value = ''
+}
+function selectDate(date) {
+  selectedDate.value = date
+  planNotice.value = ''
+}
+function openDetail(key) {
+  go('detail?planKey=' + encodeURIComponent(key))
+}
+function toggleMore(key) {
+  expanded.value = expanded.value.includes(key)
+    ? expanded.value.filter((value) => value !== key)
+    : [...expanded.value, key]
+}
+function cook(entry) {
+  try { household.value = markCooked(entry); actionError.value = '' }
+  catch (e) { actionError.value = e.message }
+}
+function eat(entry) {
+  try { eaten.value = recordEaten(entry); actionError.value = '' }
+  catch (e) { actionError.value = e.message }
+}
+function rate(entry, rating) {
+  try {
+    const current = feedback.value.find((row) => row.dishId === entry.detail.dish.id)?.rating
+    feedback.value = rateRecipe(entry.detail.dish.id, current === rating ? 'clear' : rating)
+    actionError.value = ''
+  } catch (e) { actionError.value = e.message }
+}
+function confirmRemove(entry) {
+  uni.showModal({
+    title: '移除安排',
+    content: '从饮食计划中移除「' + entry.detail.dish.title + '」？',
+    cancelText: '取消',
+    confirmText: '移除',
+    confirmColor: '#a74b28',
+    success: async ({ confirm }) => {
+      if (!confirm) return
+      actionError.value = ''
+      try {
+        if (entry.serverId) await removeGuestPlan(entry.serverId)
+        entries.value = removePlanEntry(entry.key)
+      }
+      catch (e) { actionError.value = e.message }
+    },
+  })
+}
+
+async function collectDishes(rounds) {
+  const profile = getProfile()
+  const stock = readHousehold().stock
+  const recent = entries.value.filter((entry) => entry.detail.dish.id > 0).slice(-8).map((entry) => entry.detail.dish.id)
+  const dishes = []
+  const seen = new Set()
+  for (let round = 0; round < rounds; round++) {
+    const list = await api('/ai/meal-suggestions', {
+      servings: profile.servings,
+      tools: profile.tools,
+      avoid: profile.avoid,
+      stockGrams: stock,
+      requestText: '',
+      goal: effectiveGoal(selectedDate.value),
+      recentRecipeIds: [...new Set([...recent, ...seen])].slice(-20),
+      likedIngredients: profile.likes,
+      dislikedIngredients: profile.dislikes,
+      dislikedRecipeIds: feedback.value.filter((row) => row.rating === 'dislike' && row.dishId > 0).map((row) => row.dishId),
+    })
+    for (const item of list || []) {
+      if (seen.has(item.dish.id)) continue
+      seen.add(item.dish.id)
+      dishes.push(item.dish.id)
+    }
+    if (dishes.length >= rounds * 3) break
+  }
+  return dishes
+}
+
+async function detailsFor(ids) {
+  const profile = getProfile()
+  const details = []
+  for (const id of ids) {
+    try {
+      details.push(await api('/recipes/' + id + '?servings=' + profile.servings))
+    } catch { /* 单道菜谱读取失败时跳过，不影响其他空位 */ }
+  }
+  return details
+}
+
+async function arrange({ scopeDays }) {
+  if (planning.value) return
+  planning.value = true
+  actionError.value = ''
+  planNotice.value = ''
+  try {
+    const slots = []
+    for (const date of scopeDays) {
+      for (const meal of planMeals) {
+        const taken = entries.value.some((entry) => entry.date === date && entry.meal === meal.id)
+        if (!taken) slots.push({ date, meal: meal.id })
+      }
+    }
+    if (!slots.length) {
+      planNotice.value = scopeDays.length > 1 ? '这一周每餐都安排好了，先去执行或调整吧。' : '这一天已经安排好，不需要再排。'
+      return
+    }
+    const ids = await collectDishes(scopeDays.length > 1 ? 2 : 1)
+    if (!ids.length) {
+      planNotice.value = '当前忌口、厨具和库存下没有可安排的菜谱，先调整条件再试。'
+      return
+    }
+    const details = await detailsFor(ids)
+    if (!details.length) {
+      planNotice.value = '菜谱详情读取失败，请稍后重试。'
+      return
+    }
+    let added = 0
+    slots.forEach((slot, index) => {
+      const detail = details[index % details.length]
+      try {
+        const result = savePlanEntry({ date: slot.date, meal: slot.meal, detail })
+        if (result.added) added++
+      } catch { /* 含忌口等情况跳过该空位 */ }
+    })
+    entries.value = getPlanEntries()
+    planNotice.value = '已按「' + role.value.name + '」的目标、忌口、厨具和库存安排 ' + added +
+      ' 餐（规则排餐，只使用数据库里的菜谱）。'
+  } catch (e) {
+    actionError.value = e.message
+  } finally {
+    planning.value = false
+  }
+}
+
+function arrangeDay() {
+  arrange({ scopeDays: [selectedDate.value] })
+}
+function arrangeWeek() {
+  arrange({ scopeDays: dates.value })
+}
+
+onLoad((params) => {
+  if (params?.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)) {
+    anchor.value = params.date
+    selectedDate.value = params.date
+  }
+})
+onShow(() => {
+  try {
+    const pending = uni.getStorageSync('sg.pendingPlanDate')
+    if (pending && /^\d{4}-\d{2}-\d{2}$/.test(pending)) {
+      anchor.value = pending
+      selectedDate.value = pending
+      uni.removeStorageSync('sg.pendingPlanDate')
+    }
+  } catch { /* 仍可按本周查看 */ }
+  refresh()
+  syncGuestPlans().then(count => { if (count) refresh() }).catch(e => { actionError.value = e.message })
+})
+</script>
+<style scoped>
+.week-nav { display: flex; justify-content: space-between; gap: 12rpx }
+.week-range { margin: 18rpx 0 16rpx; font-size: 28rpx; font-weight: 650; color: #254c38 }
+.days { display: flex; gap: 10rpx; margin: 8rpx 0 22rpx }
+.day-chip { flex: 1; min-width: 0; padding: 12rpx 4rpx; border-radius: 16rpx; background: #fffdf6; border: 1px solid #dedfcf; text-align: center; color: #35503f; font: inherit; line-height: 1.35; margin: 0 }
+.day-chip.today { border-color: #a9bfa5 }
+.day-chip.picked { background: #315c44; color: #fff; border-color: #315c44 }
+.day-name { font-size: 24rpx }
+.day-num { font-size: 30rpx; font-weight: 650 }
+.day-dot { height: 8rpx; width: 8rpx; border-radius: 50%; margin: 8rpx auto 0; background: transparent }
+.day-dot.filled { background: #a74b28 }
+.day-chip.picked .day-dot.filled { background: #ffd9c9 }
+.day-head { align-items: flex-start; margin-top: 10rpx }
+.day-head .section { margin: 0 0 6rpx }
+.today-tag { flex: none; font-size: 24rpx; padding: 2rpx 14rpx; border-radius: 20rpx; background: #e4e9dd; color: #254c38 }
+.arrange-row { gap: 12rpx; margin: 14rpx 0 10rpx }
+.arrange-row .primary, .arrange-row .secondary { flex: 1; margin: 0 }
+.arrange { font-size: 28rpx; padding: 20rpx 10rpx }
+.meal-card { padding: 15rpx 18rpx; margin: 12rpx 0 }
+.meal-head { min-width: 0; gap: 8rpx }
+.meal-tools { flex: none; gap: 6rpx }
+.meal-tools .small { margin: 0; padding: 6rpx 10rpx; font-size: 22rpx }
+.meal-title { font-size: 31rpx; font-weight: 650 }
+.meal-count { margin-left: 10rpx; color: #819080; font-size: 21rpx }
+.empty { margin-top: 10rpx }
+.entry { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: 8rpx; margin-top: 9rpx; padding: 8rpx 0 0; border-top: 1px solid #ebece2 }
+.entry-recipe { min-width: 0; flex: 1; margin: 0; padding: 4rpx 0; text-align: left; background: transparent; color: #254c38; font: inherit; line-height: 1.35 }
+.entry-title { overflow: hidden; font-weight: 650; font-size: 27rpx; white-space: nowrap; text-overflow: ellipsis }
+.entry-arrow { color: #7b8c7f }
+.conflict { color: #a74b28 }
+.entry-actions { display: flex; flex: none; gap: 5rpx; margin-left: auto }
+.entry-actions .small { min-width: 0; margin: 0; padding: 5rpx 8rpx; font-size: 20rpx }
+.done { display: inline-block; background: #e4e9dd; color: #254c38; border-radius: 40rpx; padding: 5rpx 8rpx; font-size: 20rpx }
+.more-trigger { font-size: 30rpx!important; line-height: 1!important }
+.more { display: flex; align-items: center; flex-wrap: wrap; width: 100%; gap: 8rpx; padding: 7rpx 0 5rpx }
+.entry-detail { flex: 1 0 100%; color: #718071; font-size: 22rpx }
+.more .small { font-size: 22rpx; padding: 7rpx 12rpx; margin: 0 }
+.week-card { padding: 22rpx 24rpx }
+.metrics { display: flex; justify-content: space-between; gap: 12rpx; margin: 18rpx 0 }
+.metrics > view { flex: 1; text-align: center }
+.metric { color: #254c38; font-size: 38rpx; font-weight: 700 }
+.summary { margin-top: 6rpx }
+.retry { margin-left: 12rpx }
+</style>

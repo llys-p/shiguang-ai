@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["text", "recipeIds"],
+  "properties": {
+    "responseType": {
+      "type": "string",
+      "enum": ["conversation", "clarification", "recipe_recommendation", "single_recipe", "meal_plan_draft", "nutrition_analysis", "cooking_guidance", "operation_preview"]
+    },
+    "text": { "type": "string", "minLength": 1, "maxLength": 600 },
+    "recipeIds": { "type": "array", "maxItems": 3, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } }
+  }
+}

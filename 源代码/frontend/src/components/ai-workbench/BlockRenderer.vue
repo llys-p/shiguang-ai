@@ -1,0 +1,34 @@
+<template>
+  <view class="blocks"><template v-for="(block, index) in blocks" :key="index">
+    <view v-if="block.type === 'text'" class="text-block">{{ block.content }}</view>
+    <ReasoningSummary v-else-if="block.type === 'reasoning_summary'" :block="block" />
+    <ProfileSnapshot v-else-if="block.type === 'profile_snapshot'" :block="block" />
+    <RecipeRecommendations v-else-if="block.type === 'recipe_recommendation'" :block="block" @select="emit('recipe-select', $event)" />
+    <RecipeRecommendations v-else-if="block.type === 'single_recipe'" :block="block" @select="emit('recipe-select', $event)" />
+    <MealPlanPreview v-else-if="block.type === 'meal_plan_preview' || block.type === 'meal_plan'" :block="block" />
+    <ShoppingList v-else-if="block.type === 'shopping_list'" :block="block" />
+    <InventoryPreview v-else-if="block.type === 'inventory_preview'" :block="block" />
+    <PreferencePreview v-else-if="block.type === 'preference_preview'" :block="block" />
+    <GoalPreview v-else-if="block.type === 'goal_preview'" :block="block" />
+    <ActionConfirmation v-else-if="block.type === 'action_confirmation'" :block="block" @confirm="emit('confirm', $event)" />
+    <view v-else-if="block.type === 'suggestion'" class="suggestion">{{ block.content }}</view>
+    <UnsupportedBlock v-else class="unknown" />
+  </template></view>
+</template>
+<script setup>
+import { computed } from 'vue'
+import ReasoningSummary from './ReasoningSummary.vue'
+import ProfileSnapshot from './ProfileSnapshot.vue'
+import RecipeRecommendations from './RecipeRecommendations.vue'
+import MealPlanPreview from './MealPlanPreview.vue'
+import ShoppingList from './ShoppingList.vue'
+import InventoryPreview from './InventoryPreview.vue'
+import PreferencePreview from './PreferencePreview.vue'
+import GoalPreview from './GoalPreview.vue'
+import ActionConfirmation from './ActionConfirmation.vue'
+import UnsupportedBlock from './UnsupportedBlock.vue'
+const props = defineProps({ blocks: { type: Array, default: () => [] } }); const emit = defineEmits(['confirm', 'recipe-select'])
+const allowed = new Set(['text', 'reasoning_summary', 'profile_snapshot', 'recipe_recommendation', 'single_recipe', 'nutrition_progress', 'nutrition_summary', 'meal_plan', 'meal_plan_preview', 'shopping_list', 'inventory_preview', 'preference_preview', 'goal_preview', 'weekly_report', 'action_confirmation', 'suggestion'])
+const blocks = computed(() => props.blocks.filter(b => b && typeof b === 'object').map(b => allowed.has(b.type) ? b : { type: 'unsupported' }))
+</script>
+<style scoped>.text-block{white-space:pre-wrap;color:#2e4938;font-size:28rpx;line-height:1.76}.suggestion{margin:16rpx 0;padding:18rpx 20rpx;border-left:6rpx solid #8ab482;border-radius:0 16rpx 16rpx 0;background:#f0f5ec;color:#3f5a43;font-size:27rpx;line-height:1.65}</style>
