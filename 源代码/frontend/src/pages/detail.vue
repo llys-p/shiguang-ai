@@ -13,6 +13,11 @@
         · {{ detail.servings }} 人份
       </view>
       <view class="heading">{{ detail.dish.title }}</view>
+      <view v-if="photo" class="recipe-photo-wrap">
+        <image class="recipe-photo" :src="photo.src" mode="aspectFill" />
+        <view class="photo-credit">菜品示例照片 · {{ photo.author }} · {{ photo.license }}</view>
+        <button class="photo-source" @click="openPhotoSource">查看照片来源</button>
+      </view>
       <view class="copy">{{ detail.dish.intro }}</view>
       <view class="meta">
         {{ detail.dish.minutes }} 分钟 ·
@@ -163,6 +168,7 @@ import { ref, computed } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import PlanRecipe from '../components/PlanRecipe.vue'
 import { recipeVideoTutorial } from '../recipe-video-tutorials'
+import { recipePhoto } from '../recipe-photos'
 import { tutorialGuidance } from '../recipe-tutorial-guidance'
 import { readHousehold } from '../household'
 import { getPlannedDetail } from '../meal-plan'
@@ -205,6 +211,16 @@ const videoTutorial = computed(() =>
   !isSnapshot.value && sourceLink.value ? recipeVideoTutorial(detail.value?.dish?.id) : null,
 )
 const videoLink = computed(() => tutorialUrl(videoTutorial.value?.url))
+const photo = computed(() => !isSnapshot.value ? recipePhoto(detail.value?.dish?.id, detail.value?.dish?.title) : null)
+function openPhotoSource() {
+  if (!photo.value) return
+  // #ifdef H5
+  window.open(photo.value.source, '_blank', 'noopener,noreferrer')
+  // #endif
+  // #ifdef MP-WEIXIN
+  uni.setClipboardData({ data: photo.value.source, success: () => toast('照片来源链接已复制') })
+  // #endif
+}
 let id, servings
 const conflict = computed(
   () =>
@@ -374,5 +390,9 @@ function confirm() {
 .stock-note { margin-top:4rpx; font-size:22rpx; color:#488052 }
 .stock-note.short { color:#a66a43 }
 .tutorial-note { margin:18rpx 0 }
+.recipe-photo-wrap { margin: 18rpx 0 24rpx; overflow: hidden; border-radius: 22rpx; background: #f0f3e8 }
+.recipe-photo { width: 100%; height: 360rpx; display: block }
+.photo-credit { padding: 12rpx 18rpx 0; color: #647468; font-size: 21rpx }
+.photo-source { margin: 0 12rpx 8rpx auto; width: fit-content; padding: 0 10rpx; color: #315c44; background: transparent; font-size: 21rpx }
 .sub-title { margin-top:20rpx }
 </style>

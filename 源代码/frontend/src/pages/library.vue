@@ -26,6 +26,7 @@
       class="card"
       @click="go(item.path)"
     >
+      <image v-if="recipePhoto(item.detail.dish.id, item.detail.dish.title)" class="recipe-cover" :src="recipePhoto(item.detail.dish.id, item.detail.dish.title).src" mode="aspectFill" lazy-load />
       <view class="title">{{ item.detail.dish.title }}</view>
       <view class="meta">
         {{ item.detail.servings }} 人份 · {{ item.detail.dish.minutes }} 分钟　›
@@ -41,6 +42,7 @@
 import { ref, computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { library, go } from '../kitchen'
+import { recipePhoto } from '../recipe-photos'
 const lib = ref(library()),
   tab = ref('favorites')
 const tabs = [
@@ -64,3 +66,6 @@ const rows = computed(() =>
       })),
 )
 </script>
+<style scoped>
+.recipe-cover { display: block; width: 100%; height: 230rpx; margin-bottom: 14rpx; border-radius: 14rpx }
+</style>
