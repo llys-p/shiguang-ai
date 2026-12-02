@@ -1,0 +1,5 @@
+运行程序/runtime/lib/ct.sym filter=lfs diff=lfs merge=lfs -text
+项目材料/*.pptx filter=lfs diff=lfs merge=lfs -text
+运行程序/backend/*.jar filter=lfs diff=lfs merge=lfs -text
+运行程序/runtime/lib/modules filter=lfs diff=lfs merge=lfs -text
+运行程序/runtime/bin/server/jvm.dll filter=lfs diff=lfs merge=lfs -text
