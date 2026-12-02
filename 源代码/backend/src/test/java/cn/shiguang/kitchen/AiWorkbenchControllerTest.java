@@ -232,7 +232,7 @@ class AiWorkbenchControllerTest {
                 .filter(java.util.Objects::nonNull).findFirst().orElseThrow();
         org.junit.jupiter.api.Assertions.assertEquals("PLAN_DAY", proposal.type());
         org.junit.jupiter.api.Assertions.assertEquals("PENDING_CONFIRMATION", proposal.status());
-        org.junit.jupiter.api.Assertions.assertEquals(3, proposal.entries().size());
+        org.junit.jupiter.api.Assertions.assertEquals(5, proposal.entries().size());
         org.junit.jupiter.api.Assertions.assertTrue(proposal.entries().stream().allMatch(e -> e.date().equals(LocalDate.now().toString())));
         org.junit.jupiter.api.Assertions.assertEquals(Set.of("breakfast", "lunch", "dinner"), proposal.entries().stream()
                 .map(AiWorkbenchController.PlanEntry::meal).collect(java.util.stream.Collectors.toSet()));
@@ -243,10 +243,10 @@ class AiWorkbenchControllerTest {
         var weeklyProposal = week.blocks().stream().map(AiWorkbenchController.Block::proposal)
                 .filter(java.util.Objects::nonNull).findFirst().orElseThrow();
         org.junit.jupiter.api.Assertions.assertEquals("PLAN_WEEK", weeklyProposal.type());
-        org.junit.jupiter.api.Assertions.assertEquals(21, weeklyProposal.entries().size());
+        org.junit.jupiter.api.Assertions.assertEquals(35, weeklyProposal.entries().size());
 
         String today = LocalDate.now().toString();
-        String occupied = today + " breakfast: 已有\n" + today + " lunch: 已有\n" + today + " dinner: 已有";
+        String occupied = today + " breakfast: 已有\n" + today + " lunch: 已有1\n" + today + " lunch: 已有2\n" + today + " dinner: 已有1\n" + today + " dinner: 已有2";
         var full = controller.workbench(new AiWorkbenchController.Message("安排今天三餐", List.of(), planContext(occupied)));
         org.junit.jupiter.api.Assertions.assertTrue(full.blocks().stream().noneMatch(b -> b.proposal() != null));
         org.junit.jupiter.api.Assertions.assertTrue(full.blocks().stream().anyMatch(b -> "text".equals(b.type()) && b.content().contains("不会生成")));

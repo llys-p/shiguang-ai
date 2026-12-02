@@ -460,7 +460,7 @@ class AiWorkbenchController {
         boolean week = isWeekRequest(message);
         LocalDate start = message.contains("明天") ? LocalDate.now().plusDays(1) : LocalDate.now();
         int days = week ? 7 : 1;
-        Set<String> occupied = occupiedSlots(currentPlan);
+        Map<String, Integer> occupied = occupiedCounts(currentPlan);
         List<ScoredRecipe> candidates = eligible.stream().sorted(Comparator
                 .comparingInt((ScoredRecipe recipe) -> preferenceScore(recipe, likedIngredients, dislikedIngredients)).reversed())
                 .toList();
@@ -469,11 +469,23 @@ class AiWorkbenchController {
         for (int offset = 0; offset < days; offset++) {
             String date = start.plusDays(offset).toString();
             for (String meal : List.of("breakfast", "lunch", "dinner")) {
-                if (occupied.contains(date + "|" + meal)) continue;
-                ScoredRecipe recipe = candidates.get(recipeIndex++ % candidates.size());
-                // Recipe came from PantryMatcher with the current tools, avoid list, servings and stock scoring.
-                if (db.dish(recipe.dish().id()) != null)
-                    entries.add(new PlanEntry(recipe.dish().id(), date, meal, servings));
+                int target = "breakfast".equals(meal) ? 1 : 2;
+                Set<Integer> used = new HashSet<>();
+                for (int i = occupied.getOrDefault(date + "|" + meal, 0); i < target; i++) {
+                    ScoredRecipe recipe = null;
+                    for (int n = 0; n < candidates.size(); n++) {
+                        ScoredRecipe next = candidates.get((recipeIndex++ % candidates.size()));
+                        boolean alreadyPlanned = currentPlan != null && currentPlan.lines().anyMatch(line ->
+                                line.startsWith(date + " " + meal + ":") && line.endsWith(next.dish().title()));
+                        if (!used.contains(next.dish().id()) && !alreadyPlanned) { recipe = next; break; }
+                    }
+                    if (recipe == null) break;
+                    // Candidate passed matching with the current tools, avoid list and stock score.
+                    if (db.dish(recipe.dish().id()) != null) {
+                        entries.add(new PlanEntry(recipe.dish().id(), date, meal, servings));
+                        used.add(recipe.dish().id());
+                    }
+                }
             }
         }
         if (entries.isEmpty()) return null;
@@ -482,7 +494,7 @@ class AiWorkbenchController {
                 .filter(Objects::nonNull).map(r -> card(r, servings, "")).toList();
         String label = week ? "未来七天" : (start.equals(LocalDate.now()) ? "今天" : "明天");
         return new Proposal(week ? "PLAN_WEEK" : "PLAN_DAY", "PENDING_CONFIRMATION",
-                "待确认：按当前菜谱匹配规则为" + label + "安排" + entries.size() + "个未占用餐次。",
+                "待确认：按当前菜谱匹配规则为" + label + "新增" + entries.size() + "道菜（早餐一份组合，午晚餐各至少两道）。",
                 null, null, null, null, null, null, null, entries, preview, null, null, null, null, null);
     }
     private Proposal existingPlanProposal(String message, List<ScoredRecipe> eligible, int servings, String currentPlan) {
@@ -534,19 +546,23 @@ class AiWorkbenchController {
         return message.contains("未来七天") || message.contains("未来7天") || message.contains("七日")
                 || message.contains("7天") || message.contains("七天") || message.contains("一周");
     }
+    private static Map<String, Integer> occupiedCounts(String currentPlan) {
+        Map<String, Integer> counts = new HashMap<>();
+        if (currentPlan == null) return counts;
+        Matcher matcher = PLANNED_SLOT.matcher(currentPlan);
+        while (matcher.find()) counts.merge(matcher.group(1) + "|" + matcher.group(2), 1, Integer::sum);
+        return counts;
+    }
     private static Set<String> occupiedSlots(String currentPlan) {
-        if (currentPlan == null) return Set.of();
-        Set<String> slots = new HashSet<>(); Matcher matcher = PLANNED_SLOT.matcher(currentPlan);
-        while (matcher.find()) slots.add(matcher.group(1) + "|" + matcher.group(2));
-        return slots;
+        return occupiedCounts(currentPlan).keySet();
     }
     private static boolean planHasNoOpenSlots(String message, String currentPlan) {
         if (!isPlanRequest(message)) return false;
         boolean week = isWeekRequest(message);
         LocalDate start = message.contains("明天") ? LocalDate.now().plusDays(1) : LocalDate.now();
-        Set<String> occupied = occupiedSlots(currentPlan);
+        Map<String, Integer> occupied = occupiedCounts(currentPlan);
         for (int day = 0; day < (week ? 7 : 1); day++) for (String meal : MEALS)
-            if (!occupied.contains(start.plusDays(day) + "|" + meal)) return false;
+            if (occupied.getOrDefault(start.plusDays(day) + "|" + meal, 0) < ("breakfast".equals(meal) ? 1 : 2)) return false;
         return true;
     }
     private List<Map<String, Object>> planPreviewData(List<PlanEntry> entries) {

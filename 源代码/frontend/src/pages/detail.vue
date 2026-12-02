@@ -15,8 +15,9 @@
       <view class="heading">{{ detail.dish.title }}</view>
       <view v-if="photo" class="recipe-photo-wrap">
         <image class="recipe-photo" :src="photo.src" mode="aspectFill" />
-        <view class="photo-credit">菜品示例照片 · {{ photo.author }} · {{ photo.license }}</view>
-        <button class="photo-source" @click="openPhotoSource">查看照片来源</button>
+        <view v-if="photo.kind === 'generated'" class="photo-credit">AI 生成菜品示意图 · 实际成品可能不同</view>
+        <view v-else class="photo-credit">菜品示例照片 · {{ photo.author }} · {{ photo.license }}</view>
+        <button v-if="photo.source" class="photo-source" @click="openPhotoSource">查看照片来源</button>
       </view>
       <view class="copy">{{ detail.dish.intro }}</view>
       <view class="meta">

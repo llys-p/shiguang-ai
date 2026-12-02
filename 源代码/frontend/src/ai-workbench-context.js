@@ -6,7 +6,7 @@ import { getPlanEntries, todayDate } from './meal-plan'
 import { readBodyProfile, latestWeight } from './body-profile'
 import { readWellness, foodGroupTotals } from './wellness'
 
-const MAX_PLAN = 30
+const MAX_PLAN = 50
 const MAX_HISTORY_DAYS = 7
 const MEAL_ORDER = { breakfast: 0, lunch: 1, dinner: 2 }
 

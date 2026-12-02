@@ -157,7 +157,7 @@ async function confirmAction(proposal) {
     if (proposal.type === 'replace_plan_slot') proposal.payload.detail = await api('/recipes/' + proposal.payload.recipeId + '?servings=' + proposal.payload.servings)
     if (proposal.type === 'batch_plan') {
       const entries = proposal.payload.entries
-      if (!Array.isArray(entries) || !entries.length || entries.length > 21) throw new Error('计划预览包含无效餐次。')
+      if (!Array.isArray(entries) || !entries.length || entries.length > 35) throw new Error('计划预览包含无效餐次。')
       const details = new Map()
       await Promise.all(entries.map(async entry => {
         const key = `${entry.recipeId}:${entry.servings}`

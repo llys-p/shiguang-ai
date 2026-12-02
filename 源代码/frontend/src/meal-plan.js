@@ -7,6 +7,10 @@ export const planMeals = [
   { id: 'dinner', label: '晚餐' },
 ]
 
+// Breakfast recipes may already combine a staple, dairy and egg. Lunch and
+// dinner normally need two distinct dishes.
+export const mealTarget = (meal) => meal === 'breakfast' ? 1 : 2
+
 function dateKey(date) {
   const year = date.getFullYear()
   if (year < 1 || year > 9999) return ''
@@ -176,8 +180,8 @@ export function mirrorGuestPlan({ id, date, meal, detail }) {
 
 /** Validate the whole proposed plan first, then persist it with one write. */
 export function savePlanBatch(proposals) {
-  if (!Array.isArray(proposals) || !proposals.length || proposals.length > 21) {
-    throw new Error('一次只能确认 1 至 21 餐计划。')
+  if (!Array.isArray(proposals) || !proposals.length || proposals.length > 35) {
+    throw new Error('一次只能确认 1 至 35 道计划菜。')
   }
   const entries = getPlanEntries()
   const next = [...entries]
@@ -191,8 +195,11 @@ export function savePlanBatch(proposals) {
     const snapshot = recipeIdentity(detail)
     const matching = next.find(entry => entry.date === date && entry.meal === meal && recipeIdentity(entry.detail) === snapshot)
     if (matching) { result.push({ entry: matching, added: false }); continue }
-    if (next.some(entry => entry.date === date && entry.meal === meal)) {
-      throw new Error(`${date} ${planMeals.find(item => item.id === meal).label}已有其他安排，请重新生成预览。`)
+    if (next.some(entry => entry.date === date && entry.meal === meal && entry.detail.dish.id === detail.dish.id)) {
+      throw new Error(`${date} ${planMeals.find(item => item.id === meal).label}已有这道菜，请重新生成预览。`)
+    }
+    if (next.filter(entry => entry.date === date && entry.meal === meal).length >= mealTarget(meal)) {
+      throw new Error(`${date} ${planMeals.find(item => item.id === meal).label}已经达到建议菜数，请重新生成预览。`)
     }
     const entry = { key: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10), date, meal, detail: JSON.parse(snapshot) }
     next.push(entry)

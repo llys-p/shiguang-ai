@@ -38,17 +38,17 @@
         <button class="primary arrange" :disabled="planning" @click="arrangeDay">{{ planning ? '正在安排…' : 'AI 安排这一天' }}</button>
         <button class="secondary arrange" :disabled="planning" @click="arrangeWeek">AI 安排本周</button>
       </view>
-      <view class="meta">规则排餐：只从数据库现有菜谱、你的目标、忌口、厨具和库存里挑，不会编造菜名；只填空位，不改动已安排的菜。</view>
+      <view class="meta">规则排餐：早餐 1 份组合，午餐和晚餐各至少 2 道菜；只从数据库按目标、忌口、厨具和库存挑选，保留已安排的菜。</view>
 
       <view v-for="meal in dayMeals" :key="meal.id" class="card meal-card">
         <view class="row meal-head">
-          <view><text class="meal-title">{{ meal.label }}</text><text class="meal-count">{{ meal.entries.length }} 道</text></view>
+          <view><text class="meal-title">{{ meal.label }}</text><text class="meal-count">{{ meal.entries.length }}/{{ mealTarget(meal.id) }} 道</text></view>
           <view class="row meal-tools">
             <button class="small" @click="go('ai-meal?date=' + selectedDate + '&meal=' + meal.id)">推荐</button>
             <button class="small" @click="go('select?pantry=1&planDate=' + selectedDate)">自己选</button>
           </view>
         </view>
-        <view v-if="!meal.entries.length" class="meta empty">待安排</view>
+        <view v-if="meal.entries.length < mealTarget(meal.id)" class="meta empty">{{ meal.entries.length ? '还可搭配 ' + (mealTarget(meal.id) - meal.entries.length) + ' 道菜' : '待安排' }}</view>
         <view v-for="entry in meal.entries" :key="entry.key" class="entry">
           <image v-if="recipePhoto(entry.detail.dish.id, entry.detail.dish.title)" class="entry-photo" :src="recipePhoto(entry.detail.dish.id, entry.detail.dish.title).src" mode="aspectFill" lazy-load @click="openDetail(entry.key)" />
           <button class="entry-recipe" @click="openDetail(entry.key)">
@@ -102,7 +102,7 @@ import { markCooked, readHousehold, shoppingNeeds } from '../household'
 import { effectiveGoal } from '../goal-periods'
 import { rateRecipe, readActualMeals, readRecipeFeedback, recordEaten } from '../progress'
 import {
-  getPlanEntries, planMeals, planWeekDates, removePlanEntry,
+  getPlanEntries, mealTarget, planMeals, planWeekDates, removePlanEntry,
   savePlanEntry, shiftPlanDate, todayDate,
 } from '../meal-plan'
 import { currentRole } from '../roles'
@@ -291,15 +291,15 @@ async function arrange({ scopeDays }) {
     const slots = []
     for (const date of scopeDays) {
       for (const meal of planMeals) {
-        const taken = entries.value.some((entry) => entry.date === date && entry.meal === meal.id)
-        if (!taken) slots.push({ date, meal: meal.id })
+        const taken = entries.value.filter((entry) => entry.date === date && entry.meal === meal.id).length
+        for (let i = taken; i < mealTarget(meal.id); i++) slots.push({ date, meal: meal.id })
       }
     }
     if (!slots.length) {
       planNotice.value = scopeDays.length > 1 ? '这一周每餐都安排好了，先去执行或调整吧。' : '这一天已经安排好，不需要再排。'
       return
     }
-    const ids = await collectDishes(scopeDays.length > 1 ? 2 : 1)
+    const ids = await collectDishes(scopeDays.length > 1 ? 3 : 2)
     if (!ids.length) {
       planNotice.value = '当前忌口、厨具和库存下没有可安排的菜谱，先调整条件再试。'
       return
@@ -310,16 +310,28 @@ async function arrange({ scopeDays }) {
       return
     }
     let added = 0
+    const arranged = [...entries.value]
     slots.forEach((slot, index) => {
-      const detail = details[index % details.length]
+      const sameMeal = arranged.filter(entry => entry.date === slot.date && entry.meal === slot.meal)
+      const sameDay = arranged.filter(entry => entry.date === slot.date)
+      const ordered = [...details.slice(index % details.length), ...details.slice(0, index % details.length)]
+      const available = ordered.filter(detail => !sameMeal.some(entry => entry.detail.dish.id === detail.dish.id))
+      const kind = (detail) => /汤|粥/.test(detail.dish.title) ? 'soup' : /饭|面/.test(detail.dish.title) ? 'staple' : 'dish'
+      const detail = available.find(item =>
+        !sameDay.some(entry => entry.detail.dish.id === item.dish.id) &&
+        !sameMeal.some(entry => kind(entry.detail) === kind(item))) ||
+        available.find(item => !sameDay.some(entry => entry.detail.dish.id === item.dish.id)) ||
+        available.find(item => !sameMeal.some(entry => kind(entry.detail) === kind(item))) || available[0]
+      if (!detail) return
       try {
         const result = savePlanEntry({ date: slot.date, meal: slot.meal, detail })
-        if (result.added) added++
+        if (result.added) { added++; arranged.push(result.entry) }
       } catch { /* 含忌口等情况跳过该空位 */ }
     })
     entries.value = getPlanEntries()
-    planNotice.value = '已按「' + role.value.name + '」的目标、忌口、厨具和库存安排 ' + added +
-      ' 餐（规则排餐，只使用数据库里的菜谱）。'
+    planNotice.value = '已按「' + role.value.name + '」的目标、忌口、厨具和库存新增 ' + added +
+      ' 道菜；午晚餐优先搭配不同类型的菜（规则排餐，只使用数据库里的菜谱）。' +
+      (added < slots.length ? ' 部分餐次还缺菜，请检查忌口或厨具条件。' : '')
   } catch (e) {
     actionError.value = e.message
   } finally {
@@ -398,3 +410,4 @@ onShow(() => {
 .summary { margin-top: 6rpx }
 .retry { margin-left: 12rpx }
 </style>
+

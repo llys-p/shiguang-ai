@@ -5,7 +5,7 @@ test('工作台草案确认后，明天三餐与采购缺口在计划页可见',
   await page.locator('.input textarea:visible').fill('帮我安排明天三餐，优先用冰箱食材')
   await page.getByText('发送', { exact: true }).click()
   await expect(page.getByText('计划草案', { exact: true })).toBeVisible({ timeout: 30000 })
-  await expect(page.locator('.plan-preview .meal')).toHaveCount(3)
+  await expect(page.locator('.plan-preview .meal')).toHaveCount(5)
   await expect(page.locator('.shopping')).toBeVisible()
   await page.locator('.confirm-btn').click()
   await expect(page.locator('.confirm-label')).toHaveText('已执行')
@@ -17,23 +17,23 @@ test('工作台草案确认后，明天三餐与采购缺口在计划页可见',
   })
   await page.goto(`/index.html#/pages/plan?date=${tomorrow}`)
   await page.reload()
-  await expect(page.locator('.entry')).toHaveCount(3)
-  await expect(page.locator('.week-card .metric').first()).toHaveText('3')
+  await expect(page.locator('.entry')).toHaveCount(5)
+  await expect(page.locator('.week-card .metric').first()).toHaveText('5')
   await expect(page.locator('.week-card .metric').nth(2)).not.toHaveText('0')
 })
 
-test('未来七天的 21 餐先预览，再一次确认写入', async ({ page }) => {
+test('未来七天的 35 道菜先预览，再一次确认写入', async ({ page }) => {
   await page.goto('/index.html#/pages/ai-workbench')
   await page.locator('.input textarea:visible').fill('帮我安排未来七天饮食计划')
   await page.getByText('发送', { exact: true }).click()
-  await expect(page.locator('.plan-preview .meal')).toHaveCount(21, { timeout: 30000 })
+  await expect(page.locator('.plan-preview .meal')).toHaveCount(35, { timeout: 30000 })
   await page.locator('.confirm-btn').click()
   await expect(page.locator('.confirm-label')).toHaveText('已执行', { timeout: 30000 })
   const count = await page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('sg.mealPlan') || '{}').data
     return Array.isArray(saved) ? saved.length : -1
   })
-  expect(count).toBe(21)
+  expect(count).toBe(35)
 })
 
 test('对话确认后只移除指定午餐，并把晚餐换成指定菜谱', async ({ page }) => {

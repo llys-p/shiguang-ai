@@ -22,7 +22,7 @@ test('AI 安排本周只填数据库菜谱，冰箱能据此算出采购缺口',
   await page.goto('/index.html#/pages/plan')
   await page.getByText('AI 安排本周', { exact: true }).click()
   await expect(page.getByText(/已按「我」的目标.*规则排餐/)).toBeVisible({ timeout: 20000 })
-  await expect(page.locator('.metric').first()).toHaveText('21')
+  await expect(page.locator('.metric').first()).toHaveText('35')
   await expect(page.locator('.metric').nth(2)).not.toHaveText('0')
 
   await page.goto('/index.html#/pages/pantry')
@@ -55,4 +55,16 @@ test('今日页按计划与真实记录区分状态，切角色后不沿用上�
   await expect(page.locator('.hero')).toContainText('当前角色：室友')
   await expect(page.locator('.meal-row:visible').filter({ hasText: '晚餐' }).locator('.meal-status')).toHaveText('待安排')
   await expect(page.locator('.today-card .meta').first()).toHaveText('0/0 已吃')
+})
+
+test('一天自动排餐会为已有一道菜的晚餐补第二道，并保留原菜', async ({ page }) => {
+  await page.addInitScript(seedDinner)
+  await page.goto('/index.html#/pages/plan?date=' + todayISO())
+  await page.getByText('AI 安排这一天', { exact: true }).click()
+  await expect(page.locator('.entry')).toHaveCount(5, { timeout: 20000 })
+  const dinner = page.locator('.meal-card').filter({ hasText: '晚餐' })
+  await expect(dinner.locator('.entry')).toHaveCount(2)
+  await expect(dinner.getByText('西葫芦炒蛋', { exact: false })).toBeVisible()
+  const titles = await dinner.locator('.entry-title').allTextContents()
+  expect(new Set(titles).size).toBe(2)
 })

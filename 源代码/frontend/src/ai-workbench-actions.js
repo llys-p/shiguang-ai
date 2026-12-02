@@ -69,8 +69,8 @@ export function executeAction(proposal, { confirm = false, allowStale = false } 
       if (!p.detail) throw new Error('计划菜谱尚未绑定本地已验证菜谱，无法写入。')
       result = savePlanEntry(p); break
     case 'batch_plan':
-      if (!Array.isArray(p.entries) || p.entries.length < 1 || p.entries.length > 21 || p.entries.some(entry => !entry?.detail || !Number.isInteger(entry.servings) || entry.servings < 1 || entry.servings > 12)) throw new Error('批量计划包含未核对的菜谱或无效人数。')
-      if (new Set(p.entries.map(entry => `${entry.date}:${entry.meal}`)).size !== p.entries.length) throw new Error('批量计划不能重复安排同一餐次。')
+      if (!Array.isArray(p.entries) || p.entries.length < 1 || p.entries.length > 35 || p.entries.some(entry => !entry?.detail || !Number.isInteger(entry.servings) || entry.servings < 1 || entry.servings > 12)) throw new Error('批量计划包含未核对的菜谱或无效人数。')
+      if (new Set(p.entries.map(entry => `${entry.date}:${entry.meal}:${entry.recipeId}`)).size !== p.entries.length) throw new Error('批量计划不能在同一餐重复安排同一道菜。')
       result = savePlanBatch(p.entries); break
     case 'remove_plan_slot':
       if (!p.date || !p.meal) throw new Error('计划日期和餐次无效。')
