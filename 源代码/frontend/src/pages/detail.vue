@@ -27,9 +27,9 @@
       <view v-if="videoPreview" class="card video-preview-card">
         <view class="title">这道菜的视频预览</view>
         <video
-          v-if="videoPreview.src && !videoError"
+          v-if="videoSrc && !videoError"
           class="recipe-video"
-          :src="videoPreview.src"
+          :src="videoSrc"
           :poster="videoPreview.frames[0].src"
           :title="detail.dish.title"
           object-fit="contain"
@@ -42,9 +42,10 @@
           :src="videoPreview.frames[selectedFrame].src"
           mode="aspectFill"
         />
-        <view v-if="!videoPreview.src" class="meta">视频制作中 · 先看四张关键画面</view>
-        <view v-else-if="videoError" class="meta">视频暂时无法播放，可先查看下方关键画面。</view>
-        <view class="video-frame-list">
+        <view v-if="videoError" class="meta">视频暂时无法播放，可先查看下方关键画面。</view>
+        <view v-else-if="videoSrc" class="meta">24 秒烹饪演示 · 用量和步骤以本页文字为准</view>
+        <view v-else class="meta">视频暂不可播放 · 先看四张关键画面</view>
+        <view v-if="!videoSrc || videoError" class="video-frame-list">
           <view
             v-for="(frame, index) in videoPreview.frames"
             :key="frame.src"
@@ -56,7 +57,7 @@
             <text>{{ frame.label }}</text>
           </view>
         </view>
-        <view class="meta">AI 生成分镜示意图；实际视频与成品可能不同。</view>
+        <view v-if="!videoSrc || videoError" class="meta">AI 生成分镜示意图；实际视频与成品可能不同。</view>
       </view>
       <view v-if="!isSnapshot" class="serving-control">
         <text>按人数调整食材</text>
@@ -241,6 +242,14 @@ const videoPreview = computed(() =>
     ? recipeVideoPreview(detail.value?.dish?.id, detail.value?.dish?.title)
     : null,
 )
+const videoSrc = computed(() => {
+  // #ifdef H5
+  return videoPreview.value?.h5Src || ''
+  // #endif
+  // #ifndef H5
+  return ''
+  // #endif
+})
 const guidance = computed(() => tutorialGuidance(detail.value?.dish?.id))
 const safetyNote = computed(() => {
   const names = detail.value?.ingredients?.map(line => line.name).join('、') || ''

@@ -24,19 +24,22 @@ test('内置扩充菜谱显示可操作步骤、原文教程与独立的热量�
   expect(opened.slice(1)).toEqual(['_blank', 'noopener,noreferrer'])
 })
 
-test('白萝卜丝清汤在成片前可预览四张视频分镜', async ({ page }) => {
+test('白萝卜丝清汤视频可在菜谱内加载播放', async ({ page }) => {
   await page.goto('/index.html#/pages/detail?id=22&servings=2')
   await expect(exact(page, '这道菜的视频预览')).toBeVisible()
-  await expect(page.getByText('视频制作中 · 先看四张关键画面')).toBeVisible()
-  const preview = page.locator('.video-storyboard:visible img')
-  await expect(preview).toHaveAttribute('src', /22-01-first-frame\.jpg/)
-  await page.getByText('冷水下锅', { exact: true }).click()
-  await expect(preview).toHaveAttribute('src', /22-02-cold-water\.jpg/)
-  await page.getByText('煮至软透', { exact: true }).click()
-  await expect(preview).toHaveAttribute('src', /22-03-gentle-simmer\.jpg/)
-  await page.getByText('盛出成品', { exact: true }).click()
-  await expect(preview).toHaveAttribute('src', /22-04-served\.jpg/)
-  await expect(page.locator('.recipe-video:visible')).toHaveCount(0)
+  await expect(page.getByText('24 秒烹饪演示 · 用量和步骤以本页文字为准')).toBeVisible()
+  const video = page.locator('.recipe-video:visible video')
+  await expect(video).toHaveAttribute('src', /\/static\/web\/recipe-videos\/22\.mp4$/)
+  await expect.poll(() => video.evaluate(element => element.readyState)).toBeGreaterThan(0)
+  const metadata = await video.evaluate(element => ({ duration: element.duration, width: element.videoWidth, height: element.videoHeight }))
+  expect(metadata.duration).toBeGreaterThan(23)
+  expect(metadata.width).toBe(720)
+  expect(metadata.height).toBe(1280)
+  await video.evaluate(async element => { element.muted = true; await element.play() })
+  await expect.poll(() => video.evaluate(element => element.currentTime)).toBeGreaterThan(0.1)
+  await video.evaluate(element => element.pause())
+  await expect(page.locator('.video-storyboard:visible')).toHaveCount(0)
+  await expect(page.getByText('AI 生成分镜示意图；实际视频与成品可能不同。')).toHaveCount(0)
 })
 
 test('新手教程按人数调整食材，并显示冰箱缺口与补救提示', async ({ page }) => {

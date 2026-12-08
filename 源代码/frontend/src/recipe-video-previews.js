@@ -1,11 +1,10 @@
-// Local storyboard previews are shown until a real video is supplied.
+// H5 video is bundled under static/web, which uni-app omits from MP builds.
+// Mini-program users see the storyboard until an approved HTTPS video host exists.
 // Keep the title check so a renamed/custom recipe cannot inherit this video.
 const previews = {
   22: {
     title: '白萝卜丝清汤',
-    // Set this to a direct HTTPS MP4 URL after the finished video is hosted.
-    // A platform page URL (Bilibili, Douyin, etc.) is not a playable video src.
-    src: '',
+    h5Src: '/static/web/recipe-videos/22.mp4',
     frames: [
       { label: '切配萝卜', src: '/static/recipe-video-frames/22-01-first-frame.jpg' },
       { label: '冷水下锅', src: '/static/recipe-video-frames/22-02-cold-water.jpg' },
