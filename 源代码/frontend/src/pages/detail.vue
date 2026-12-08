@@ -24,6 +24,40 @@
         {{ detail.dish.minutes }} 分钟 ·
         {{ detail.tools.map((t) => t.name).join('、') || '厨具未指定' }}
       </view>
+      <view v-if="videoPreview" class="card video-preview-card">
+        <view class="title">这道菜的视频预览</view>
+        <video
+          v-if="videoPreview.src && !videoError"
+          class="recipe-video"
+          :src="videoPreview.src"
+          :poster="videoPreview.frames[0].src"
+          :title="detail.dish.title"
+          object-fit="contain"
+          controls
+          @error="videoError = true"
+        />
+        <image
+          v-else
+          class="video-storyboard"
+          :src="videoPreview.frames[selectedFrame].src"
+          mode="aspectFill"
+        />
+        <view v-if="!videoPreview.src" class="meta">视频制作中 · 先看四张关键画面</view>
+        <view v-else-if="videoError" class="meta">视频暂时无法播放，可先查看下方关键画面。</view>
+        <view class="video-frame-list">
+          <view
+            v-for="(frame, index) in videoPreview.frames"
+            :key="frame.src"
+            class="video-frame"
+            :class="{ active: selectedFrame === index }"
+            @click="selectedFrame = index"
+          >
+            <image :src="frame.src" mode="aspectFill" />
+            <text>{{ frame.label }}</text>
+          </view>
+        </view>
+        <view class="meta">AI 生成分镜示意图；实际视频与成品可能不同。</view>
+      </view>
       <view v-if="!isSnapshot" class="serving-control">
         <text>按人数调整食材</text>
         <button class="small" :disabled="loading || detail.servings <= 1" @click="changeServings(-1)">−</button>
@@ -169,6 +203,7 @@ import { ref, computed } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import PlanRecipe from '../components/PlanRecipe.vue'
 import { recipeVideoTutorial } from '../recipe-video-tutorials'
+import { recipeVideoPreview } from '../recipe-video-previews'
 import { recipePhoto } from '../recipe-photos'
 import { tutorialGuidance } from '../recipe-tutorial-guidance'
 import { readHousehold } from '../household'
@@ -199,7 +234,13 @@ const customKey = ref(''),
   q = ref(null)
 const pendingFlavorTips = ref([]), pendingFlavorExtras = ref([])
 const stock = ref({})
+const selectedFrame = ref(0), videoError = ref(false)
 const isSnapshot = computed(() => Boolean(planKey.value || customKey.value))
+const videoPreview = computed(() =>
+  !isSnapshot.value && !detail.value?.flavorTips?.length
+    ? recipeVideoPreview(detail.value?.dish?.id, detail.value?.dish?.title)
+    : null,
+)
 const guidance = computed(() => tutorialGuidance(detail.value?.dish?.id))
 const safetyNote = computed(() => {
   const names = detail.value?.ingredients?.map(line => line.name).join('、') || ''
@@ -242,6 +283,8 @@ async function changeServings(delta) {
 async function load() {
   loading.value = true
   error.value = ''
+  selectedFrame.value = 0
+  videoError.value = false
   try {
     q.value = selection()
     stock.value = readHousehold().stock || {}
@@ -396,4 +439,10 @@ function confirm() {
 .photo-credit { padding: 12rpx 18rpx 0; color: #647468; font-size: 21rpx }
 .photo-source { margin: 0 12rpx 8rpx auto; width: fit-content; padding: 0 10rpx; color: #315c44; background: transparent; font-size: 21rpx }
 .sub-title { margin-top:20rpx }
+.video-preview-card { margin: 20rpx 0; overflow: hidden }
+.recipe-video, .video-storyboard { display: block; width: 100%; height: 540rpx; margin-top: 16rpx; border-radius: 18rpx; background: #e7ebe1 }
+.video-frame-list { display: flex; gap: 12rpx; margin-top: 18rpx }
+.video-frame { flex: 1; min-width: 0; padding: 8rpx; border: 2rpx solid transparent; border-radius: 14rpx; color: #536456; font-size: 21rpx; text-align: center }
+.video-frame.active { border-color: #477353; background: #eef4e9 }
+.video-frame image { display: block; width: 100%; height: 116rpx; margin-bottom: 6rpx; border-radius: 10rpx }
 </style>
