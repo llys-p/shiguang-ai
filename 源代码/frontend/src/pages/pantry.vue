@@ -29,6 +29,25 @@
         </view>
         <view v-if="search.trim() && !suggestions.length" class="meta">没找到？可以自己写名称、数量和单位。</view>
         <button class="secondary custom-trigger" @click="openCustomForm">＋ 自定义添加食材</button>
+        <button class="secondary photo-trigger" :disabled="photoBusy" @click="pickPhotoForPantry">
+          {{ photoBusy ? '正在识别照片…' : '拍照添加食材（AI 草案）' }}
+        </button>
+        <view v-if="photoError" class="message">{{ photoError }}</view>
+        <view v-if="photoDraft.length" class="card photo-draft">
+          <view class="section first">识别到的食材</view>
+          <view class="meta">核对名称和克数后点「全部放进冰箱」；目录里没有的会按自定义食材保存，识别出来的名字不会丢。</view>
+          <view v-for="(item, index) in photoDraft" :key="index" class="photo-row">
+            <input v-model="item.name" class="field photo-name" maxlength="40" placeholder="食材名称" />
+            <view class="row photo-amount">
+              <input v-model="item.grams" class="field photo-grams" type="number" placeholder="克数" />
+              <text class="meta">克</text>
+              <text class="meta photo-match">{{ matchLabel(item.name) }}</text>
+              <button class="small" @click="photoDraft.splice(index, 1)">移除</button>
+            </view>
+          </view>
+          <button class="primary" :disabled="photoBusy" @click="applyPhotoDraft">全部放进冰箱</button>
+          <button class="secondary" @click="resetPhotoDraft">取消</button>
+        </view>
         <view v-if="showCustomForm" class="custom-add">
           <view class="section first">自己添加</view>
           <input v-model="customName" class="search" placeholder="食材名称，例如牛肝菌、荞麦面" aria-label="新食材名称" maxlength="40" />
@@ -111,7 +130,8 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api, go, toast } from '../kitchen'
-import { addShoppingItem, findCatalogIngredient, ingredientNameKey, newCustomIngredientId, pantryForCatalog, pantryName, readHousehold, replaceStock, shoppingNeeds } from '../household'
+import { addPantryGrams, addShoppingItem, findCatalogIngredient, ingredientNameKey, newCustomIngredientId, pantryForCatalog, pantryName, readHousehold, replaceStock, shoppingNeeds } from '../household'
+import { pickPhoto as choosePhoto, recognizePhoto } from '../photo-intake'
 import { groupIngredients } from '../ingredient-groups'
 import { getPlanEntries, planWeekDates, todayDate } from '../meal-plan'
 import { catalogUnit, customUnit, customUnitChoices, displayAmount, stepAmount } from '../pantry-units'
@@ -230,6 +250,54 @@ function addCustom() {
     toast('已放进冰箱：' + name)
   } catch (e) { error.value = e.message }
 }
+const photoBusy = ref(false), photoDraft = ref([]), photoError = ref('')
+
+function matchLabel(name) {
+  const hit = findCatalogIngredient(String(name || '').trim(), catalog.value)
+  return hit ? '目录：' + hit.name : '按自定义食材保存'
+}
+
+async function pickPhotoForPantry() {
+  if (photoBusy.value) return
+  photoError.value = ''
+  const path = await choosePhoto()
+  if (!path) return
+  photoBusy.value = true
+  try {
+    const result = await recognizePhoto(path, 'lunch')
+    photoDraft.value = result.foods
+  } catch (e) {
+    photoDraft.value = []
+    photoError.value = e.message || '照片识别失败，请稍后重试。'
+  } finally {
+    photoBusy.value = false
+  }
+}
+
+function resetPhotoDraft() {
+  photoDraft.value = []
+  photoError.value = ''
+}
+
+/** 只有点了这个按钮才会改库存；识别结果本身只是草案。 */
+function applyPhotoDraft() {
+  if (photoBusy.value) return
+  try {
+    const items = photoDraft.value.map((item) => ({ name: item.name, grams: Number(item.grams) }))
+    const { matched, created } = addPantryGrams(items, catalog.value)
+    household.value = readHousehold()
+    photoDraft.value = []
+    photoError.value = ''
+    error.value = ''
+    const parts = []
+    if (matched.length) parts.push('目录食材 ' + matched.length + ' 种（' + matched.join('、') + '）')
+    if (created.length) parts.push('自定义 ' + created.length + ' 种（' + created.join('、') + '）')
+    toast('已放进冰箱：' + parts.join('，'))
+  } catch (e) {
+    error.value = e.message
+  }
+}
+
 function renameCustom(id, value) {
   try {
     const name = pantryName(value)
@@ -291,4 +359,11 @@ onShow(load)
 .shop-main { min-width: 0; flex: 1 }
 .buy { flex: none; font-size: 24rpx; padding: 10rpx 16rpx }
 .retry { margin-left: 10rpx }
+.photo-trigger { margin-top: 12rpx }
+.photo-draft { margin-top: 14rpx; padding: 20rpx 22rpx }
+.photo-row { padding: 14rpx 0; border-top: 1px solid #ebece2 }
+.photo-name, .photo-grams { width: 100%; box-sizing: border-box; margin: 8rpx 0; padding: 14rpx 18rpx; height: 72rpx; border-radius: 12rpx; background: #fffdf7; border: 1px solid #dbe1d3; font-size: 25rpx }
+.photo-amount { align-items: center; gap: 10rpx; flex-wrap: wrap }
+.photo-grams { width: 170rpx }
+.photo-match { color: #315c44 }
 </style>

@@ -180,6 +180,46 @@ export function addShoppingItem(item) {
   return saveHousehold(next)
 }
 
+/**
+ * 把识别到的食材按克数累加进冰箱：目录里能对上的记到目录食材，
+ * 目录里没有的按自定义食材保存，识别出来的名字不会丢。
+ * 同一批里重名的食材只会在自定义列表里出现一次。
+ */
+export function addPantryGrams(items, ingredients) {
+  if (!Array.isArray(items) || !items.length) throw new Error('没有可放进冰箱的食材。')
+  // Check the entire draft before changing stock; one mistyped row must not be lost.
+  const rows = items.map((item, index) => {
+    let name
+    try { name = pantryName(item?.name) }
+    catch { throw new Error(`第 ${index + 1} 项食材名称无效，请修改后重试。`) }
+    const grams = Number(item?.grams)
+    if (!Number.isInteger(grams) || grams < 1 || grams > 5000)
+      throw new Error(`第 ${index + 1} 项克数请填写 1 至 5000 的整数。`)
+    return { name, grams }
+  })
+  const next = readHousehold()
+  const capped = grams => pantryGrams(Math.min(50000, grams))
+  const matched = []
+  const created = []
+  for (const row of rows) {
+    const { name, grams } = row
+    const catalog = findCatalogIngredient(name, ingredients)
+    if (catalog) {
+      next.stock[catalog.id] = capped((next.stock[catalog.id] || 0) + grams)
+      if (!matched.includes(catalog.name)) matched.push(catalog.name)
+      continue
+    }
+    const key = ingredientNameKey(name)
+    const existing = next.custom.find(item => ingredientNameKey(item.name) === key)
+    if (existing) existing.grams = capped(existing.grams + grams)
+    else next.custom.push({ id: newCustomIngredientId(), name, unit: '份', grams: capped(grams) })
+    if (!created.includes(name)) created.push(name)
+  }
+  if (!matched.length && !created.length) throw new Error('没有可放进冰箱的食材。')
+  saveHousehold(next)
+  return { matched, created, household: next }
+}
+
 export function markCooked(entry) {
   const next = readHousehold()
   if (next.cooked.includes(entry.key)) return next

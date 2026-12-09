@@ -45,7 +45,7 @@
         <view v-if="recognizeError" class="message">{{ recognizeError }}</view>
         <view v-if="draftFoods.length" class="card draft-card">
           <view class="section draft-title">识别结果草案</view>
-          <view class="meta">AI 只根据照片给出估算。请核对名称、克数和餐次，确认后才会写入本机饮食记录。</view>
+          <view class="meta">AI 只根据照片给出估算。请核对名称、克数和餐次；写入饮食记录或放进冰箱都要你点确认。</view>
           <view class="chips draft-meals">
             <button v-for="item in meals" :key="item.id" class="chip" :class="{ picked: draftMeal === item.id }"
               @click="draftMeal = item.id">{{ item.label }}</button>
@@ -66,6 +66,9 @@
             </view>
           </view>
           <button class="primary" @click="saveDraft">确认写入饮食记录</button>
+          <button class="secondary" :disabled="pantryBusy" @click="saveDraftToPantry">
+            {{ pantryBusy ? '正在放进冰箱…' : '这批食材放进冰箱' }}
+          </button>
           <button class="secondary" @click="clearDraft">放弃这次识别</button>
         </view>
         <view v-if="foodOpen" class="card">
@@ -144,6 +147,8 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api, go } from '../kitchen'
+import { addPantryGrams } from '../household'
+import { pickPhoto as choosePhoto, recognizePhoto } from '../photo-intake'
 import { effectiveGoal } from '../goal-periods'
 import { shiftPlanDate, todayDate } from '../meal-plan'
 import { readActualMeals, undoEaten } from '../progress'
@@ -161,6 +166,7 @@ const data = ref({ goal: null, days: {} })
 const error = ref(''), adviceError = ref(''), advice = ref(null), busy = ref(false)
 const foodOpen = ref(false), bodyOpen = ref(false)
 const recognizing = ref(false), recognizeError = ref(''), draftFoods = ref([]), draftMeal = ref('dinner')
+const pantryBusy = ref(false)
 const food = ref({ meal: 'dinner', group: 'STAPLE', name: '', grams: '' })
 const body = ref({ weight: '', activityMinutes: '', activityKcal: '', trainingKind: 'UNRECORDED', condition: 'UNRECORDED', notes: '' })
 const activeTodayGoal = ref('BALANCE')
@@ -209,62 +215,21 @@ function removeFood(key) {
 }
 
 /** 只把照片交给后端识别，识别结果停留在草案状态，必须由本人确认后才写记录。 */
-function fileToBase64(path) {
-  // #ifdef H5
-  return fetch(path).then((response) => response.blob()).then((blob) => new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result).split(',')[1] || '')
-    reader.onerror = () => reject(new Error('照片读取失败，请重试。'))
-    reader.readAsDataURL(blob)
-  }))
-  // #endif
-  // #ifdef MP-WEIXIN
-  return new Promise((resolve, reject) => {
-    uni.getFileSystemManager().readFile({
-      filePath: path,
-      encoding: 'base64',
-      success: (res) => resolve(res.data),
-      fail: () => reject(new Error('照片读取失败，请重试。')),
-    })
-  })
-  // #endif
-}
-
-function pickPhoto() {
+async function pickPhoto() {
   if (recognizing.value) return
   recognizeError.value = ''
-  uni.chooseImage({
-    count: 1,
-    sizeType: ['compressed'],
-    sourceType: ['camera', 'album'],
-    success: async (res) => {
-      const path = Array.isArray(res.tempFilePaths) ? res.tempFilePaths[0] : ''
-      if (!path) return
-      recognizing.value = true
-      try {
-        const base64 = await fileToBase64(path)
-        if (!base64) throw new Error('照片读取失败，请重试。')
-        const mime = /\.png$/i.test(path) ? 'png' : 'jpeg'
-        const result = await api('/food-recognition',
-          { image: 'data:image/' + mime + ';base64,' + base64, meal: draftMeal.value },
-          { timeout: 60000 })
-        const foods = Array.isArray(result?.foods) ? result.foods : []
-        if (!foods.length) throw new Error('没有识别出可以确认的食物，请换一张更清楚的照片。')
-        draftFoods.value = foods.map((item) => ({
-          name: String(item.name || '').slice(0, 40),
-          grams: String(item.grams ?? ''),
-          group: item.group || 'OTHER',
-          confidence: Number(item.confidence) || 0,
-          estimated: result.estimated !== false,
-        }))
-      } catch (e) {
-        draftFoods.value = []
-        recognizeError.value = e.message || '照片识别失败，请稍后重试。'
-      } finally {
-        recognizing.value = false
-      }
-    },
-  })
+  const path = await choosePhoto()
+  if (!path) return
+  recognizing.value = true
+  try {
+    const result = await recognizePhoto(path, draftMeal.value)
+    draftFoods.value = result.foods
+  } catch (e) {
+    draftFoods.value = []
+    recognizeError.value = e.message || '照片识别失败，请稍后重试。'
+  } finally {
+    recognizing.value = false
+  }
 }
 
 function removeDraft(index) {
@@ -276,24 +241,30 @@ function clearDraft() {
   recognizeError.value = ''
 }
 
-function saveDraft() {
+function checkedDraftItems() {
   const items = draftFoods.value.map((item) => ({
     name: String(item.name || '').trim(),
     grams: Number(item.grams),
     group: item.group,
     meal: draftMeal.value,
   }))
-  if (!items.length) return
+  if (!items.length) return null
   for (const item of items) {
     if (!item.name || item.name.length > 80) {
       uni.showToast({ title: '请先填写食物名称', icon: 'none' })
-      return
+      return null
     }
     if (!Number.isInteger(item.grams) || item.grams < 1 || item.grams > 5000) {
       uni.showToast({ title: '克数请填写 1 至 5000 的整数', icon: 'none' })
-      return
+      return null
     }
   }
+  return items
+}
+
+function saveDraft() {
+  const items = checkedDraftItems()
+  if (!items) return
   try {
     for (const item of items) addDiaryFood(date.value, item)
     draftFoods.value = []
@@ -301,6 +272,28 @@ function saveDraft() {
     uni.showToast({ title: '已写入饮食记录', icon: 'none' })
   } catch (e) {
     uni.showToast({ title: e.message, icon: 'none' })
+  }
+}
+
+/** 同一份草案也能直接补进冰箱库存，适合“拍一下把买回来的菜入库”。 */
+async function saveDraftToPantry() {
+  const items = checkedDraftItems()
+  if (!items || pantryBusy.value) return
+  pantryBusy.value = true
+  try {
+    const catalog = await api('/catalog')
+    const { matched, created } = addPantryGrams(
+      items.map((item) => ({ name: item.name, grams: item.grams })),
+      catalog.ingredients || [])
+    draftFoods.value = []
+    uni.showToast({
+      title: '已放进冰箱 ' + (matched.length + created.length) + ' 种食材',
+      icon: 'none',
+    })
+  } catch (e) {
+    uni.showToast({ title: e.message, icon: 'none' })
+  } finally {
+    pantryBusy.value = false
   }
 }
 function editPhysical() {
