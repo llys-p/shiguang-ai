@@ -164,7 +164,8 @@ export function shoppingNeeds(entries, household) {
   })
 }
 
-export function addShoppingItem(item) {  if ((!isCustomIngredientId(item.id) && (!Number.isInteger(item.id) || item.id < 1)) || !validGrams(item.grams))
+export function addShoppingItem(item) {
+  if ((!isCustomIngredientId(item.id) && (!Number.isInteger(item.id) || item.id < 1)) || !validGrams(item.grams))
     throw new Error('采购数量无效。')
   const next = readHousehold()
   const resolved = resolveIngredient(item, next)
@@ -185,17 +186,23 @@ export function addShoppingItem(item) {  if ((!isCustomIngredientId(item.id) && 
  * 同一批里重名的食材只会在自定义列表里出现一次。
  */
 export function addPantryGrams(items, ingredients) {
-  const rows = (Array.isArray(items) ? items : []).filter(item =>
-    item && validName((item.name || '').trim()) && validGrams(Number(item.grams)))
-  if (!rows.length) throw new Error('没有可放进冰箱的食材。')
+  if (!Array.isArray(items) || !items.length) throw new Error('没有可放进冰箱的食材。')
+  // Check the entire draft before changing stock; one mistyped row must not be lost.
+  const rows = items.map((item, index) => {
+    let name
+    try { name = pantryName(item?.name) }
+    catch { throw new Error(`第 ${index + 1} 项食材名称无效，请修改后重试。`) }
+    const grams = Number(item?.grams)
+    if (!Number.isInteger(grams) || grams < 1 || grams > 5000)
+      throw new Error(`第 ${index + 1} 项克数请填写 1 至 5000 的整数。`)
+    return { name, grams }
+  })
   const next = readHousehold()
   const capped = grams => pantryGrams(Math.min(50000, grams))
   const matched = []
   const created = []
   for (const row of rows) {
-    const name = pantryName(row.name)
-    const grams = Number(row.grams)
-    if (!(grams > 0)) continue
+    const { name, grams } = row
     const catalog = findCatalogIngredient(name, ingredients)
     if (catalog) {
       next.stock[catalog.id] = capped((next.stock[catalog.id] || 0) + grams)

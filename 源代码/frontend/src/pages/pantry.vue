@@ -298,7 +298,8 @@ function applyPhotoDraft() {
   }
 }
 
-function renameCustom(id, value) {  try {
+function renameCustom(id, value) {
+  try {
     const name = pantryName(value)
     const current = readHousehold()
     household.value = replaceStock(current.stock, current.custom.map(item => item.id === id ? { ...item, name } : item))
