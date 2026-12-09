@@ -7,6 +7,8 @@
     "pages/library",
     "pages/profile",
     "pages/plan",
+    "pages/banquet",
+    "pages/plaza",
     "pages/personal",
     "pages/dashboard",
     "pages/pantry",
@@ -41,6 +43,12 @@
         "text": "计划",
         "iconPath": "static/tab-icons/plan-normal.png",
         "selectedIconPath": "static/tab-icons/plan-selected.png"
+      },
+      {
+        "pagePath": "pages/plaza",
+        "text": "美食广场",
+        "iconPath": "static/tab-icons/recipe-normal.png",
+        "selectedIconPath": "static/tab-icons/recipe-selected.png"
       },
       {
         "pagePath": "pages/ai-workbench",
