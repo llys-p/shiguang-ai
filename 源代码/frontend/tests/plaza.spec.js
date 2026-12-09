@@ -105,3 +105,39 @@ test('升级前在本机收藏的菜谱会进入角色收藏列表', async ({ pa
   await page.goto('/index.html#/pages/library')
   await expect(page.locator('.card').filter({ hasText: '番茄炒蛋' })).toBeVisible()
 })
+
+test('本机数据库更换后，旧角色凭证会自动恢复广场并保留本机收藏', async ({ page }) => {
+  await page.goto('/index.html#/pages/home')
+  const detail = await page.evaluate(() => fetch('/api/recipes/1?servings=2').then(response => response.json()))
+  await page.evaluate(value => {
+    const stored = data => JSON.stringify({ type: 'object', data })
+    localStorage.setItem('sg.planGuestToken', 'x'.repeat(43))
+    localStorage.setItem('sg.library', stored({ favorites: [value], custom: [] }))
+    localStorage.setItem('sg.plazaFavorites', stored([value.dish.id]))
+    localStorage.setItem('sg.plazaFavoritesUnified', stored(true))
+  }, detail)
+  await page.goto('/index.html#/pages/plaza')
+  await expect(page.getByText('今日推荐', { exact: true })).toBeVisible()
+  await expect(page.locator('.recipe-card:visible').first()).toBeVisible()
+  await expect(page.getByText('计划身份已失效，请重新打开当前角色。')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(async () => {
+    const token = localStorage.getItem('sg.planGuestToken')
+    if (!token || token === 'x'.repeat(43)) return false
+    const response = await fetch('/api/plaza/favorites', { headers: { Authorization: `Bearer ${token}` } })
+    return (await response.json()).ids.includes(1)
+  })).toBe(true)
+
+  await page.locator('.hero .solid').click()
+  await page.evaluate(() => localStorage.setItem('sg.planGuestToken', 'y'.repeat(43)))
+  await page.locator('.confirm').click()
+  await expect(page.getByText('已加入饮食计划', { exact: true })).toBeVisible()
+})
+
+test('旧角色凭证且没有收藏时，广场仍可作为匿名页面打开', async ({ page }) => {
+  await page.goto('/index.html#/pages/home')
+  await page.evaluate(() => localStorage.setItem('sg.planGuestToken', 'x'.repeat(43)))
+  await page.goto('/index.html#/pages/plaza')
+  await expect(page.getByText('今日推荐', { exact: true })).toBeVisible()
+  await expect(page.locator('.recipe-card:visible').first()).toBeVisible()
+  await expect(page.getByText('计划身份已失效，请重新打开当前角色。')).toHaveCount(0)
+})
