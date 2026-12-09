@@ -174,7 +174,7 @@ function requestBody() {
       tools: profile.value.tools,
       avoid: profile.value.avoid,
       stockGrams: stock.value,
-      requestText: requestText.value.trim(),
+      requestText: meal.value === 'breakfast' ? ('早餐 ' + requestText.value.trim()).trim() : requestText.value.trim(),
       goal: goal.value,
       recentRecipeIds,
       likedIngredients: profile.value.likes,

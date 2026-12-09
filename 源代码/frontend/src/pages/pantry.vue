@@ -27,10 +27,18 @@
         <view class="chips quick-list">
           <button v-for="item in suggestions" :key="item.id" class="chip" @click="changeCatalog(item, 1)">＋ {{ item.name }} · 1{{ catalogUnit(item.id).unit }}</button>
         </view>
-        <view v-if="search.trim() && !suggestions.length" class="meta">目录里没有找到，可以把它作为自己的食材添加。</view>
-        <view v-if="search.trim() && !exactCatalog && (!suggestions.length || existingCustom)" class="custom-add">
-          <view v-if="!existingCustom" class="row"><text class="meta">按什么单位记？</text><picker :range="unitLabels" :value="unitIndex" @change="unitIndex = Number($event.detail.value)"><view class="small">{{ unitLabels[unitIndex] }}　⌄</view></picker></view>
-          <button class="secondary" @click="addCustom">{{ existingCustom ? '再加' : '添加' }}「{{ search.trim() }}」· 1{{ existingCustom ? customUnit(existingCustom.unit).unit : unitLabels[unitIndex] }}</button>
+        <view v-if="search.trim() && !suggestions.length" class="meta">没找到？可以自己写名称、数量和单位。</view>
+        <button class="secondary custom-trigger" @click="openCustomForm">＋ 自定义添加食材</button>
+        <view v-if="showCustomForm" class="custom-add">
+          <view class="section first">自己添加</view>
+          <input v-model="customName" class="search" placeholder="食材名称，例如牛肝菌、荞麦面" aria-label="新食材名称" maxlength="40" />
+          <view class="row custom-fields">
+            <input v-model="customAmount" class="amount-input" type="number" placeholder="数量" aria-label="新食材数量" />
+            <text class="meta">{{ unitLabels[unitIndex] }}</text>
+          </view>
+          <view class="chips unit-choices"><button v-for="(unit, index) in unitLabels" :key="unit" class="chip unit-chip" :class="{ picked: unitIndex === index }" @click="unitIndex = index">{{ unit }}</button></view>
+          <view class="meta">按把、个、盒等生活单位记录，重量用于菜谱和采购估算。</view>
+          <button class="primary" @click="addCustom">放进冰箱</button>
         </view>
       </view>
 
@@ -110,12 +118,12 @@ import { catalogUnit, customUnit, customUnitChoices, displayAmount, stepAmount }
 
 const catalog = ref([]), household = ref({ stock: {}, custom: [], customLinks: {}, cooked: [] })
 const error = ref(''), ready = ref(false), search = ref(''), showCatalog = ref(false), unitIndex = ref(0)
+const showCustomForm = ref(false), customName = ref(''), customAmount = ref('1')
 const openGroups = ref([])
 const anchor = ref(todayDate())
 const unitLabels = customUnitChoices.map(item => item.unit)
 const popular = [2, 1, 21, 9, 11, 18, 4, 8]
 const exactCatalog = computed(() => findCatalogIngredient(search.value.trim(), catalog.value))
-const existingCustom = computed(() => household.value.custom.find(item => ingredientNameKey(item.name) === ingredientNameKey(search.value.trim())))
 const suggestions = computed(() => {
   const text = search.value.trim()
   if (!text) return popular.flatMap(id => catalog.value.find(item => item.id === id) || [])
@@ -193,19 +201,33 @@ function changeCustom(item, delta) {
     error.value = ''
   } catch (e) { error.value = e.message }
 }
+function openCustomForm() {
+  if (!showCustomForm.value && search.value.trim() && !exactCatalog.value) customName.value = search.value.trim()
+  showCustomForm.value = !showCustomForm.value
+}
 function addCustom() {
   try {
-    const name = pantryName(search.value)
+    const name = pantryName(customName.value)
+    const amount = Number(customAmount.value)
+    if (!Number.isInteger(amount) || amount < 1 || amount > 100) throw new Error('请输入 1 至 100 的整数数量。')
     const current = readHousehold()
     const catalogMatch = findCatalogIngredient(name, catalog.value)
-    if (catalogMatch) { changeCatalog(catalogMatch, 1); return }
+    if (catalogMatch) {
+      const stock = { ...current.stock }
+      stock[catalogMatch.id] = stepAmount(stock[catalogMatch.id] || 0, catalogUnit(catalogMatch.id), amount)
+      household.value = replaceStock(stock)
+      error.value = ''; customName.value = ''; customAmount.value = '1'; showCustomForm.value = false
+      toast('已放进冰箱：' + catalogMatch.name)
+      return
+    }
     const unit = unitLabels[unitIndex.value]
     const existing = current.custom.find(item => ingredientNameKey(item.name) === ingredientNameKey(name))
     const custom = existing ? current.custom.map(item => item.id === existing.id
-      ? { ...item, grams: stepAmount(item.grams, customUnit(item.unit), 1) } : item)
-      : [...current.custom, { id: newCustomIngredientId(), name, unit, grams: customUnit(unit).grams }]
+      ? { ...item, grams: stepAmount(item.grams, customUnit(item.unit), amount) } : item)
+      : [...current.custom, { id: newCustomIngredientId(), name, unit, grams: stepAmount(0, customUnit(unit), amount) }]
     household.value = replaceStock(current.stock, custom)
-    error.value = ''; search.value = ''; toast('已放进冰箱')
+    error.value = ''; search.value = ''; customName.value = ''; customAmount.value = '1'; showCustomForm.value = false
+    toast('已放进冰箱：' + name)
   } catch (e) { error.value = e.message }
 }
 function renameCustom(id, value) {
@@ -247,6 +269,12 @@ onShow(load)
 .search { box-sizing: border-box; width: 100%; min-height: 80rpx; margin: 16rpx 0; padding: 16rpx; border-radius: 12rpx; background: #f2f1e7 }
 .quick-list { margin: 14rpx 0 }
 .custom-add { margin-top: 20rpx }
+.custom-trigger { margin-top: 18rpx }
+.custom-fields { gap: 16rpx; margin-bottom: 12rpx }
+.amount-input { box-sizing: border-box; min-height: 74rpx; padding: 16rpx; border-radius: 12rpx; background: #f2f1e7 }
+.amount-input { flex: 1; min-width: 0 }
+.unit-choices { margin: 10rpx 0 16rpx }
+.unit-chip { min-width: 82rpx }
 .group { margin: 12rpx 0 }
 .group-head { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #fffdf6; border: 1px solid #dedfcf; border-radius: 16rpx; padding: 20rpx 24rpx; color: #254c38; font: inherit; font-weight: 650; font-size: 30rpx; line-height: 1.4 }
 .group-body { margin-top: 6rpx; padding: 0 6rpx }

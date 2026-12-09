@@ -23,6 +23,7 @@ test('AI 安排本周只填数据库菜谱，冰箱能据此算出采购缺口',
   await page.getByText('AI 安排本周', { exact: true }).click()
   await expect(page.getByText(/已按「我」的目标.*规则排餐/)).toBeVisible({ timeout: 20000 })
   await expect(page.locator('.metric').first()).toHaveText('35')
+  await expect(page.locator('.meal-card').filter({ hasText: '早餐' }).locator('.entry-title')).toContainText('油条豆浆早餐')
   await expect(page.locator('.metric').nth(2)).not.toHaveText('0')
 
   await page.goto('/index.html#/pages/pantry')

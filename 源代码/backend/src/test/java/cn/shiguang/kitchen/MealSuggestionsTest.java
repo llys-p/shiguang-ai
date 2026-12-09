@@ -67,7 +67,7 @@ class MealSuggestionsTest {
                 .andExpect(jsonPath("$[*].dish.id").value(not(hasItem(4))));
         request(QUERY.replace("\"tools\":[1]", "\"tools\":[]"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$[*].dish.id", everyItem(is(33))));
         request(QUERY.replace("想做番茄炒蛋", "想喝汤"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
@@ -128,7 +128,7 @@ class MealSuggestionsTest {
                 "requestText":"","goal":"BALANCE","recentRecipeIds":[],"pantryFirst":true}
                 """;
         request(body).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].dish.id", everyItem(is(1))));
+                .andExpect(jsonPath("$[*].pantryUsed[*]", everyItem(is("番茄"))));
     }
 
     @Test void rejectsInvalidInput() throws Exception {

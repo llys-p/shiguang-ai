@@ -108,6 +108,7 @@ import {
 import { currentRole } from '../roles'
 
 const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const breakfastRecipeIds = [29, 32, 33, 34, 35]
 const today = ref(todayDate())
 const anchor = ref(today.value)
 const selectedDate = ref(today.value)
@@ -282,6 +283,20 @@ async function detailsFor(ids) {
   return details
 }
 
+async function breakfastDetails() {
+  const profile = getProfile()
+  const stock = readHousehold().stock
+  const disliked = new Set(feedback.value.filter(row => row.rating === 'dislike').map(row => row.dishId))
+  const details = (await detailsFor(breakfastRecipeIds)).filter(detail =>
+    !disliked.has(detail.dish.id) &&
+    detail.tools.every(tool => profile.tools.includes(tool.id)) &&
+    detail.ingredients.every(item => !profile.avoid.includes(item.id)))
+  return details.sort((a, b) => {
+    const missing = detail => detail.ingredients.reduce((sum, item) => sum + Math.max(0, item.grams - (stock[item.id] || 0)), 0)
+    return missing(a) - missing(b)
+  })
+}
+
 async function arrange({ scopeDays }) {
   if (planning.value) return
   planning.value = true
@@ -299,13 +314,16 @@ async function arrange({ scopeDays }) {
       planNotice.value = scopeDays.length > 1 ? '这一周每餐都安排好了，先去执行或调整吧。' : '这一天已经安排好，不需要再排。'
       return
     }
-    const ids = await collectDishes(scopeDays.length > 1 ? 3 : 2)
-    if (!ids.length) {
+    const needsBreakfast = slots.some(slot => slot.meal === 'breakfast')
+    const needsOther = slots.some(slot => slot.meal !== 'breakfast')
+    const ids = needsOther ? await collectDishes(scopeDays.length > 1 ? 3 : 2) : []
+    const breakfast = needsBreakfast ? await breakfastDetails() : []
+    if (!ids.length && !breakfast.length) {
       planNotice.value = '当前忌口、厨具和库存下没有可安排的菜谱，先调整条件再试。'
       return
     }
     const details = await detailsFor(ids)
-    if (!details.length) {
+    if (!details.length && !breakfast.length) {
       planNotice.value = '菜谱详情读取失败，请稍后重试。'
       return
     }
@@ -314,7 +332,10 @@ async function arrange({ scopeDays }) {
     slots.forEach((slot, index) => {
       const sameMeal = arranged.filter(entry => entry.date === slot.date && entry.meal === slot.meal)
       const sameDay = arranged.filter(entry => entry.date === slot.date)
-      const ordered = [...details.slice(index % details.length), ...details.slice(0, index % details.length)]
+      const pool = slot.meal === 'breakfast' ? breakfast : details
+      if (!pool.length) return
+      const offset = index % pool.length
+      const ordered = [...pool.slice(offset), ...pool.slice(0, offset)]
       const available = ordered.filter(detail => !sameMeal.some(entry => entry.detail.dish.id === detail.dish.id))
       const kind = (detail) => /汤|粥/.test(detail.dish.title) ? 'soup' : /饭|面/.test(detail.dish.title) ? 'staple' : 'dish'
       const detail = available.find(item =>

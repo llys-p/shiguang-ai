@@ -60,8 +60,8 @@ class MenuTest {
     }
     @Test void enforcesToolsAndRequiresOverlap() throws Exception {
         search("[2,3]", "[2]", "[]")
-            .andExpect(jsonPath("$.length()").value(1))
-            .andExpect(jsonPath("$[0].dish.id").value(28));
+            .andExpect(jsonPath("$[*].dish.id").value(hasItem(28)))
+            .andExpect(jsonPath("$[*].dish.id").value(not(hasItem(4))));
         // 胡萝卜可替代西葫芦，与菜谱产生交集，按替代命中处理
         search("[8]", "[1]", "[]").andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(1))
@@ -84,6 +84,22 @@ class MenuTest {
     @Test void scalesPortions() throws Exception {
         api.perform(get("/api/recipes/4?servings=3")).andExpect(jsonPath("$.ingredients[1].grams").value(450))
             .andExpect(jsonPath("$.steps.length()").value(3));
+    }
+    @Test void breakfastCatalogIncludesTraditionalAndNoodleOptions() throws Exception {
+        api.perform(get("/api/catalog")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.ingredients[?(@.name == '包子')].id").value(hasItem(52)))
+            .andExpect(jsonPath("$.ingredients[?(@.name == '油条')].id").value(hasItem(53)))
+            .andExpect(jsonPath("$.ingredients[?(@.name == '米线')].id").value(hasItem(55)));
+        api.perform(get("/api/recipes/32?servings=2")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.dish.title").value("包子鸡蛋牛奶早餐"))
+            .andExpect(jsonPath("$.ingredients[?(@.name == '包子')].grams").value(hasItem(320)))
+            .andExpect(jsonPath("$.steps.length()").value(4));
+        api.perform(get("/api/recipes/33?servings=1")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.dish.title").value("油条豆浆早餐"));
+        api.perform(get("/api/recipes/34?servings=1")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.dish.title").value("番茄鸡蛋米线"));
+        api.perform(get("/api/recipes/35?servings=1")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.dish.title").value("青菜鸡蛋汤面"));
     }
     @Test void importedTutorialKeepsProvenanceAndReferenceCaloriesSeparate() throws Exception {
         api.perform(get("/api/recipes/22?servings=2"))
