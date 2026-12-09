@@ -39,6 +39,35 @@
           {{ groups.filter((g) => totals[g.id]).map((g) => g.label + ' ' + totals[g.id] + ' 克').join(' · ') }}
         </view>
         <button class="secondary" @click="foodOpen = !foodOpen">{{ foodOpen ? '收起' : '记录一项食物' }}</button>
+        <button class="secondary" :disabled="recognizing" @click="pickPhoto">
+          {{ recognizing ? '正在识别照片…' : '拍照识别食物（AI 草案）' }}
+        </button>
+        <view v-if="recognizeError" class="message">{{ recognizeError }}</view>
+        <view v-if="draftFoods.length" class="card draft-card">
+          <view class="section draft-title">识别结果草案</view>
+          <view class="meta">AI 只根据照片给出估算。请核对名称、克数和餐次，确认后才会写入本机饮食记录。</view>
+          <view class="chips draft-meals">
+            <button v-for="item in meals" :key="item.id" class="chip" :class="{ picked: draftMeal === item.id }"
+              @click="draftMeal = item.id">{{ item.label }}</button>
+          </view>
+          <view v-for="(item, index) in draftFoods" :key="index" class="draft-row">
+            <input v-model="item.name" class="field draft-name" maxlength="40" placeholder="食物名称" />
+            <view class="draft-amount">
+              <input v-model="item.grams" class="field draft-grams" type="number" placeholder="克数" />
+              <text class="meta">克</text>
+            </view>
+            <view class="chips">
+              <button v-for="group in groups" :key="group.id" class="chip tiny"
+                :class="{ picked: item.group === group.id }" @click="item.group = group.id">{{ group.label }}</button>
+            </view>
+            <view class="row draft-actions">
+              <text class="meta">置信度 {{ Math.round((item.confidence || 0) * 100) }}% · {{ item.estimated ? '估算重量' : '' }}</text>
+              <button class="small" @click="removeDraft(index)">移除</button>
+            </view>
+          </view>
+          <button class="primary" @click="saveDraft">确认写入饮食记录</button>
+          <button class="secondary" @click="clearDraft">放弃这次识别</button>
+        </view>
         <view v-if="foodOpen" class="card">
           <view class="meta">餐次</view>
           <view class="chips">
@@ -131,6 +160,7 @@ const tab = ref('food')
 const data = ref({ goal: null, days: {} })
 const error = ref(''), adviceError = ref(''), advice = ref(null), busy = ref(false)
 const foodOpen = ref(false), bodyOpen = ref(false)
+const recognizing = ref(false), recognizeError = ref(''), draftFoods = ref([]), draftMeal = ref('dinner')
 const food = ref({ meal: 'dinner', group: 'STAPLE', name: '', grams: '' })
 const body = ref({ weight: '', activityMinutes: '', activityKcal: '', trainingKind: 'UNRECORDED', condition: 'UNRECORDED', notes: '' })
 const activeTodayGoal = ref('BALANCE')
@@ -176,6 +206,102 @@ function saveFood() {
 }
 function removeFood(key) {
   try { deleteDiaryFood(date.value, key); changed() } catch (e) { error.value = e.message }
+}
+
+/** 只把照片交给后端识别，识别结果停留在草案状态，必须由本人确认后才写记录。 */
+function fileToBase64(path) {
+  // #ifdef H5
+  return fetch(path).then((response) => response.blob()).then((blob) => new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',')[1] || '')
+    reader.onerror = () => reject(new Error('照片读取失败，请重试。'))
+    reader.readAsDataURL(blob)
+  }))
+  // #endif
+  // #ifdef MP-WEIXIN
+  return new Promise((resolve, reject) => {
+    uni.getFileSystemManager().readFile({
+      filePath: path,
+      encoding: 'base64',
+      success: (res) => resolve(res.data),
+      fail: () => reject(new Error('照片读取失败，请重试。')),
+    })
+  })
+  // #endif
+}
+
+function pickPhoto() {
+  if (recognizing.value) return
+  recognizeError.value = ''
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    sourceType: ['camera', 'album'],
+    success: async (res) => {
+      const path = Array.isArray(res.tempFilePaths) ? res.tempFilePaths[0] : ''
+      if (!path) return
+      recognizing.value = true
+      try {
+        const base64 = await fileToBase64(path)
+        if (!base64) throw new Error('照片读取失败，请重试。')
+        const mime = /\.png$/i.test(path) ? 'png' : 'jpeg'
+        const result = await api('/food-recognition',
+          { image: 'data:image/' + mime + ';base64,' + base64, meal: draftMeal.value },
+          { timeout: 60000 })
+        const foods = Array.isArray(result?.foods) ? result.foods : []
+        if (!foods.length) throw new Error('没有识别出可以确认的食物，请换一张更清楚的照片。')
+        draftFoods.value = foods.map((item) => ({
+          name: String(item.name || '').slice(0, 40),
+          grams: String(item.grams ?? ''),
+          group: item.group || 'OTHER',
+          confidence: Number(item.confidence) || 0,
+          estimated: result.estimated !== false,
+        }))
+      } catch (e) {
+        draftFoods.value = []
+        recognizeError.value = e.message || '照片识别失败，请稍后重试。'
+      } finally {
+        recognizing.value = false
+      }
+    },
+  })
+}
+
+function removeDraft(index) {
+  draftFoods.value = draftFoods.value.filter((_, at) => at !== index)
+}
+
+function clearDraft() {
+  draftFoods.value = []
+  recognizeError.value = ''
+}
+
+function saveDraft() {
+  const items = draftFoods.value.map((item) => ({
+    name: String(item.name || '').trim(),
+    grams: Number(item.grams),
+    group: item.group,
+    meal: draftMeal.value,
+  }))
+  if (!items.length) return
+  for (const item of items) {
+    if (!item.name || item.name.length > 80) {
+      uni.showToast({ title: '请先填写食物名称', icon: 'none' })
+      return
+    }
+    if (!Number.isInteger(item.grams) || item.grams < 1 || item.grams > 5000) {
+      uni.showToast({ title: '克数请填写 1 至 5000 的整数', icon: 'none' })
+      return
+    }
+  }
+  try {
+    for (const item of items) addDiaryFood(date.value, item)
+    draftFoods.value = []
+    changed()
+    uni.showToast({ title: '已写入饮食记录', icon: 'none' })
+  } catch (e) {
+    uni.showToast({ title: e.message, icon: 'none' })
+  }
 }
 function editPhysical() {
   const current = day.value.physical || emptyPhysicalRecord()
@@ -226,4 +352,13 @@ onShow(load)
 .notes { min-height: 130rpx }
 .note { white-space: pre-wrap; margin-top: 14rpx }
 .advice-title { margin-top: 0 }
+.draft-card { padding: 22rpx 24rpx }
+.draft-title { margin-top: 0 }
+.draft-meals { margin: 14rpx 0 }
+.draft-row { padding: 16rpx 0; border-top: 1px solid #ebece2 }
+.draft-name { margin-top: 0 }
+.draft-amount { display: flex; align-items: center; gap: 10rpx; margin-top: 10rpx }
+.draft-grams { width: 180rpx; margin-top: 0 }
+.chip.tiny { padding: 8rpx 16rpx; font-size: 22rpx }
+.draft-actions { margin-top: 10rpx; align-items: center }
 </style>

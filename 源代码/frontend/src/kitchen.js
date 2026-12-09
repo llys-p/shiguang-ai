@@ -14,7 +14,7 @@ export function api(path, data, options = {}) {
       method: options.method || (data === undefined ? 'GET' : 'POST'),
       header: { ...aiRequestHeaders(path), ...(options.headers || {}) },
       data,
-      timeout: options.timeout || (path === '/ai/workbench' ? 45000 : 22000),
+      timeout: options.timeout || (path === '/ai/workbench' || path === '/food-recognition' ? 45000 : 22000),
       success: (r) => {
         if (r.statusCode >= 200 && r.statusCode < 300) resolve(r.data)
         else {
@@ -31,7 +31,7 @@ export function api(path, data, options = {}) {
     }),
   )
 }
-const tabPages = new Set(['home', 'plan', 'ai-workbench', 'pantry', 'personal'])
+const tabPages = new Set(['home', 'plan', 'plaza', 'ai-workbench', 'pantry', 'personal'])
 export function go(path) {
   const [page, query = ''] = path.split('?')
   if (tabPages.has(page)) {

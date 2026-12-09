@@ -195,6 +195,7 @@
       <button v-if="!isSnapshot" class="secondary" @click="favorite">
         {{ starred ? '取消收藏' : '收藏菜谱' }}
       </button>
+      <button v-if="!isSnapshot" class="secondary" @click="askAi">让 AI 帮我分析这道菜</button>
       <button class="small" @click="go('library')">打开我的菜谱</button>
     </template>
   </view>
@@ -401,8 +402,27 @@ async function suggest(line) {
     busy.value = false
   }
 }
-function favorite() {
+/**
+ * 从菜谱详情进入 AI 分析：只把这道菜的信息交接给对话工作台，
+ * 由用户看到输入内容后自行发送，不会自动改动计划、库存或饮食记录。
+ */
+function askAi() {
+  const current = detail.value
+  if (!current) return
+  const ingredients = current.ingredients.map((item) => item.name).join('、')
+  const message = '帮我分析这道菜：' + current.dish.title + '（' + current.servings + ' 人份，约 '
+    + current.dish.minutes + ' 分钟，主要食材：' + ingredients + '）。'
+    + '结合我当前的饮食目标、口味偏好和冰箱库存，说明它是否适合，要不要调整用量或替换食材。'
   try {
+    uni.setStorageSync('sg.aiHandoff', message.slice(0, 500))
+  } catch {
+    toast('无法把菜谱带进 AI 对话，请手动输入菜名。')
+    return
+  }
+  go('ai-workbench')
+}
+
+function favorite() {  try {
     starred.value = toggleFavorite(detail.value)
     toast(starred.value ? '已加入收藏' : '已取消收藏')
   } catch (e) {
