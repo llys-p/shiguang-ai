@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test')
 const exact = (page, label) =>
   page.getByText(label, { exact: true }).filter({ visible: true })
 
-test('底部五个入口可进入各自页面，且不出现横向溢出', async ({ page }) => {
+test('底部六个入口可进入各自页面，且不出现横向溢出', async ({ page }) => {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/index.html')
@@ -13,6 +13,11 @@ test('底部五个入口可进入各自页面，且不出现横向溢出', async
   await page.getByText('计划', { exact: true }).last().click()
   await expect(page.locator('.heading:visible')).toHaveText('饮食计划')
   await expect(page.locator('.day-chip:visible')).toHaveCount(7)
+
+  await page.getByText('美食广场', { exact: true }).last().click()
+  await expect(page.getByText('今日推荐', { exact: true })).toBeVisible()
+  await expect(page.getByText('美食专题', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
 
   await page.getByText('AI智能推荐', { exact: true }).last().click()
   await expect(page.locator('.brand:visible')).toContainText('食光 AI')

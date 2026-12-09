@@ -35,13 +35,14 @@
         教程来源 · {{ item.detail.tutorial.platform }}
       </view>
     </view>
-    <view class="meta">菜谱保存在当前设备。</view>
+    <view class="meta">自定义菜谱保存在当前设备；内置菜谱收藏按当前角色同步。</view>
   </view>
 </template>
 <script setup>
 import { ref, computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { library, go } from '../kitchen'
+import { loadFavorites } from '../plaza'
 import { recipePhoto } from '../recipe-photos'
 const lib = ref(library()),
   tab = ref('favorites')
@@ -53,6 +54,7 @@ onShow(() => {
   const updated = library()
   if (lib.value.custom.length !== updated.custom.length) tab.value = 'custom'
   lib.value = updated
+  loadFavorites().then(() => { lib.value = library() }).catch(() => {})
 })
 const rows = computed(() =>
   tab.value === 'custom'

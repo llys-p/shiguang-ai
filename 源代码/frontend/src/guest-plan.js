@@ -15,6 +15,10 @@ async function token(create = false) {
   return session.token
 }
 
+export async function guestCredential(create = false) {
+  return token(create)
+}
+
 export async function addBuiltinPlan({ recipeId, date, meal, servings }) {
   if (!Number.isInteger(recipeId) || recipeId < 1 || !isPlanDate(date) || date < todayDate() ||
       !planMeals.some(item => item.id === meal) || !Number.isInteger(servings) || servings < 1 || servings > 12)

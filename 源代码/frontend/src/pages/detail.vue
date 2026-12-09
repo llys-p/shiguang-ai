@@ -192,9 +192,25 @@
       >
         编辑菜谱
       </button>
-      <button v-if="!isSnapshot" class="secondary" @click="favorite">
+      <button v-if="!isSnapshot" class="secondary" :disabled="favoriteBusy" @click="favorite">
         {{ starred ? '取消收藏' : '收藏菜谱' }}
       </button>
+      <button v-if="!isSnapshot" class="secondary" @click="askAi">让 AI 帮我分析这道菜</button>
+      <view v-if="!isSnapshot" class="feedback-block">
+        <view class="feedback-title">这道菜合你口味吗</view>
+        <view class="feedback-options">
+          <button
+            v-for="option in feedbackOptions"
+            :key="option.value"
+            class="small feedback-option"
+            :class="{ active: feedback === option.value }"
+            @click="feedbackOn(option.value)"
+          >
+            {{ option.label }}
+          </button>
+        </view>
+        <view class="feedback-hint">{{ feedbackHint }}</view>
+      </view>
       <button class="small" @click="go('library')">打开我的菜谱</button>
     </template>
   </view>
@@ -208,13 +224,15 @@ import { recipeVideoPreview } from '../recipe-video-previews'
 import { recipePhoto } from '../recipe-photos'
 import { tutorialGuidance } from '../recipe-tutorial-guidance'
 import { readHousehold } from '../household'
+import { loadFavorites, toggleFavorite as togglePlazaFavorite } from '../plaza'
 import { getPlannedDetail } from '../meal-plan'
+import { rateRecipe, readRecipeFeedback } from '../progress'
 import {
   api,
   go,
   selection,
   library,
-  toggleFavorite,
+  toggleFavorite as toggleLocalFavorite,
   saveCustom,
   tutorialUrl,
   toast,
@@ -225,6 +243,8 @@ const detail = ref(null),
   busy = ref(false),
   error = ref(''),
   starred = ref(false),
+  favoriteBusy = ref(false),
+  feedback = ref(''),
   swapping = ref('')
 const customKey = ref(''),
   planKey = ref(''),
@@ -281,6 +301,34 @@ const conflict = computed(
 )
 function refreshStar() {
   starred.value = library().favorites.some((d) => d.dish.id === id)
+}
+const feedbackOptions = [
+  { value: 'like', label: '喜欢这道菜' },
+  { value: 'neutral', label: '感觉一般' },
+  { value: 'dislike', label: '不喜欢，少推荐类似' }
+]
+const feedbackHint = computed(() => {
+  const hit = feedbackOptions.find((option) => option.value === feedback.value)
+  return hit
+    ? '已记为「' + hit.label + '」，再点一次可取消；记录只保存在本机。'
+    : '标记会用于美食广场「猜你喜欢」和 AI 推荐，只保存在本机，不会上传。'
+})
+function refreshFeedback() {
+  try {
+    feedback.value = readRecipeFeedback().find((row) => row.dishId === detail.value?.dish?.id)?.rating || ''
+  } catch {
+    feedback.value = ''
+  }
+}
+function feedbackOn(value) {
+  if (!detail.value) return
+  try {
+    const rows = rateRecipe(detail.value.dish.id, feedback.value === value ? 'clear' : value)
+    feedback.value = rows.find((row) => row.dishId === detail.value.dish.id)?.rating || ''
+    toast(feedback.value ? '已记录你的口味' : '已取消标记')
+  } catch (e) {
+    error.value = e.message
+  }
 }
 function stockFor(ingredientId) { return Math.max(0, Number(stock.value[ingredientId]) || 0) }
 async function changeServings(delta) {
@@ -356,6 +404,8 @@ onShow(() => {
     q.value = selection()
     stock.value = readHousehold().stock || {}
     refreshStar()
+    refreshFeedback()
+    if (Number.isInteger(id) && id > 0) loadFavorites().then(refreshStar).catch(() => {})
   } catch (e) {
     detail.value = null
     error.value = e.message
@@ -401,12 +451,38 @@ async function suggest(line) {
     busy.value = false
   }
 }
-function favorite() {
+/**
+ * 从菜谱详情进入 AI 分析：只把这道菜的信息交接给对话工作台，
+ * 由用户看到输入内容后自行发送，不会自动改动计划、库存或饮食记录。
+ */
+function askAi() {
+  const current = detail.value
+  if (!current) return
+  const ingredients = current.ingredients.map((item) => item.name).join('、')
+  const message = '帮我分析这道菜：' + current.dish.title + '（' + current.servings + ' 人份，约 '
+    + current.dish.minutes + ' 分钟，主要食材：' + ingredients + '）。'
+    + '结合我当前的饮食目标、口味偏好和冰箱库存，说明它是否适合，要不要调整用量或替换食材。'
   try {
-    starred.value = toggleFavorite(detail.value)
+    uni.setStorageSync('sg.aiHandoff', message.slice(0, 500))
+  } catch {
+    toast('无法把菜谱带进 AI 对话，请手动输入菜名。')
+    return
+  }
+  go('ai-workbench')
+}
+
+async function favorite() {
+  if (favoriteBusy.value) return
+  favoriteBusy.value = true
+  try {
+    starred.value = customKey.value || !Number.isInteger(id) || id < 1
+      ? toggleLocalFavorite(detail.value)
+      : await togglePlazaFavorite(id, detail.value)
     toast(starred.value ? '已加入收藏' : '已取消收藏')
   } catch (e) {
     error.value = e.message
+  } finally {
+    favoriteBusy.value = false
   }
 }
 function confirm() {
@@ -454,4 +530,10 @@ function confirm() {
 .video-frame { flex: 1; min-width: 0; padding: 8rpx; border: 2rpx solid transparent; border-radius: 14rpx; color: #536456; font-size: 21rpx; text-align: center }
 .video-frame.active { border-color: #477353; background: #eef4e9 }
 .video-frame image { display: block; width: 100%; height: 116rpx; margin-bottom: 6rpx; border-radius: 10rpx }
+.feedback-block { margin: 26rpx 0 10rpx; padding: 22rpx 24rpx; border-radius: 18rpx; background: #f4f6ee }
+.feedback-title { font-size: 26rpx; color: #315c44; font-weight: 600 }
+.feedback-options { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 14rpx }
+.feedback-option { margin: 0; padding: 0 22rpx; line-height: 62rpx; height: 62rpx; font-size: 24rpx; border-radius: 14rpx; background: #fff; color: #45624d; border: 2rpx solid #d9e2d3 }
+.feedback-option.active { background: #dfeadd; border-color: #477353; color: #24452f; font-weight: 600 }
+.feedback-hint { margin-top: 12rpx; font-size: 22rpx; color: #647468; line-height: 1.5 }
 </style>

@@ -43,6 +43,18 @@
       }
     },
     {
+      "path": "pages/banquet",
+      "style": {
+        "navigationBarTitleText": "多人聚餐菜单"
+      }
+    },
+    {
+      "path": "pages/plaza",
+      "style": {
+        "navigationBarTitleText": "美食广场"
+      }
+    },
+    {
       "path": "pages/personal",
       "style": {
         "navigationBarTitleText": "个人面板"
@@ -123,6 +135,7 @@
     "list": [
       { "pagePath": "pages/home", "text": "今日", "iconPath": "static/tab-icons/today-normal.png", "selectedIconPath": "static/tab-icons/today-selected.png" },
       { "pagePath": "pages/plan", "text": "计划", "iconPath": "static/tab-icons/plan-normal.png", "selectedIconPath": "static/tab-icons/plan-selected.png" },
+      { "pagePath": "pages/plaza", "text": "美食广场", "iconPath": "static/tab-icons/recipe-normal.png", "selectedIconPath": "static/tab-icons/recipe-selected.png" },
       { "pagePath": "pages/ai-workbench", "text": "AI智能推荐", "iconPath": "static/tab-icons/ai-normal.png", "selectedIconPath": "static/tab-icons/ai-selected.png" },
       { "pagePath": "pages/pantry", "text": "冰箱", "iconPath": "static/tab-icons/fridge-normal.png", "selectedIconPath": "static/tab-icons/fridge-selected.png" },
       { "pagePath": "pages/personal", "text": "我的", "iconPath": "static/tab-icons/personal-normal.png", "selectedIconPath": "static/tab-icons/personal-selected.png" }

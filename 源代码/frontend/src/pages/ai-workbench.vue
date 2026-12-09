@@ -213,7 +213,21 @@ async function loadLocal() {
   finally { localLoading.value = false }
 }
 function formatTime(time) { try { const date = new Date(time); return (date.getMonth() + 1) + '月' + date.getDate() + '日' } catch { return '' } }
-onShow(() => { load(); if (localMode.value) loadLocal() })
+/**
+ * 从美食广场 / 菜谱详情过来时，只把这条待发送的问题填进输入框，
+ * 由用户确认后再发送：不在用户不知情的情况下消耗 AI 调用。
+ */
+function consumeHandoff() {
+  let pending = ''
+  try { pending = uni.getStorageSync('sg.aiHandoff') } catch { pending = '' }
+  if (typeof pending !== 'string' || !pending.trim()) return
+  try { uni.removeStorageSync('sg.aiHandoff') } catch { /* 交接内容已读出，清理失败不影响使用 */ }
+  if (sending.value || !conversation.value) return
+  draft.value = safeText(pending, 500)
+  if (!draft.value) { draft.value = ''; return }
+  toast('已带入菜谱，确认后点发送')
+}
+onShow(() => { load(); if (localMode.value) loadLocal(); consumeHandoff() })
 </script>
 
 <style scoped>
