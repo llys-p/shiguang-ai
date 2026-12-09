@@ -45,14 +45,14 @@ export function readRecipeFeedback() {
   catch { throw new Error('无法读取菜谱反馈。') }
   if (rows === '' || rows == null) return []
   if (!Array.isArray(rows) || !rows.every(row => Number.isInteger(row?.dishId) &&
-      ['like', 'dislike'].includes(row.rating) && isPlanDate(row.date)) ||
+      ['like', 'neutral', 'dislike'].includes(row.rating) && isPlanDate(row.date)) ||
       new Set(rows.map(row => row.dishId)).size !== rows.length)
     throw new Error('菜谱反馈无法读取。')
   return rows.map(row => ({ ...row }))
 }
 
 export function rateRecipe(dishId, rating) {
-  if (!Number.isInteger(dishId) || !['like', 'dislike', 'clear'].includes(rating))
+  if (!Number.isInteger(dishId) || !['like', 'neutral', 'dislike', 'clear'].includes(rating))
     throw new Error('反馈内容无效。')
   const rows = readRecipeFeedback().filter(row => row.dishId !== dishId)
   if (rating !== 'clear') rows.push({ dishId, rating, date: todayDate() })

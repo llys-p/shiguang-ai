@@ -112,12 +112,14 @@ class PlazaCatalog {
     }
 
     /**
-     * 猜你喜欢：只使用用户自己的收藏与最近浏览，做同食材、同口味、同做法、同厨具的相似度排序。
-     * 没有任何个人信号时回退为“新手友好 + 快手”，不伪造个性化。
+     * 猜你喜欢：只使用用户自己的收藏、最近浏览与菜谱反馈，做同食材、同口味、同做法、同厨具的相似度排序。
+     * 明确不喜欢的菜直接排除，与不喜欢菜高度相似的也会被压下去；没有任何信号时回退为“新手友好 + 快手”。
      */
-    List<Card> guesses(Snapshot snapshot, Set<Integer> favorites, Set<Integer> recent, int limit) {
+    List<Card> guesses(Snapshot snapshot, Set<Integer> favorites, Set<Integer> recent,
+                       Set<Integer> liked, Set<Integer> disliked, int limit) {
         Set<Integer> exclude = new HashSet<>(favorites);
         exclude.addAll(recent);
+        exclude.addAll(disliked);
         Map<Integer, Integer> similarity = new HashMap<>();
         for (Integer id : favorites) {
             Card card = snapshot.byId().get(id);
@@ -129,10 +131,20 @@ class PlazaCatalog {
             if (card == null) continue;
             addSimilarity(snapshot, card, similarity, 1);
         }
+        for (Integer id : liked) {
+            Card card = snapshot.byId().get(id);
+            if (card == null) continue;
+            addSimilarity(snapshot, card, similarity, 2);
+        }
+        for (Integer id : disliked) {
+            Card card = snapshot.byId().get(id);
+            if (card == null) continue;
+            addSimilarity(snapshot, card, similarity, -3);
+        }
         List<Card> result = new ArrayList<>();
         if (!similarity.isEmpty()) {
             result.addAll(similarity.entrySet().stream()
-                    .filter(e -> !exclude.contains(e.getKey()))
+                    .filter(e -> e.getValue() > 0 && !exclude.contains(e.getKey()))
                     .sorted(Map.Entry.<Integer, Integer>comparingByValue().reversed()
                             .thenComparingInt(Map.Entry::getKey))
                     .limit(limit)

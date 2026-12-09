@@ -96,6 +96,12 @@
           @click="applyGroup(group)">{{ group.label }} {{ group.count }}</button>
       </view>
 
+      <view class="banquet-entry card" @click="goBanquet">
+        <view class="banquet-title">多人聚餐？整桌一起配</view>
+        <view class="meta">按人数、忌口和厨具配出凉菜、热菜、汤与主食，并把整桌食材合并成一份采购清单</view>
+        <view class="banquet-more">去配一桌 ›</view>
+      </view>
+
       <view class="row section-row">
         <text class="section first">猜你喜欢</text>
         <text class="meta">{{ favoriteIds.size ? '按你的收藏和最近浏览' : '还没有收藏，先按新手友好排序' }}</text>
@@ -305,6 +311,10 @@ function openRecipe(card) {
   uni.navigateTo({ url: '/pages/detail?id=' + card.id })
 }
 
+function goBanquet() {
+  uni.navigateTo({ url: '/pages/banquet' })
+}
+
 function offerPlan(card) {
   picking.value = { id: card.id, title: card.title, servings: 2 }
 }
@@ -372,4 +382,7 @@ onShow(() => {
 .topic-count{margin-top:10rpx;color:#8a7c56;font-size:22rpx}
 .back{margin-top:20rpx}
 .retry{margin-left:12rpx}
+.banquet-entry{margin-top:22rpx;padding:22rpx 24rpx}
+.banquet-title{font-size:30rpx;font-weight:650;color:#254c38}
+.banquet-more{margin-top:10rpx;color:#8a7c56;font-size:23rpx}
 </style>

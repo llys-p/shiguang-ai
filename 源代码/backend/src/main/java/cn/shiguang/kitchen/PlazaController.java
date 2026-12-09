@@ -29,14 +29,17 @@ class PlazaController {
 
     @GetMapping("/home")
     Home home(@RequestHeader(value = "Authorization", required = false) String authorization,
-              @RequestParam(required = false) String recent) {
+              @RequestParam(required = false) String recent,
+              @RequestParam(required = false) String liked,
+              @RequestParam(required = false) String disliked) {
         Snapshot snapshot = plaza.snapshot();
         Set<Integer> favorites = favoritesOf(authorization);
         List<Card> latest = snapshot.cards().stream()
                 .sorted(Comparator.comparingInt(Card::id))
                 .limit(12).toList();
         return new Home(plaza.todayPicks(snapshot), plaza.topics(snapshot), plaza.quickGroups(snapshot),
-                plaza.guesses(snapshot, favorites, ids(recent), 6), latest, snapshot.cards().size());
+                plaza.guesses(snapshot, favorites, ids(recent), ids(liked), ids(disliked), 6), latest,
+                snapshot.cards().size());
     }
 
     @GetMapping("/recipes")

@@ -43,6 +43,12 @@
       }
     },
     {
+      "path": "pages/banquet",
+      "style": {
+        "navigationBarTitleText": "多人聚餐菜单"
+      }
+    },
+    {
       "path": "pages/plaza",
       "style": {
         "navigationBarTitleText": "美食广场"

@@ -1,6 +1,7 @@
 import { api } from './kitchen'
 import { roleStorageKey } from './roles'
 import { guestCredential } from './guest-plan'
+import { readRecipeFeedback } from './progress'
 
 const recentKey = () => roleStorageKey('plazaRecent')
 const favoriteKey = () => roleStorageKey('plazaFavorites')
@@ -42,9 +43,26 @@ function cacheFavorites(ids) {
 export async function loadHome() {
   const token = await guestCredential(false)
   const recent = recentViews().join(',')
-  const home = await api(`/plaza/home${recent ? `?recent=${recent}` : ''}`, undefined, { headers: header(token) })
+  const liked = feedbackIds('like')
+  const disliked = feedbackIds('dislike')
+  const query = []
+  if (recent) query.push('recent=' + recent)
+  if (liked) query.push('liked=' + liked)
+  if (disliked) query.push('disliked=' + disliked)
+  const home = await api(`/plaza/home${query.length ? `?${query.join('&')}` : ''}`,
+    undefined, { headers: header(token) })
   if (token) await loadFavorites()
   return home
+}
+
+/** 口味标记只在本机，按菜谱编号交给「猜你喜欢」，不喜欢过的菜和相似菜会更少出现。 */
+function feedbackIds(rating) {
+  try {
+    return readRecipeFeedback().filter((row) => row.rating === rating)
+      .map((row) => row.dishId).slice(0, 20).join(',')
+  } catch {
+    return ''
+  }
 }
 
 export async function loadFilters() {
