@@ -52,12 +52,15 @@ class AiWorkbenchControllerTest {
             var request = new AiWorkbenchController.Message("想吃番茄炒蛋，不要鸡肉", List.of(
                     new AiWorkbenchController.History("user", "想要晚餐"), new AiWorkbenchController.History("assistant", "我会筛选")),
                     new AiWorkbenchController.Context(1, Set.of(1), Set.of(), Map.of(1, 300, 2, 200), null,
-                            null, null, null, null, null, null, null, null, null, null, null, null));
+                            null, null, null, null, null, null, null, null, null, null, null, null,
+                            List.of(new AiWorkbenchController.CustomStock("牛肝菌", 400))));
             var reply = controller.workbench(request);
             org.junit.jupiter.api.Assertions.assertEquals("AI", reply.source());
             var sentMessages = json.readTree(sent.get()).path("messages");
             var retrieved = json.readTree(sentMessages.get(sentMessages.size() - 1).path("content").asText())
                     .path("retrievedKnowledge");
+            org.junit.jupiter.api.Assertions.assertEquals("牛肝菌", json.readTree(sentMessages.get(sentMessages.size() - 1)
+                    .path("content").asText()).path("suppliedContext").path("customStock").path(0).path("name").asText());
             org.junit.jupiter.api.Assertions.assertTrue(retrieved.isArray());
             org.junit.jupiter.api.Assertions.assertTrue(retrieved.size() > 0);
             org.junit.jupiter.api.Assertions.assertTrue(retrieved.get(0).path("steps").isArray());

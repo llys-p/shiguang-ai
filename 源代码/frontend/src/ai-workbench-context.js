@@ -75,6 +75,8 @@ export function buildAiContext({ date = todayDate() } = {}) {
     tools: declaredTools,
     avoid: profile.avoid,
     stockGrams: full.household.stock,
+    customStock: (full.household.custom || []).filter(item => item.grams > 0).slice(0, 100)
+      .map(item => ({ name: String(item.name).slice(0, 40), grams: item.grams })),
     goal: full.goal,
     likedIngredients: profile.likes,
     dislikedIngredients: profile.dislikes,

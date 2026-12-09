@@ -4,7 +4,8 @@
     <view class="card assistant-intro">
       <view class="row"><text class="title">食光助手</text><text class="status" :class="{ online: aiStatus.configured }">{{ statusLabel }}</text></view>
       <view class="copy">说说想吃的口味，或直接点酸、辣口味；我会结合冰箱、忌口、目标和当天记录找菜。</view>
-      <view class="meta">本次参考：{{ goalLabel }} · 冰箱 {{ stockCount }} 种食材 · 长期忌口 {{ profile.avoid.length }} 种</view>
+      <view class="meta">本次参考：{{ goalLabel }} · 冰箱目录食材 {{ stockCount }} 种 · 自定义 {{ customCount }} 种 · 长期忌口 {{ profile.avoid.length }} 种</view>
+      <view v-if="customCount" class="meta">自定义食材已存入冰箱，AI 工作台能参考名称和估算重量；本页菜谱匹配仍以目录食材为准。</view>
       <view class="meta">{{ trainingSummary }} · {{ activitySummary }}</view>
       <view v-if="foodSummary" class="meta">今天已记录：{{ foodSummary }}</view>
       <view class="meta">菜谱尚无营养成分数据，不计算本餐热量或“可吃额度”。</view>
@@ -87,6 +88,7 @@ const examples = ['想喝汤', '想吃酸辣一点', '15分钟内做好']
 const tasteOptions = [{ id: 'SPICY', label: '辣一点' }, { id: 'SOUR', label: '酸一点' }]
 const taste = ref([]), pantryFirst = ref(true)
 const profile = ref({ tools: [], avoid: [] }), stock = ref({}), goal = ref('BALANCE')
+const customCount = ref(0)
 const physical = ref(null), foodTotals = ref({})
 const error = ref(''), recommendError = ref(''), busy = ref(false), searched = ref(false), matches = ref([])
 const draft = ref(null)
@@ -128,7 +130,9 @@ async function loadStatus() {
 function refresh() {
   try {
     profile.value = getProfile()
-    stock.value = readHousehold().stock
+    const household = readHousehold()
+    stock.value = household.stock
+    customCount.value = household.custom.filter(item => item.grams > 0).length
     goal.value = effectiveGoal(date.value)
     const day = readWellness().days[date.value]
     physical.value = day?.physical || null

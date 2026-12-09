@@ -71,4 +71,14 @@ test('可直接自定义添加目录外食材，并在刷新后继续保存数�
   await expand(page, '自己添加的食材')
   await expect(page.locator('.custom-row input')).toHaveValue('牛肝菌')
   await expect(page.locator('.custom-row')).toContainText('约2把')
+  let sentContext
+  await page.route('**/api/ai/workbench', async route => {
+    sentContext = route.request().postDataJSON().context
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ type: 'assistant_response', source: 'RULE_FALLBACK', blocks: [{ type: 'text', content: '已收到食材记录。' }] }) })
+  })
+  await page.goto('/index.html#/pages/ai-workbench')
+  await page.locator('.input textarea:visible').fill('冰箱里有什么？')
+  await page.getByText('发送', { exact: true }).click()
+  await expect(page.getByText('已收到食材记录。', { exact: true })).toBeVisible()
+  expect(sentContext.customStock).toEqual([{ name: '牛肝菌', grams: 400 }])
 })

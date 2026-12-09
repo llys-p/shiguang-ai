@@ -76,7 +76,20 @@ class AiWorkbenchController {
                    @Valid TodayPhysical todayPhysical, @Size(max = 60) String roleName, @Size(max = 60) String habits,
                    @Pattern(regexp = "|light|normal|free") String budget,
                    @Size(max = 3) List<@Positive Integer> lastRecipeIds,
-                   @Size(max = 1000) String currentPlan) {}
+                   @Size(max = 1000) String currentPlan,
+                   @Size(max = 100) List<@Valid CustomStock> customStock) {
+        Context(Integer servings, Set<Integer> tools, Set<Integer> avoid, Map<Integer, Integer> stockGrams,
+                String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
+                Set<Integer> priorityIngredients, Profile profile, Nutrition nutrition,
+                List<TodayFood> todayFoods, TodayPhysical todayPhysical, String roleName, String habits,
+                String budget, List<Integer> lastRecipeIds, String currentPlan) {
+            this(servings, tools, avoid, stockGrams, goal, likedIngredients, dislikedIngredients,
+                    priorityIngredients, profile, nutrition, todayFoods, todayPhysical, roleName, habits,
+                    budget, lastRecipeIds, currentPlan, null);
+        }
+    }
+    record CustomStock(@NotBlank @Size(max = 40) String name,
+                       @Min(0) @Max(50000) Integer grams) {}
     record Profile(@Min(80) @Max(260) Integer heightCm, @DecimalMin("15.0") @DecimalMax("350.0") BigDecimal weightKg,
                    @Min(1) @Max(120) Integer age,
                    @Pattern(regexp = "FEMALE|MALE|UNSPECIFIED") String gender,
@@ -286,6 +299,7 @@ class AiWorkbenchController {
                     + "先判断本轮真正的意图：问候、解释理由、营养知识和查询状态只回答，不展示新菜谱；选菜才展示菜谱；排餐展示计划草案。不要因为句中有菜名就推荐菜。"
                     + "text 结合近期对话和真实数据自然回应，不重复固定开头；不得包含思维过程、医疗结论、未经核算的价格、热量、营养数值或高蛋白/低脂等结论；"
                     + "recipeIds 只能选给定候选 id，最多3个；不展示菜谱时必须为空；优先贴合用户明确指定的食材、口味、已有库存、目标和近期对话。"
+                    + "自定义库存中的名称和估算重量可用于理解用户需求，但不代表数据库菜谱包含该食材；不可把未收录食材说成某张候选菜谱已匹配。"
                     + "不能把未核算的营养或价格当作事实，不得编造数据或声称已经写入计划、记录、库存。"));
             for (History h : request.history() == null ? List.<History>of() : request.history())
                 messages.add(Map.of("role", h.role(), "content", h.content()));
