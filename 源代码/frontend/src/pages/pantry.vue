@@ -37,9 +37,11 @@
           <view class="section first">识别到的食材</view>
           <view class="meta">核对名称和克数后点「全部放进冰箱」；目录里没有的会按自定义食材保存，识别出来的名字不会丢。</view>
           <view v-for="(item, index) in photoDraft" :key="index" class="photo-row">
-            <input v-model="item.name" class="field photo-name" maxlength="40" placeholder="食材名称" />
+            <input :value="item.name" class="field photo-name" maxlength="40" placeholder="食材名称"
+              @input="updatePhotoRow(index, 'name', $event)" />
             <view class="row photo-amount">
-              <input v-model="item.grams" class="field photo-grams" type="number" placeholder="克数" />
+              <input :value="item.grams" class="field photo-grams" type="number" placeholder="克数"
+                @input="updatePhotoRow(index, 'grams', $event)" />
               <text class="meta">克</text>
               <text class="meta photo-match">{{ matchLabel(item.name) }}</text>
               <button class="small" @click="photoDraft.splice(index, 1)">移除</button>
@@ -251,6 +253,13 @@ function addCustom() {
   } catch (e) { error.value = e.message }
 }
 const photoBusy = ref(false), photoDraft = ref([]), photoError = ref('')
+
+function updatePhotoRow(index, field, event) {
+  const row = photoDraft.value[index]
+  if (!row) return
+  row[field] = event.detail.value
+  error.value = ''
+}
 
 function matchLabel(name) {
   const hit = findCatalogIngredient(String(name || '').trim(), catalog.value)

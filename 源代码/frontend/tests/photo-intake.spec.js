@@ -85,7 +85,7 @@ test('草案有无效克数时保留整批食材，不写入部分库存', async
   await expect(page.getByText('识别到的食材', { exact: true })).toBeVisible()
   expect(await readHousehold(page)).toBeNull()
   await page.locator('.photo-grams input').nth(1).fill('50')
-  await page.locator('.photo-grams input').nth(1).press('Tab')
+  await expect(page.getByText('第 2 项克数请填写 1 至 5000 的整数。')).toHaveCount(0)
   await page.getByText('全部放进冰箱', { exact: true }).click()
   await expect(page.getByText(/已放进冰箱/)).toBeVisible()
   const household = await readHousehold(page)
