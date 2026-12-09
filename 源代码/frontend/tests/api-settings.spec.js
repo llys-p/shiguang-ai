@@ -15,6 +15,20 @@ test('API 设置只保存在当前设备并使 AI 请求带上 Key', async ({ pa
   expect(request.headers()['x-shiguang-ai-key']).toBe(key)
   await expect(page.getByText('已配置 DeepSeek')).toBeVisible()
 
+  await page.route('**/api/food-recognition', async route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ foods: [{ name: '米饭', grams: 150, group: 'STAPLE', confidence: 0.8 }], estimated: true }),
+  }))
+  await page.goto('/index.html#/pages/record')
+  const chooserPromise = page.waitForEvent('filechooser')
+  await page.getByText('拍照识别食物（AI 草案）', { exact: true }).click()
+  const chooser = await chooserPromise
+  const photoRequest = page.waitForRequest(request => request.url().endsWith('/api/food-recognition'))
+  await chooser.setFiles({ name: 'food.png', mimeType: 'image/png', buffer: Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/2uoAAAAASUVORK5CYII=', 'base64') })
+  expect((await photoRequest).headers()['x-shiguang-ai-key']).toBe(key)
+  await expect(page.getByText('识别结果草案', { exact: true })).toBeVisible()
+
   await page.goto('/index.html#/pages/api-settings')
   await page.locator('uni-button.secondary').filter({ hasText: '清除本机 Key' }).click()
   await expect(page.getByText('尚未填写 Key')).toBeVisible()

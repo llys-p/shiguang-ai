@@ -196,7 +196,6 @@ async function reload() {
     if (!latest.value.length) latest.value = loadedHome?.latest || []
     const saved = cachedFavorites()
     favoriteIds.value = new Set(saved)
-    loadFavorites().then((ids) => { favoriteIds.value = new Set(ids) }).catch(() => {})
   } catch (e) {
     error.value = e.message || '美食广场暂时加载失败。'
   } finally {

@@ -192,7 +192,7 @@
       >
         编辑菜谱
       </button>
-      <button v-if="!isSnapshot" class="secondary" @click="favorite">
+      <button v-if="!isSnapshot" class="secondary" :disabled="favoriteBusy" @click="favorite">
         {{ starred ? '取消收藏' : '收藏菜谱' }}
       </button>
       <button v-if="!isSnapshot" class="secondary" @click="askAi">让 AI 帮我分析这道菜</button>
@@ -224,6 +224,7 @@ import { recipeVideoPreview } from '../recipe-video-previews'
 import { recipePhoto } from '../recipe-photos'
 import { tutorialGuidance } from '../recipe-tutorial-guidance'
 import { readHousehold } from '../household'
+import { loadFavorites, toggleFavorite as togglePlazaFavorite } from '../plaza'
 import { getPlannedDetail } from '../meal-plan'
 import { rateRecipe, readRecipeFeedback } from '../progress'
 import {
@@ -231,7 +232,7 @@ import {
   go,
   selection,
   library,
-  toggleFavorite,
+  toggleFavorite as toggleLocalFavorite,
   saveCustom,
   tutorialUrl,
   toast,
@@ -242,6 +243,7 @@ const detail = ref(null),
   busy = ref(false),
   error = ref(''),
   starred = ref(false),
+  favoriteBusy = ref(false),
   feedback = ref(''),
   swapping = ref('')
 const customKey = ref(''),
@@ -403,6 +405,7 @@ onShow(() => {
     stock.value = readHousehold().stock || {}
     refreshStar()
     refreshFeedback()
+    if (Number.isInteger(id) && id > 0) loadFavorites().then(refreshStar).catch(() => {})
   } catch (e) {
     detail.value = null
     error.value = e.message
@@ -468,11 +471,18 @@ function askAi() {
   go('ai-workbench')
 }
 
-function favorite() {  try {
-    starred.value = toggleFavorite(detail.value)
+async function favorite() {
+  if (favoriteBusy.value) return
+  favoriteBusy.value = true
+  try {
+    starred.value = customKey.value || !Number.isInteger(id) || id < 1
+      ? toggleLocalFavorite(detail.value)
+      : await togglePlazaFavorite(id, detail.value)
     toast(starred.value ? '已加入收藏' : '已取消收藏')
   } catch (e) {
     error.value = e.message
+  } finally {
+    favoriteBusy.value = false
   }
 }
 function confirm() {

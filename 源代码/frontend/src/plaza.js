@@ -1,10 +1,11 @@
-import { api } from './kitchen'
+import { api, getProfile, library, setFavorite } from './kitchen'
 import { roleStorageKey } from './roles'
 import { guestCredential } from './guest-plan'
 import { readRecipeFeedback } from './progress'
 
 const recentKey = () => roleStorageKey('plazaRecent')
 const favoriteKey = () => roleStorageKey('plazaFavorites')
+const unifiedKey = () => roleStorageKey('plazaFavoritesUnified')
 
 function header(token) {
   return token ? { Authorization: `Bearer ${token}` } : {}
@@ -30,7 +31,10 @@ export function rememberView(id) {
 export function cachedFavorites() {
   try {
     const saved = uni.getStorageSync(favoriteKey())
-    return Array.isArray(saved) ? saved.filter((id) => Number.isInteger(id) && id > 0) : []
+    const local = library().favorites.map(item => item.dish?.id)
+      .filter(id => Number.isInteger(id) && id > 0)
+    return [...new Set([...(Array.isArray(saved) ? saved : []), ...local])]
+      .filter(id => Number.isInteger(id) && id > 0)
   } catch {
     return []
   }
@@ -41,6 +45,7 @@ function cacheFavorites(ids) {
 }
 
 export async function loadHome() {
+  await loadFavorites().catch(() => cachedFavorites())
   const token = await guestCredential(false)
   const recent = recentViews().join(',')
   const liked = feedbackIds('like')
@@ -51,7 +56,6 @@ export async function loadHome() {
   if (disliked) query.push('disliked=' + disliked)
   const home = await api(`/plaza/home${query.length ? `?${query.join('&')}` : ''}`,
     undefined, { headers: header(token) })
-  if (token) await loadFavorites()
   return home
 }
 
@@ -82,23 +86,42 @@ export async function searchRecipes({ q = '', kind = '', flavor = '', maxMinutes
 }
 
 export async function loadFavorites() {
-  const token = await guestCredential(false)
+  const local = library().favorites.filter(item => Number.isInteger(item.dish?.id) && item.dish.id > 0)
+  const existingToken = await guestCredential(false)
+  const token = existingToken || (local.length ? await guestCredential(true) : '')
   if (!token) return cachedFavorites()
   const result = await api('/plaza/favorites', undefined, { headers: header(token) })
-  const ids = Array.isArray(result?.ids) ? result.ids.filter((id) => Number.isInteger(id)) : []
+  const server = new Set(Array.isArray(result?.ids) ? result.ids.filter((id) => Number.isInteger(id) && id > 0) : [])
+  const migrated = Boolean(uni.getStorageSync(unifiedKey())) && Boolean(existingToken)
+  if (!migrated) {
+    for (const item of local) if (!server.has(item.dish.id)) {
+      await api(`/plaza/favorites/${item.dish.id}`, {}, { method: 'PUT', headers: header(token) })
+      server.add(item.dish.id)
+    }
+  }
+  for (const item of local) if (!server.has(item.dish.id)) setFavorite(item, false)
+  const known = new Set(local.map(item => item.dish.id))
+  for (const id of server) if (!known.has(id)) {
+    const detail = await api(`/recipes/${id}?servings=${getProfile().servings}`)
+    setFavorite(detail, true)
+  }
+  const ids = [...server]
   cacheFavorites(ids)
+  uni.setStorageSync(unifiedKey(), true)
   return ids
 }
 
-/** 收藏写入服务器数据库；本机缓存只用于离线时先显示状态。 */
-export async function toggleFavorite(id) {
+/** Built-in favorites use one role-scoped server list and one local detail cache. */
+export async function toggleFavorite(id, shownDetail = null) {
   if (!Number.isInteger(id) || id < 1) throw new Error('菜谱编号无效。')
+  const ids = await loadFavorites()
   const token = await guestCredential(true)
-  const current = cachedFavorites()
-  const saved = current.includes(id)
+  const saved = ids.includes(id)
+  const detail = !saved ? shownDetail || await api(`/recipes/${id}?servings=${getProfile().servings}`) : null
   await api(`/plaza/favorites/${id}`, saved ? undefined : {},
     { method: saved ? 'DELETE' : 'PUT', headers: header(token) })
-  const next = saved ? current.filter((item) => item !== id) : [id, ...current]
+  setFavorite(detail || { dish: { id } }, !saved)
+  const next = saved ? ids.filter((item) => item !== id) : [id, ...ids]
   cacheFavorites(next)
   return !saved
 }
