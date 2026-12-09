@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "美食广场",
+  "usingComponents": {
+    "plaza-recipe-card": "../components/PlazaRecipeCard",
+    "recipe-plan-picker": "../components/ai-workbench/RecipePlanPicker"
+  }
+}

@@ -167,10 +167,14 @@ function persist(list) {
 export function toggleFavorite(detail) {
   const lib = library()
   const exists = lib.favorites.some((d) => d.dish.id === detail.dish.id)
+  return setFavorite(detail, !exists)
+}
+export function setFavorite(detail, saved) {
+  const lib = library()
   lib.favorites = lib.favorites.filter((d) => d.dish.id !== detail.dish.id)
-  if (!exists) lib.favorites.unshift(detail)
+  if (saved) lib.favorites.unshift(detail)
   persist(lib)
-  return !exists
+  return saved
 }
 export function saveCustom(detail) {
   const lib = library()
