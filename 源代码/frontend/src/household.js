@@ -164,8 +164,7 @@ export function shoppingNeeds(entries, household) {
   })
 }
 
-export function addShoppingItem(item) {
-  if ((!isCustomIngredientId(item.id) && (!Number.isInteger(item.id) || item.id < 1)) || !validGrams(item.grams))
+export function addShoppingItem(item) {  if ((!isCustomIngredientId(item.id) && (!Number.isInteger(item.id) || item.id < 1)) || !validGrams(item.grams))
     throw new Error('采购数量无效。')
   const next = readHousehold()
   const resolved = resolveIngredient(item, next)
@@ -178,6 +177,40 @@ export function addShoppingItem(item) {
     next.stock[resolved.id] = resolved.grams
   }
   return saveHousehold(next)
+}
+
+/**
+ * 把识别到的食材按克数累加进冰箱：目录里能对上的记到目录食材，
+ * 目录里没有的按自定义食材保存，识别出来的名字不会丢。
+ * 同一批里重名的食材只会在自定义列表里出现一次。
+ */
+export function addPantryGrams(items, ingredients) {
+  const rows = (Array.isArray(items) ? items : []).filter(item =>
+    item && validName((item.name || '').trim()) && validGrams(Number(item.grams)))
+  if (!rows.length) throw new Error('没有可放进冰箱的食材。')
+  const next = readHousehold()
+  const capped = grams => pantryGrams(Math.min(50000, grams))
+  const matched = []
+  const created = []
+  for (const row of rows) {
+    const name = pantryName(row.name)
+    const grams = Number(row.grams)
+    if (!(grams > 0)) continue
+    const catalog = findCatalogIngredient(name, ingredients)
+    if (catalog) {
+      next.stock[catalog.id] = capped((next.stock[catalog.id] || 0) + grams)
+      if (!matched.includes(catalog.name)) matched.push(catalog.name)
+      continue
+    }
+    const key = ingredientNameKey(name)
+    const existing = next.custom.find(item => ingredientNameKey(item.name) === key)
+    if (existing) existing.grams = capped(existing.grams + grams)
+    else next.custom.push({ id: newCustomIngredientId(), name, unit: '份', grams: capped(grams) })
+    if (!created.includes(name)) created.push(name)
+  }
+  if (!matched.length && !created.length) throw new Error('没有可放进冰箱的食材。')
+  saveHousehold(next)
+  return { matched, created, household: next }
 }
 
 export function markCooked(entry) {

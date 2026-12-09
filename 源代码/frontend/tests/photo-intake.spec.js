@@ -1,0 +1,75 @@
+const { test, expect } = require('@playwright/test')
+
+// 1×1 的 JPEG，只为触发选图流程；识别接口在用例里被 mock，不消耗真实模型额度
+const TINY_JPEG = '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AmwA//9k='
+
+const fakeRecognition = {
+  foods: [
+    { name: '番茄', grams: 200, group: 'VEGETABLE', confidence: 0.9 },
+    { name: '牛肝菌', grams: 50, group: 'OTHER', confidence: 0.6 },
+  ],
+  note: '一盘菜和一份菌子，估算为一人份',
+  estimated: true,
+  source: 'AI_ESTIMATE',
+}
+
+async function mockRecognition(page) {
+  await page.route('**/api/food-recognition', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fakeRecognition) }))
+}
+
+async function choosePhoto(page, trigger) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser', { timeout: 15000 }),
+    page.getByText(trigger, { exact: true }).click(),
+  ])
+  await chooser.setFiles({ name: 'food.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(TINY_JPEG, 'base64') })
+}
+
+async function readHousehold(page) {
+  return page.evaluate(() => {
+    const raw = localStorage.getItem('sg.household')
+    if (!raw) return null
+    const value = JSON.parse(raw)
+    return value && value.data ? value.data : value
+  })
+}
+
+test('冰箱页拍照识别 → 核对草案 → 放进冰箱，目录外食材按自定义保存', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await mockRecognition(page)
+  await page.goto('/index.html#/pages/pantry')
+  await choosePhoto(page, '拍照添加食材（AI 草案）')
+
+  await expect(page.getByText('识别到的食材', { exact: true })).toBeVisible()
+  await expect(page.locator('.photo-name input').first()).toHaveValue('番茄')
+  await expect(page.locator('.photo-name input').nth(1)).toHaveValue('牛肝菌')
+  await expect(page.locator('.photo-match').first()).toContainText('目录')
+  await expect(page.locator('.photo-match').nth(1)).toContainText('自定义')
+
+  await page.getByText('全部放进冰箱', { exact: true }).click()
+  await expect(page.getByText(/已放进冰箱/)).toBeVisible()
+  await expect(page.getByText('识别到的食材', { exact: true })).toHaveCount(0)
+
+  const household = await readHousehold(page)
+  const grams = Object.values(household.stock || {}).map(Number)
+  expect(grams.some((value) => value >= 200)).toBe(true)
+  expect((household.custom || []).some((item) => item.name === '牛肝菌')).toBe(true)
+  expect(await page.evaluate(() => localStorage.getItem('sg.wellness'))).toBeNull()
+  expect(errors).toEqual([])
+})
+
+test('记录页同一份草案也能直接补进冰箱，且不写饮食记录', async ({ page }) => {
+  await mockRecognition(page)
+  await page.goto('/index.html#/pages/record?date=2026-12-09&tab=food')
+  await choosePhoto(page, '拍照识别食物（AI 草案）')
+  await expect(page.getByText('识别结果草案', { exact: true })).toBeVisible()
+  await expect(page.getByText('这批食材放进冰箱', { exact: true })).toBeVisible()
+
+  await page.getByText('这批食材放进冰箱', { exact: true }).click()
+  await expect(page.getByText(/已放进冰箱/)).toBeVisible()
+  const household = await readHousehold(page)
+  expect(Object.values(household.stock || {}).map(Number).some((value) => value >= 200)).toBe(true)
+  expect(await page.evaluate(() => localStorage.getItem('sg.wellness'))).toBeNull()
+})
