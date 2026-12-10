@@ -388,11 +388,11 @@ onShow(() => {
 </script>
 <style scoped>
 .week-nav { display: flex; justify-content: space-between; gap: 12rpx }
-.week-range { margin: 18rpx 0 16rpx; font-size: 28rpx; font-weight: 650; color: #254c38 }
+.week-range { margin: 18rpx 0 16rpx; font-size: 28rpx; font-weight: 650; color: #4b3a32 }
 .days { display: flex; gap: 10rpx; margin: 8rpx 0 22rpx }
-.day-chip { flex: 1; min-width: 0; padding: 12rpx 4rpx; border-radius: 16rpx; background: #fffdf6; border: 1px solid #dedfcf; text-align: center; color: #35503f; font: inherit; line-height: 1.35; margin: 0 }
-.day-chip.today { border-color: #a9bfa5 }
-.day-chip.picked { background: #315c44; color: #fff; border-color: #315c44 }
+.day-chip { flex: 1; min-width: 0; padding: 12rpx 4rpx; border-radius: 16rpx; background: #fffcf6; border: 1px solid #ead8c2; text-align: center; color: #4b3a32; font: inherit; line-height: 1.35; margin: 0 }
+.day-chip.today { border-color: #dcc7b3 }
+.day-chip.picked { background: #aa5835; color: #fff; border-color: #aa5835 }
 .day-name { font-size: 24rpx }
 .day-num { font-size: 30rpx; font-weight: 650 }
 .day-dot { height: 8rpx; width: 8rpx; border-radius: 50%; margin: 8rpx auto 0; background: transparent }
@@ -400,7 +400,7 @@ onShow(() => {
 .day-chip.picked .day-dot.filled { background: #ffd9c9 }
 .day-head { align-items: flex-start; margin-top: 10rpx }
 .day-head .section { margin: 0 0 6rpx }
-.today-tag { flex: none; font-size: 24rpx; padding: 2rpx 14rpx; border-radius: 20rpx; background: #e4e9dd; color: #254c38 }
+.today-tag { flex: none; font-size: 24rpx; padding: 2rpx 14rpx; border-radius: 20rpx; background: #f5e6d5; color: #4b3a32 }
 .arrange-row { gap: 12rpx; margin: 14rpx 0 10rpx }
 .arrange-row .primary, .arrange-row .secondary { flex: 1; margin: 0 }
 .arrange { font-size: 28rpx; padding: 20rpx 10rpx }
@@ -409,25 +409,25 @@ onShow(() => {
 .meal-tools { flex: none; gap: 6rpx }
 .meal-tools .small { margin: 0; padding: 6rpx 10rpx; font-size: 22rpx }
 .meal-title { font-size: 31rpx; font-weight: 650 }
-.meal-count { margin-left: 10rpx; color: #819080; font-size: 21rpx }
+.meal-count { margin-left: 10rpx; color: #8c6c58; font-size: 21rpx }
 .empty { margin-top: 10rpx }
 .entry { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: 8rpx; margin-top: 9rpx; padding: 8rpx 0 0; border-top: 1px solid #ebece2 }
 .entry-photo { width: 100rpx; height: 100rpx; flex: none; border-radius: 12rpx }
-.entry-recipe { min-width: 0; flex: 1; margin: 0; padding: 4rpx 0; text-align: left; background: transparent; color: #254c38; font: inherit; line-height: 1.35 }
+.entry-recipe { min-width: 0; flex: 1; margin: 0; padding: 4rpx 0; text-align: left; background: transparent; color: #4b3a32; font: inherit; line-height: 1.35 }
 .entry-title { overflow: hidden; font-weight: 650; font-size: 27rpx; white-space: nowrap; text-overflow: ellipsis }
-.entry-arrow { color: #7b8c7f }
+.entry-arrow { color: #8c6c58 }
 .conflict { color: #a74b28 }
 .entry-actions { display: flex; flex: none; gap: 5rpx; margin-left: auto }
 .entry-actions .small { min-width: 0; margin: 0; padding: 5rpx 8rpx; font-size: 20rpx }
-.done { display: inline-block; background: #e4e9dd; color: #254c38; border-radius: 40rpx; padding: 5rpx 8rpx; font-size: 20rpx }
+.done { display: inline-block; background: #f5e6d5; color: #4b3a32; border-radius: 40rpx; padding: 5rpx 8rpx; font-size: 20rpx }
 .more-trigger { font-size: 30rpx!important; line-height: 1!important }
 .more { display: flex; align-items: center; flex-wrap: wrap; width: 100%; gap: 8rpx; padding: 7rpx 0 5rpx }
-.entry-detail { flex: 1 0 100%; color: #718071; font-size: 22rpx }
+.entry-detail { flex: 1 0 100%; color: #7d6b5c; font-size: 22rpx }
 .more .small { font-size: 22rpx; padding: 7rpx 12rpx; margin: 0 }
 .week-card { padding: 22rpx 24rpx }
 .metrics { display: flex; justify-content: space-between; gap: 12rpx; margin: 18rpx 0 }
 .metrics > view { flex: 1; text-align: center }
-.metric { color: #254c38; font-size: 38rpx; font-weight: 700 }
+.metric { color: #4b3a32; font-size: 38rpx; font-weight: 700 }
 .summary { margin-top: 6rpx }
 .retry { margin-left: 12rpx }
 </style>

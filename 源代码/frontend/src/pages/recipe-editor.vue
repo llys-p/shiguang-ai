@@ -207,7 +207,7 @@ function save() {
 .field {
   width: 100%;
   box-sizing: border-box;
-  background: #f2f1e7;
+  background: #fff6e9;
   border-radius: 10rpx;
   padding: 14rpx;
   margin: 6rpx 0 18rpx;

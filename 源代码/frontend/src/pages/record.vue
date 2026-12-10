@@ -341,7 +341,7 @@ onShow(load)
 <style scoped>
 .date-row, .tabs, .totals { margin-top: 26rpx }
 .field-label { margin-top: 22rpx }
-.field { width: 100%; background: #f2f1e7; border-radius: 10rpx; padding: 15rpx; margin-top: 8rpx; min-height: 75rpx; box-sizing: border-box }
+.field { width: 100%; background: #fff6e9; border-radius: 10rpx; padding: 15rpx; margin-top: 8rpx; min-height: 75rpx; box-sizing: border-box }
 .notes { min-height: 130rpx }
 .note { white-space: pre-wrap; margin-top: 14rpx }
 .advice-title { margin-top: 0 }

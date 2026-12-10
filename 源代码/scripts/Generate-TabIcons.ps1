@@ -5,8 +5,8 @@ foreach ($name in @('today', 'ai')) {
         $bitmap = [System.Drawing.Bitmap]::new(81, 81)
         $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
         $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-        $color = if ($state -eq 'selected') { [System.Drawing.Color]::FromArgb(37,76,56) }
-                 else { [System.Drawing.Color]::FromArgb(104,116,107) }
+        $color = if ($state -eq 'selected') { [System.Drawing.Color]::FromArgb(170,88,53) }
+                 else { [System.Drawing.Color]::FromArgb(125,107,92) }
         $pen = [System.Drawing.Pen]::new($color, 5)
         $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
         $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round

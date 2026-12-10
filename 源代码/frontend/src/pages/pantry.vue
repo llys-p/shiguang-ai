@@ -339,28 +339,28 @@ onShow(load)
 .overview .first { margin-top: 0 }
 .metrics { display: flex; justify-content: space-between; gap: 12rpx; margin: 16rpx 0 8rpx }
 .metrics > view { flex: 1; text-align: center }
-.metric { color: #254c38; font-size: 38rpx; font-weight: 700 }
+.metric { color: #4b3a32; font-size: 38rpx; font-weight: 700 }
 .metric.warn { color: #a74b28 }
 .priority { margin-top: 10rpx }
 .quick-card { margin-top: 22rpx }
-.search { box-sizing: border-box; width: 100%; min-height: 80rpx; margin: 16rpx 0; padding: 16rpx; border-radius: 12rpx; background: #f2f1e7 }
+.search { box-sizing: border-box; width: 100%; min-height: 80rpx; margin: 16rpx 0; padding: 16rpx; border-radius: 12rpx; background: #fff6e9 }
 .quick-list { margin: 14rpx 0 }
 .custom-add { margin-top: 20rpx }
 .custom-trigger { margin-top: 18rpx }
 .custom-fields { gap: 16rpx; margin-bottom: 12rpx }
-.amount-input { box-sizing: border-box; min-height: 74rpx; padding: 16rpx; border-radius: 12rpx; background: #f2f1e7 }
+.amount-input { box-sizing: border-box; min-height: 74rpx; padding: 16rpx; border-radius: 12rpx; background: #fff6e9 }
 .amount-input { flex: 1; min-width: 0 }
 .unit-choices { margin: 10rpx 0 16rpx }
 .unit-chip { min-width: 82rpx }
 .group { margin: 12rpx 0 }
-.group-head { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #fffdf6; border: 1px solid #dedfcf; border-radius: 16rpx; padding: 20rpx 24rpx; color: #254c38; font: inherit; font-weight: 650; font-size: 30rpx; line-height: 1.4 }
+.group-head { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #fffcf6; border: 1px solid #ead8c2; border-radius: 16rpx; padding: 20rpx 24rpx; color: #4b3a32; font: inherit; font-weight: 650; font-size: 30rpx; line-height: 1.4 }
 .group-body { margin-top: 6rpx; padding: 0 6rpx }
 .stock-row { gap: 12rpx }
 .stock-main { min-width: 0; flex: 1 }
 .controls { flex: none; gap: 8rpx; flex-wrap: wrap }
 .controls button { min-width: 58rpx }
 .custom-row { margin: 14rpx 0 }
-.custom-name { flex: 1; min-width: 0; padding: 10rpx; border-radius: 8rpx; background: #f2f1e7 }
+.custom-name { flex: 1; min-width: 0; padding: 10rpx; border-radius: 8rpx; background: #fff6e9 }
 .catalog-chips { margin: 10rpx 0 6rpx }
 .note { margin: 24rpx 0 }
 .shop-card { padding: 22rpx 24rpx }
@@ -371,8 +371,8 @@ onShow(load)
 .photo-trigger { margin-top: 12rpx }
 .photo-draft { margin-top: 14rpx; padding: 20rpx 22rpx }
 .photo-row { padding: 14rpx 0; border-top: 1px solid #ebece2 }
-.photo-name, .photo-grams { width: 100%; box-sizing: border-box; margin: 8rpx 0; padding: 14rpx 18rpx; height: 72rpx; border-radius: 12rpx; background: #fffdf7; border: 1px solid #dbe1d3; font-size: 25rpx }
+.photo-name, .photo-grams { width: 100%; box-sizing: border-box; margin: 8rpx 0; padding: 14rpx 18rpx; height: 72rpx; border-radius: 12rpx; background: #fffcf6; border: 1px solid #f2e5d5; font-size: 25rpx }
 .photo-amount { align-items: center; gap: 10rpx; flex-wrap: wrap }
 .photo-grams { width: 170rpx }
-.photo-match { color: #315c44 }
+.photo-match { color: #aa5835 }
 </style>

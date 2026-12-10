@@ -3,8 +3,8 @@ export default {}
 </script>
 <style>
 page {
-  background: #f7f4eb;
-  color: #243d32;
+  background: #fff6e9;
+  color: #4b3a32;
   font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
   font-size: 30rpx;
 }
@@ -34,14 +34,14 @@ button {
 .copy,
 .meta,
 .message {
-  color: #58695d;
+  color: #7d6b5c;
   line-height: 1.65;
 }
 .meta {
   font-size: 25rpx;
 }
 .message {
-  background: #efeadd;
+  background: #f7e9d8;
   padding: 20rpx 24rpx;
   border-radius: 14rpx;
   margin: 22rpx 0;
@@ -66,21 +66,21 @@ button::after {
   margin: 18rpx 0;
 }
 .primary {
-  background: #285840;
+  background: #aa5835;
   color: #fff;
 }
 .secondary {
-  background: #e4e9dd;
-  color: #254c38;
+  background: #f5e6d5;
+  color: #4b3a32;
 }
 .small,
 .chip {
   display: inline-block;
-  background: #fffdf6;
-  color: #354d3e;
+  background: #fffcf6;
+  color: #4b3a32;
   padding: 13rpx 22rpx;
   border-radius: 40rpx;
-  border: 1px solid #d8dece;
+  border: 1px solid #ead8c2;
   font-size: 27rpx;
 }
 .chips {
@@ -89,9 +89,9 @@ button::after {
   gap: 12rpx;
 }
 .picked {
-  background: #315c44;
+  background: #aa5835;
   color: white;
-  border-color: #315c44;
+  border-color: #aa5835;
 }
 .row {
   display: flex;
@@ -101,8 +101,8 @@ button::after {
 }
 .card {
   display: block;
-  background: #fffdf6;
-  border: 1px solid #dedfcf;
+  background: #fffcf6;
+  border: 1px solid #ead8c2;
   border-radius: 20rpx;
   padding: 26rpx;
   margin: 18rpx 0;
@@ -113,7 +113,7 @@ button::after {
   margin: 0 0 8rpx;
 }
 .subline {
-  border-bottom: 1px solid #dde0d1;
+  border-bottom: 1px solid #ead8c2;
   padding: 18rpx 0;
   line-height: 1.55;
 }

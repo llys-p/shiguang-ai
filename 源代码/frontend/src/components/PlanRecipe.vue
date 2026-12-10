@@ -109,9 +109,9 @@ function save() {
 }
 .plan-date {
   padding: 12rpx 20rpx;
-  border: 1px solid #d8dece;
+  border: 1px solid #ead8c2;
   border-radius: 40rpx;
-  color: #254c38;
+  color: #4b3a32;
   font-size: 27rpx;
 }
 </style>

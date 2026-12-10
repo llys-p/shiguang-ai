@@ -173,6 +173,6 @@ onShow(load)
 .save {
   margin-top: 40rpx;
 }
-.field { width: 100%; min-height: 70rpx; padding: 12rpx; box-sizing: border-box; background: #f2f1e7; border-radius: 8rpx }
+.field { width: 100%; min-height: 70rpx; padding: 12rpx; box-sizing: border-box; background: #fff6e9; border-radius: 8rpx }
 .compact { min-width: 0; flex: 1 }
 </style>

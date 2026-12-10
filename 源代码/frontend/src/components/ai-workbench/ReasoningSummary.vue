@@ -17,8 +17,8 @@ const open = ref(false)
 const lines = computed(() => Array.isArray(props.block.content) ? props.block.content.filter(x => typeof x === 'string').slice(0, 12) : [])
 </script>
 <style scoped>
-.block { margin: 16rpx 0; border-radius: 22rpx; overflow: hidden; background: #edf4e9; border: 1px solid #d6e4d0 }
-.reason-head { display: flex; width: 100%; padding: 22rpx 24rpx; margin: 0; background: transparent; color: #254c38; text-align: left; align-items: center; justify-content: space-between; font: inherit }
-.eyebrow { font-size: 21rpx; letter-spacing: 1rpx; color: #70846e }.block-title { margin-top: 3rpx; font-size: 30rpx; font-weight: 700 }.fold { font-size: 24rpx; color: #607962 }
-.reason-lines { padding: 0 24rpx 22rpx }.reason-line { display: flex; gap: 12rpx; padding: 9rpx 0; font-size: 26rpx; line-height: 1.55; color: #36533e }.dot { color: #527c5a; font-weight: 700 }.reason-note { margin-top: 10rpx; padding-top: 13rpx; border-top: 1px solid #d4e0d0; font-size: 22rpx; line-height: 1.5; color: #728170 }
+.block { margin: 16rpx 0; border-radius: 22rpx; overflow: hidden; background: #fbf2e8; border: 1px solid #f2e5d5 }
+.reason-head { display: flex; width: 100%; padding: 22rpx 24rpx; margin: 0; background: transparent; color: #4b3a32; text-align: left; align-items: center; justify-content: space-between; font: inherit }
+.eyebrow { font-size: 21rpx; letter-spacing: 1rpx; color: #785d4e }.block-title { margin-top: 3rpx; font-size: 30rpx; font-weight: 700 }.fold { font-size: 24rpx; color: #785d4e }
+.reason-lines { padding: 0 24rpx 22rpx }.reason-line { display: flex; gap: 12rpx; padding: 9rpx 0; font-size: 26rpx; line-height: 1.55; color: #4b3a32 }.dot { color: #785d4e; font-weight: 700 }.reason-note { margin-top: 10rpx; padding-top: 13rpx; border-top: 1px solid #f2e5d5; font-size: 22rpx; line-height: 1.5; color: #785d4e }
 </style>

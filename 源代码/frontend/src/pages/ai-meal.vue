@@ -283,14 +283,14 @@ onLoad(params => {
 onShow(() => { refresh(); loadStatus() })
 </script>
 <style scoped>
-.field { width: 100%; box-sizing: border-box; min-height: 130rpx; margin: 12rpx 0; padding: 16rpx; border-radius: 12rpx; background: #f2f1e7 }
+.field { width: 100%; box-sizing: border-box; min-height: 130rpx; margin: 12rpx 0; padding: 16rpx; border-radius: 12rpx; background: #fff6e9 }
 .suggestion { margin-bottom: 18rpx }
-.assistant-intro { margin: 24rpx 0; background: #e9f0e5 }
-.status { flex: none; padding: 5rpx 13rpx; border-radius: 20rpx; background: #efeadd; color: #655434; font-size: 23rpx }
-.status.online { background: #d8e8d5; color: #254c38 }
+.assistant-intro { margin: 24rpx 0; background: #fbf2e8 }
+.status { flex: none; padding: 5rpx 13rpx; border-radius: 20rpx; background: #f7e9d8; color: #655434; font-size: 23rpx }
+.status.online { background: #f2e5d5; color: #4b3a32 }
 .examples { margin: 10rpx 0 20rpx }
-.reasons { margin: 12rpx 0; padding: 16rpx 18rpx; border-radius: 12rpx; background: #eef4ea }
+.reasons { margin: 12rpx 0; padding: 16rpx 18rpx; border-radius: 12rpx; background: #fbf2e8 }
 .flavor-tips { margin: 12rpx 0; padding: 16rpx 18rpx; border-radius: 12rpx; background: #fff0df }
-.reasons-title { color: #254c38; font-size: 26rpx; font-weight: 650; margin-bottom: 6rpx }
-.reason-line { color: #35503f; font-size: 25rpx; line-height: 1.6 }
+.reasons-title { color: #4b3a32; font-size: 26rpx; font-weight: 650; margin-bottom: 6rpx }
+.reason-line { color: #4b3a32; font-size: 25rpx; line-height: 1.6 }
 </style>

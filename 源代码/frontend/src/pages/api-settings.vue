@@ -54,8 +54,8 @@ function remove() {
 
 <style scoped>
 .setup-card { padding: 26rpx }
-.status { margin: 24rpx 0 12rpx; color: #254c38; font-weight: 650 }
-.key-input { width: 100%; height: 88rpx; box-sizing: border-box; padding: 22rpx; margin: 12rpx 0 24rpx; border: 1px solid #ced7c9; border-radius: 14rpx; background: #fff; }
+.status { margin: 24rpx 0 12rpx; color: #4b3a32; font-weight: 650 }
+.key-input { width: 100%; height: 88rpx; box-sizing: border-box; padding: 22rpx; margin: 12rpx 0 24rpx; border: 1px solid #dcc7b3; border-radius: 14rpx; background: #fff; }
 .copy { margin: 16rpx 0; line-height: 1.65 }
 .primary, .secondary { margin-top: 16rpx }
 </style>

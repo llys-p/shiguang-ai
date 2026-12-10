@@ -132,14 +132,14 @@ onShow(load)
 </script>
 <style scoped>
 .role-item { padding: 22rpx 24rpx }
-.role-item.active { border-color: #779282; background: #f6f8ef }
+.role-item.active { border-color: #8c6c58; background: #f6f8ef }
 .role-main { display: flex; align-items: center; gap: 16rpx; min-width: 0; flex: 1 }
-.avatar { width: 72rpx; height: 72rpx; border-radius: 50%; background: #e4e9dd; display: flex; align-items: center; justify-content: center; font-size: 38rpx; flex: none }
+.avatar { width: 72rpx; height: 72rpx; border-radius: 50%; background: #f5e6d5; display: flex; align-items: center; justify-content: center; font-size: 38rpx; flex: none }
 .role-text { min-width: 0 }
-.tag { margin-left: 12rpx; font-size: 22rpx; color: #254c38; background: #e4e9dd; border-radius: 20rpx; padding: 2rpx 12rpx; font-weight: 400 }
+.tag { margin-left: 12rpx; font-size: 22rpx; color: #4b3a32; background: #f5e6d5; border-radius: 20rpx; padding: 2rpx 12rpx; font-weight: 400 }
 .actions { flex: none; gap: 8rpx; flex-wrap: wrap }
 .actions .small { font-size: 24rpx; padding: 8rpx 16rpx }
-.field { width: 100%; box-sizing: border-box; min-height: 74rpx; margin-top: 8rpx; padding: 14rpx; border-radius: 10rpx; background: #f2f1e7 }
+.field { width: 100%; box-sizing: border-box; min-height: 74rpx; margin-top: 8rpx; padding: 14rpx; border-radius: 10rpx; background: #fff6e9 }
 .notes { min-height: 120rpx }
 .field-label { margin-top: 20rpx }
 .avatar-chip { font-size: 32rpx; padding: 6rpx 16rpx }

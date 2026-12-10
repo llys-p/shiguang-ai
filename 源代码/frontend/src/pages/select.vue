@@ -191,13 +191,13 @@ onLoad((params) => {
 .foot {
   margin-top: 32rpx;
 }
-.search { box-sizing: border-box; width: 100%; padding: 16rpx; margin: 18rpx 0; border-radius: 10rpx; background: #f2f1e7 }
-.category-title { margin: 22rpx 0 12rpx; color: #254c38; font-size: 28rpx; font-weight: 650 }
+.search { box-sizing: border-box; width: 100%; padding: 16rpx; margin: 18rpx 0; border-radius: 10rpx; background: #fff6e9 }
+.category-title { margin: 22rpx 0 12rpx; color: #4b3a32; font-size: 28rpx; font-weight: 650 }
 .expand { margin-top: 32rpx; text-align: left }
 .avoid-panel { margin-top: 12rpx }
 .chip.locked[disabled] {
-  background: #efeadd;
-  color: #354d3e;
-  border-color: #d8dece;
+  background: #f7e9d8;
+  color: #4b3a32;
+  border-color: #ead8c2;
 }
 </style>

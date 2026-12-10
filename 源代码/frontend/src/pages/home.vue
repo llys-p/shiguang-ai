@@ -120,8 +120,8 @@ onShow(() => {
 </script>
 <style scoped>
 .hero { margin: 8rpx 0 24rpx }
-.hello { font-family: Georgia, 'Songti SC', 'SimSun', serif; font-size: 50rpx; line-height: 1.3; font-weight: 700; color: #254c38 }
-.role-line { margin: 12rpx 0 16rpx; font-size: 27rpx; color: #58695d }
+.hello { font-family: Georgia, 'Songti SC', 'SimSun', serif; font-size: 50rpx; line-height: 1.3; font-weight: 700; color: #4b3a32 }
+.role-line { margin: 12rpx 0 16rpx; font-size: 27rpx; color: #7d6b5c }
 .role-actions { display: flex; gap: 14rpx; flex-wrap: wrap }
 .role-actions .small { margin: 0 }
 .today-card { padding: 22rpx 24rpx }
@@ -131,15 +131,15 @@ onShow(() => {
 .meal-photo { width: 88rpx; height: 88rpx; flex: none; border-radius: 12rpx }
 .meal-main { min-width: 0 }
 .meal-name { font-weight: 650; margin-right: 12rpx }
-.meal-status { flex: none; font-size: 24rpx; padding: 4rpx 14rpx; border-radius: 20rpx; background: #efeadd; color: #655434 }
-.meal-status.planned { background: #e4e9dd; color: #254c38 }
-.meal-status.done { background: #315c44; color: #fff }
+.meal-status { flex: none; font-size: 24rpx; padding: 4rpx 14rpx; border-radius: 20rpx; background: #f7e9d8; color: #655434 }
+.meal-status.planned { background: #f5e6d5; color: #4b3a32 }
+.meal-status.done { background: #aa5835; color: #fff }
 .links { justify-content: flex-start; gap: 12rpx; margin-top: 12rpx; flex-wrap: wrap }
 .recipe-card { margin: 14rpx 0 }
-.reasons { margin: 10rpx 0 4rpx; padding: 14rpx 16rpx; border-radius: 12rpx; background: #eef4ea }
-.reasons-title { color: #254c38; font-size: 26rpx; font-weight: 650; margin-bottom: 6rpx }
-.reason-line { color: #35503f; font-size: 25rpx; line-height: 1.55 }
-.link-row { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; background: #fffdf6; border: 1px solid #dedfcf; border-radius: 18rpx; padding: 20rpx 24rpx; margin: 12rpx 0; color: #254c38; font: inherit; line-height: 1.4 }
+.reasons { margin: 10rpx 0 4rpx; padding: 14rpx 16rpx; border-radius: 12rpx; background: #fbf2e8 }
+.reasons-title { color: #4b3a32; font-size: 26rpx; font-weight: 650; margin-bottom: 6rpx }
+.reason-line { color: #4b3a32; font-size: 25rpx; line-height: 1.55 }
+.link-row { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; background: #fffcf6; border: 1px solid #ead8c2; border-radius: 18rpx; padding: 20rpx 24rpx; margin: 12rpx 0; color: #4b3a32; font: inherit; line-height: 1.4 }
 .link-row .title { font-size: 31rpx }
 .retry { margin-left: 12rpx }
 .foot { margin-top: 26rpx }

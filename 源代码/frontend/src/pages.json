@@ -123,14 +123,14 @@
     }
   ],
   "globalStyle": {
-    "navigationBarBackgroundColor": "#f7f4eb",
+    "navigationBarBackgroundColor": "#fff6e9",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f7f4eb"
+    "backgroundColor": "#fff6e9"
   },
   "tabBar": {
-    "color": "#68746b",
-    "selectedColor": "#254c38",
-    "backgroundColor": "#fffdf6",
+    "color": "#7d6b5c",
+    "selectedColor": "#aa5835",
+    "backgroundColor": "#fffcf6",
     "borderStyle": "black",
     "list": [
       { "pagePath": "pages/home", "text": "今日", "iconPath": "static/tab-icons/today-normal.png", "selectedIconPath": "static/tab-icons/today-selected.png" },

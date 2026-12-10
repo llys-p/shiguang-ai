@@ -504,7 +504,7 @@ function confirm() {
 .field {
   width: 100%;
   box-sizing: border-box;
-  background: #f2f1e7;
+  background: #fff6e9;
   border-radius: 10rpx;
   padding: 14rpx;
   margin: 6rpx 0 18rpx;
@@ -514,26 +514,26 @@ function confirm() {
   min-height: 80rpx;
   height: auto;
 }
-.serving-control { display:flex; align-items:center; gap:12rpx; flex-wrap:wrap; margin:20rpx 0; color:#42624b }
+.serving-control { display:flex; align-items:center; gap:12rpx; flex-wrap:wrap; margin:20rpx 0; color:#785d4e }
 .serving-control .small { margin:0; min-width:58rpx }
-.stock-note { margin-top:4rpx; font-size:22rpx; color:#488052 }
+.stock-note { margin-top:4rpx; font-size:22rpx; color:#785d4e }
 .stock-note.short { color:#a66a43 }
 .tutorial-note { margin:18rpx 0 }
-.recipe-photo-wrap { margin: 18rpx 0 24rpx; overflow: hidden; border-radius: 22rpx; background: #f0f3e8 }
+.recipe-photo-wrap { margin: 18rpx 0 24rpx; overflow: hidden; border-radius: 22rpx; background: #fbf2e8 }
 .recipe-photo { width: 100%; height: 360rpx; display: block }
-.photo-credit { padding: 12rpx 18rpx 0; color: #647468; font-size: 21rpx }
-.photo-source { margin: 0 12rpx 8rpx auto; width: fit-content; padding: 0 10rpx; color: #315c44; background: transparent; font-size: 21rpx }
+.photo-credit { padding: 12rpx 18rpx 0; color: #785d4e; font-size: 21rpx }
+.photo-source { margin: 0 12rpx 8rpx auto; width: fit-content; padding: 0 10rpx; color: #aa5835; background: transparent; font-size: 21rpx }
 .sub-title { margin-top:20rpx }
 .video-preview-card { margin: 20rpx 0; overflow: hidden }
-.recipe-video, .video-storyboard { display: block; width: 100%; height: 540rpx; margin-top: 16rpx; border-radius: 18rpx; background: #e7ebe1 }
+.recipe-video, .video-storyboard { display: block; width: 100%; height: 540rpx; margin-top: 16rpx; border-radius: 18rpx; background: #f2e5d5 }
 .video-frame-list { display: flex; gap: 12rpx; margin-top: 18rpx }
-.video-frame { flex: 1; min-width: 0; padding: 8rpx; border: 2rpx solid transparent; border-radius: 14rpx; color: #536456; font-size: 21rpx; text-align: center }
-.video-frame.active { border-color: #477353; background: #eef4e9 }
+.video-frame { flex: 1; min-width: 0; padding: 8rpx; border: 2rpx solid transparent; border-radius: 14rpx; color: #785d4e; font-size: 21rpx; text-align: center }
+.video-frame.active { border-color: #785d4e; background: #fbf2e8 }
 .video-frame image { display: block; width: 100%; height: 116rpx; margin-bottom: 6rpx; border-radius: 10rpx }
 .feedback-block { margin: 26rpx 0 10rpx; padding: 22rpx 24rpx; border-radius: 18rpx; background: #f4f6ee }
-.feedback-title { font-size: 26rpx; color: #315c44; font-weight: 600 }
+.feedback-title { font-size: 26rpx; color: #aa5835; font-weight: 600 }
 .feedback-options { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 14rpx }
-.feedback-option { margin: 0; padding: 0 22rpx; line-height: 62rpx; height: 62rpx; font-size: 24rpx; border-radius: 14rpx; background: #fff; color: #45624d; border: 2rpx solid #d9e2d3 }
-.feedback-option.active { background: #dfeadd; border-color: #477353; color: #24452f; font-weight: 600 }
-.feedback-hint { margin-top: 12rpx; font-size: 22rpx; color: #647468; line-height: 1.5 }
+.feedback-option { margin: 0; padding: 0 22rpx; line-height: 62rpx; height: 62rpx; font-size: 24rpx; border-radius: 14rpx; background: #fff; color: #785d4e; border: 2rpx solid #f2e5d5 }
+.feedback-option.active { background: #f2e5d5; border-color: #785d4e; color: #4b3a32; font-weight: 600 }
+.feedback-hint { margin-top: 12rpx; font-size: 22rpx; color: #785d4e; line-height: 1.5 }
 </style>

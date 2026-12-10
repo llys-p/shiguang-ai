@@ -161,10 +161,10 @@ onShow(load)
 <style scoped>
 .role-card { padding: 24rpx }
 .role-main { display: flex; align-items: center; gap: 16rpx; min-width: 0 }
-.avatar { width: 78rpx; height: 78rpx; border-radius: 50%; background: #e4e9dd; display: flex; align-items: center; justify-content: center; font-size: 40rpx; flex: none }
+.avatar { width: 78rpx; height: 78rpx; border-radius: 50%; background: #f5e6d5; display: flex; align-items: center; justify-content: center; font-size: 40rpx; flex: none }
 .switch { margin: 18rpx 0 10rpx }
 .rows { margin-top: 20rpx }
-.link-row { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; background: #fffdf6; border: 1px solid #dedfcf; border-radius: 18rpx; padding: 22rpx 24rpx; margin: 12rpx 0; color: #254c38; font: inherit; line-height: 1.45 }
+.link-row { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; background: #fffcf6; border: 1px solid #ead8c2; border-radius: 18rpx; padding: 22rpx 24rpx; margin: 12rpx 0; color: #4b3a32; font: inherit; line-height: 1.45 }
 .link-main { min-width: 0; flex: 1 }
 .link-row .title { font-size: 31rpx }
 .foot { margin-top: 26rpx }
