@@ -100,12 +100,13 @@ test.describe('AI workbench data layer', () => {
       const plan = await import('/src/meal-plan.js')
       const today = plan.todayDate()
       const tomorrow = plan.shiftPlanDate(today, 1)
-      const detail = title => ({ dish: { id: title === 'A' ? 41 : 42, title, minutes: 15, intro: '家常菜' }, servings: 2, ingredients: [{ id: 2, name: '鸡蛋', grams: 100 }], tools: [{ id: 1, name: '炒锅' }], steps: ['加热'] })
+      const detail = title => ({ dish: { id: { A: 41, B: 42, C: 43 }[title], title, minutes: 15, intro: '家常菜' }, servings: 2, ingredients: [{ id: 2, name: '鸡蛋', grams: 100 }], tools: [{ id: 1, name: '炒锅' }], steps: ['加热'] })
       const existing = detail('A')
       plan.savePlanEntry({ date: today, meal: 'dinner', detail: existing })
+      plan.savePlanEntry({ date: today, meal: 'dinner', detail: detail('B') })
       const proposal = actions.previewAction({ type: 'PLAN_DAY', status: 'PENDING_CONFIRMATION', summary: '安排计划', entries: [
         { date: tomorrow, meal: 'lunch', servings: 2, recipeId: 42, detail: detail('B') },
-        { date: today, meal: 'dinner', servings: 2, recipeId: 41, detail: detail('A2') },
+        { date: today, meal: 'dinner', servings: 2, recipeId: 43, detail: detail('C') },
       ] })
       let rejected = false
       try { actions.executeAction(proposal, { confirm: true }) } catch { rejected = true }
@@ -116,9 +117,9 @@ test.describe('AI workbench data layer', () => {
       return { rejected, afterReject, first, second, total: plan.getPlanEntries().length }
     })
     expect(result.rejected).toBe(true)
-    expect(result.afterReject).toBe(1)
+    expect(result.afterReject).toBe(2)
     expect(result.second).toEqual(result.first)
-    expect(result.total).toBe(2)
+    expect(result.total).toBe(3)
   })
 
   test('pantry proposals preserve household metadata and set dislike removes likes', async ({ page }) => {
@@ -235,12 +236,12 @@ test.describe('AI workbench data layer', () => {
       const context = await import('/src/ai-workbench-context.js')
       const detail = index => ({ dish: { id: 100 + index, title: `菜${index}`, minutes: 10, intro: '菜' }, servings: 1, ingredients: [{ id: 2, name: '鸡蛋', grams: 1 }], tools: [{ id: 1, name: '锅' }], steps: ['做'] })
       const today = plan.todayDate()
-      for (let i = 30; i >= 0; i--) plan.savePlanEntry({ date: plan.shiftPlanDate(today, i), meal: 'dinner', detail: detail(i) })
+      for (let i = 55; i >= 0; i--) plan.savePlanEntry({ date: plan.shiftPlanDate(today, i), meal: 'dinner', detail: detail(i) })
       return context.buildWorkbenchContext().plan.map(item => item.date)
     })
-    expect(dates).toHaveLength(30)
+    expect(dates).toHaveLength(50)
     expect(dates[0]).toBe(dates.slice().sort()[0])
-    expect(dates[dates.length - 1]).toBe(dates.slice().sort()[29])
+    expect(dates[dates.length - 1]).toBe(new Date(Date.parse(`${dates[0]}T00:00:00Z`) + 49 * 86400000).toISOString().slice(0, 10))
   })
 })
 

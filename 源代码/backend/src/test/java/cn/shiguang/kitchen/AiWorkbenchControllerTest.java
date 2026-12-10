@@ -122,6 +122,9 @@ class AiWorkbenchControllerTest {
         var recommend = controller.workbench(new AiWorkbenchController.Message("今天吃什么？", List.of(), context));
         org.junit.jupiter.api.Assertions.assertEquals("recipe_recommendation", recommend.responseType());
         org.junit.jupiter.api.Assertions.assertTrue(recommend.blocks().stream().anyMatch(b -> "recipe_recommendation".equals(b.type())));
+        var inventoryAdjustment = controller.workbench(new AiWorkbenchController.Message("根据我的库存重新调整晚餐。", List.of(), context));
+        org.junit.jupiter.api.Assertions.assertEquals("recipe_recommendation", inventoryAdjustment.responseType());
+        org.junit.jupiter.api.Assertions.assertTrue(inventoryAdjustment.blocks().stream().anyMatch(b -> "recipe_recommendation".equals(b.type())));
 
         var withLast = new AiWorkbenchController.Context(1, Set.of(1, 2), Set.of(), Map.of(4, 200), null,
                 null, null, null, null, null, null, null, null, null, null, List.of(2), null);
@@ -145,6 +148,13 @@ class AiWorkbenchControllerTest {
         var single = controller.workbench(new AiWorkbenchController.Message("教我做番茄炒蛋", List.of(), context));
         org.junit.jupiter.api.Assertions.assertEquals("single_recipe", single.responseType());
         org.junit.jupiter.api.Assertions.assertTrue(single.blocks().stream().anyMatch(b -> "single_recipe".equals(b.type())));
+        var handedOff = controller.workbench(new AiWorkbenchController.Message(
+                "帮我分析这道菜：番茄炒蛋（2 人份，主要食材：番茄、鸡蛋）。结合我当前的饮食目标和冰箱库存，说明是否适合。",
+                List.of(), context));
+        org.junit.jupiter.api.Assertions.assertEquals("single_recipe", handedOff.responseType());
+        var analyzed = handedOff.blocks().stream().filter(b -> "single_recipe".equals(b.type())).findFirst().orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals("番茄炒蛋", analyzed.recipes().get(0).title());
+        org.junit.jupiter.api.Assertions.assertTrue(handedOff.blocks().get(0).content().contains("没有经份量核算的营养数据"));
         var followCooking = controller.workbench(new AiWorkbenchController.Message("这道菜怎么做？", List.of(), withLast));
         var followCard = followCooking.blocks().stream().filter(b -> "single_recipe".equals(b.type())).findFirst().orElseThrow();
         org.junit.jupiter.api.Assertions.assertEquals(2, followCard.recipes().get(0).id());

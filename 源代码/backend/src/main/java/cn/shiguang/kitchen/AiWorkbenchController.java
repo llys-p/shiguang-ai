@@ -250,6 +250,8 @@ class AiWorkbenchController {
             return Presentation.NUTRITION_ANALYSIS;
         if (s.matches("(?s).*(?:蛋白质|碳水|脂肪|维生素|营养|热量).*(?:什么作用|有什么用|是什么|多少|如何|怎么样).*"))
             return Presentation.NUTRITION_ANALYSIS;
+        if (s.contains("分析这道菜") && db.dishes().stream().anyMatch(d -> s.contains(d.title())))
+            return Presentation.SINGLE_RECIPE;
         if (s.matches("(?s).*(?:教我做|怎么做|做法|如何烹饪).*")) {
             if (context.lastRecipeIds() != null && context.lastRecipeIds().size() > 1 &&
                     db.dishes().stream().noneMatch(d -> s.contains(d.title()))) return Presentation.CLARIFICATION;
@@ -257,7 +259,7 @@ class AiWorkbenchController {
                     || db.dishes().stream().anyMatch(d -> s.contains(d.title()))
                     ? Presentation.SINGLE_RECIPE : Presentation.COOKING_GUIDANCE;
         }
-        if (s.matches("(?s).*(?:吃什么|推荐|想吃|想喝|做什么|能做什么|换一种|换一道|来几道|挑一餐|用冰箱食材).*"))
+        if (s.matches("(?s).*(?:吃什么|推荐|想吃|想喝|做什么|能做什么|换一种|换一道|来几道|挑一餐|用冰箱食材|(?:重新)?调整.*(?:早|午|晚)餐).*"))
             return Presentation.RECIPE_RECOMMENDATION;
         if (s.matches("(?s).*(?:预算|价格|多少钱).*")) return Presentation.CONVERSATION;
         if (s.length() < 5 && (request.history() == null || request.history().isEmpty())) return Presentation.CLARIFICATION;
@@ -731,7 +733,10 @@ class AiWorkbenchController {
         if (display == Presentation.CLARIFICATION) return "我还不确定你想了解什么。可以说出一道菜、一个餐次，或具体想调整的内容。";
         if (display == Presentation.MEAL_PLAN_DRAFT) return "我按当前资料整理了计划草案，确认后才会保存。";
         if (recipes.isEmpty()) return "暂未找到满足当前厨具和忌口条件的本地菜谱。";
-        String base = "这次未得到可用于选菜的模型结果，先按本地规则匹配。可点“重新生成”重试。";
+        if (display == Presentation.SINGLE_RECIPE)
+            return "先核对已收录的“" + recipes.get(0).dish().title()
+                    + "”。下方菜谱卡列出做法、现有食材匹配和缺料；目前没有经份量核算的营养数据，不能据此判断它是否适合你的身体状况。";
+        String base = "我从已收录菜谱中选了几道，食材匹配和缺料见下方卡片。想换口味或餐次，可以接着告诉我。";
         return request.matches(".*(?:\\d+\\s*元|人民币|预算.*(?:元|块)).*")
                 ? base + "本地目录没有价格数据，不能承诺金额预算是否满足。" : base;
     }
