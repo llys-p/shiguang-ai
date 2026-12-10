@@ -140,6 +140,7 @@ class AiWorkbenchController {
         List<ScoredRecipe> verified = ranked.stream()
                 .sorted(Comparator.comparingInt((ScoredRecipe r) -> intentScore(r, intent)
                         + preferenceScore(r, c.likedIngredients(), c.dislikedIngredients())
+                        + goalScore(r, c.goal(), c.todayPhysical())
                         + knowledge.relevance(knowledgeIndex, r.dish(), request.message())
                         + (requested == Presentation.SINGLE_RECIPE && !currentNamesDish && c.lastRecipeIds() != null
                         && c.lastRecipeIds().size() == 1 && c.lastRecipeIds().contains(r.dish().id()) ? 100 : 0)).reversed())
@@ -415,21 +416,45 @@ class AiWorkbenchController {
     private RecipeCard card(ScoredRecipe r, int servings, String request, Context context) {
         List<Line> missing = r.missing().stream().filter(m -> !"SEASONING".equals(m.role()))
                 .map(m -> new Line(m.id(), m.name(), m.deficitGrams())).toList();
-        List<String> matched = db.recipeLines(r.dish().id(), 1).stream().map(RecipeLine::name)
-                .filter(name -> name.length() >= 2 && request.contains(name)).toList();
-        String reason = !matched.isEmpty() ? "含你提到的" + String.join("、", matched) + "；" : "";
-        reason += r.percent() > 0 ? "现有食材匹配约" + r.percent() + "%" : "目前食材需补充";
-        if (!missing.isEmpty()) reason += "；还缺" + missing.stream().limit(2)
-                .map(item -> item.name() + item.grams() + "克").collect(java.util.stream.Collectors.joining("、"));
+        List<RecipeLine> lines = db.recipeLines(r.dish().id(), servings);
+        List<String> reasons = new ArrayList<>();
+        String mealName = switch (meal(request) == null ? "" : meal(request)) {
+            case "breakfast" -> "早餐"; case "lunch" -> "午餐"; case "dinner" -> "晚餐"; default -> "这道菜";
+        };
+        reasons.add(mealName + "约" + r.dish().minutes() + "分钟可完成");
+        List<String> matched = lines.stream().map(RecipeLine::name)
+                .filter(name -> name.length() >= 2 && request.contains(name)).distinct().limit(2).toList();
+        if (!matched.isEmpty()) reasons.add("回应你想吃的" + String.join("、", matched));
+        if (context != null && context.likedIngredients() != null) {
+            List<String> liked = lines.stream().filter(line -> context.likedIngredients().contains(line.id()))
+                    .map(RecipeLine::name).distinct().limit(2).toList();
+            if (!liked.isEmpty()) reasons.add("用到你偏好的" + String.join("、", liked));
+        }
+        if (context != null && "WEIGHT".equals(context.goal())) {
+            String vegetable = lines.stream().map(RecipeLine::name).filter(AiWorkbenchController::isVegetableName).findFirst().orElse(null);
+            if (vegetable != null) reasons.add("体重管理目标：含" + vegetable + "，热量未核算");
+            else reasons.add("按" + servings + "人份列用量，便于按目标安排份量；热量未核算");
+        } else if (context != null && "FITNESS".equals(context.goal())) {
+            String protein = lines.stream().map(RecipeLine::name).filter(AiWorkbenchController::isProteinName).findFirst().orElse(null);
+            if (protein != null) {
+                String training = context.todayPhysical() != null && context.todayPhysical().activityMinutes() != null
+                        && context.todayPhysical().activityMinutes() > 0
+                        ? "今天记录运动" + context.todayPhysical().activityMinutes() + "分钟；" : "健身目标：";
+                reasons.add(training + "菜里有" + protein + "，营养未核算");
+            }
+        } else if (context != null && "RECOVERY".equals(context.goal())) {
+            reasons.add("已参考护理目标；具体适宜性仍需按个人情况核对");
+        }
         if (context != null && context.stockGrams() != null && !context.stockGrams().isEmpty()) {
-            List<String> ready = db.recipeLines(r.dish().id(), servings).stream()
+            List<String> ready = lines.stream()
                     .filter(item -> context.stockGrams().getOrDefault(item.id(), 0) >= item.grams())
                     .map(RecipeLine::name).limit(2).toList();
-            if (!ready.isEmpty()) reason += "；冰箱现有" + String.join("、", ready);
+            if (!ready.isEmpty()) reasons.add("冰箱已有" + String.join("、", ready));
         }
         List<FlavorOption> flavors = db.flavorOptions(r.dish().id());
-        if (request.contains("辣") && flavors.stream().anyMatch(f -> "SPICY".equals(f.flavor()))) reason += "；可按菜谱加入辣味调料";
-        if (request.contains("酸") && flavors.stream().anyMatch(f -> "SOUR".equals(f.flavor()))) reason += "；可按菜谱加入酸味调料";
+        if (request.contains("辣") && flavors.stream().anyMatch(f -> "SPICY".equals(f.flavor()))) reasons.add("可加辣");
+        if (request.contains("酸") && flavors.stream().anyMatch(f -> "SOUR".equals(f.flavor()))) reasons.add("可加酸");
+        String reason = String.join("；", reasons);
         return new RecipeCard(r.dish().id(), r.dish().title(), r.dish().minutes(), r.dish().intro(), reason,
                 db.items(r.dish().id(), servings), db.requiredTools(r.dish().id()), r.percent(), missing, flavors);
     }
@@ -552,6 +577,20 @@ class AiWorkbenchController {
             if (disliked != null && disliked.contains(line.id())) score -= 8;
         }
         return score;
+    }
+    private int goalScore(ScoredRecipe recipe, String goal, TodayPhysical physical) {
+        if (goal == null) return 0;
+        List<String> names = db.recipeLines(recipe.dish().id(), 1).stream().map(RecipeLine::name).toList();
+        if ("WEIGHT".equals(goal) && names.stream().anyMatch(AiWorkbenchController::isVegetableName)) return 2;
+        if ("FITNESS".equals(goal) && names.stream().anyMatch(AiWorkbenchController::isProteinName))
+            return physical != null && physical.activityMinutes() != null && physical.activityMinutes() > 0 ? 3 : 2;
+        return 0;
+    }
+    private static boolean isVegetableName(String name) {
+        return name.matches(".*(菜|瓜|番茄|菇|萝卜|西兰花|芦笋|茄子|豆芽).*" );
+    }
+    private static boolean isProteinName(String name) {
+        return name.matches(".*(鸡蛋|豆腐|鸡肉|鸡胸|牛肉|猪肉|鱼|虾|鸭肉|瘦肉).*" );
     }
     private static boolean isPlanRequest(String message) {
         return (message.contains("安排") || message.contains("制定") || message.contains("规划") || message.contains("生成"))

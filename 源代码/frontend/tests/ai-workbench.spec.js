@@ -32,11 +32,37 @@ test('AI 工作台在移动宽度可发送结构化回复且历史面板不横�
   await expect(page.getByText('不喜欢', { exact: true })).toBeVisible()
   await expect(page.getByText('健身训练', { exact: true })).toBeVisible()
   await expect(page.getByText('阶段：2026-12-01 至 2026-12-14', { exact: true })).toBeVisible()
-  await expect(page.getByText(/推荐理由：含你提到的豆腐/)).toBeVisible()
+  await expect(page.locator('.recipe-reason')).toContainText('含你提到的豆腐')
   await expect.poll(() => page.locator('.conversation .uni-scroll-view[style*="overflow"]').evaluate(node => node.scrollTop)).toBeGreaterThan(0)
   await page.screenshot({ path: '../docs/ui-review/ai-workbench.png', fullPage: true })
   await page.getByText('历史', { exact: true }).click()
   await expect(page.getByText('对话历史', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
+})
+
+test('两道 AI 推荐在手机上一行两列，理由可展开', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/ai/workbench', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ type: 'assistant_response', source: 'RULE_FALLBACK', blocks: [
+      { type: 'text', content: '按你今天的晚餐想法挑了两道。' },
+      { type: 'recipe_recommendation', recipes: [
+        { id: 1, title: '番茄炒蛋', minutes: 12, matchPercent: 80, reason: '晚餐约12分钟可完成；用到你偏好的番茄；体重管理目标：含番茄，热量未核算；冰箱已有番茄', missingIngredients: [] },
+        { id: 2, title: '香菇豆腐汤', minutes: 18, matchPercent: 60, reason: '晚餐约18分钟可完成；用到你偏好的豆腐；冰箱已有豆腐', missingIngredients: [{ id: 5, name: '香菇', grams: 50 }] },
+      ] },
+    ] }),
+  }))
+  await page.goto('/index.html#/pages/ai-workbench')
+  await page.locator('.input textarea:visible').fill('晚餐吃什么')
+  await page.getByText('发送', { exact: true }).click()
+  const cards = page.locator('.conversation .recipe')
+  await expect(cards).toHaveCount(2)
+  const left = await cards.nth(0).boundingBox(), right = await cards.nth(1).boundingBox()
+  expect(Math.abs(left.y - right.y)).toBeLessThan(2)
+  expect(right.x).toBeGreaterThan(left.x + left.width - 2)
+  await cards.first().getByText('展开理由').click()
+  await expect(cards.first().getByText('收起理由')).toBeVisible()
+  await expect(cards.first().getByText('选择这道')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
 })
 

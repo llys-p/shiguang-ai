@@ -21,7 +21,7 @@
 
     <scroll-view v-show="!localMode" class="conversation" scroll-y :scroll-top="conversationScrollTop" :scroll-into-view="bottomId" :scroll-with-animation="true">
       <view v-if="!messages.length" class="welcome"><view class="welcome-orb">🥗</view><view class="welcome-title">今天想怎么照顾自己？</view><view class="welcome-copy">我会结合你的目标、冰箱和近期饮食，给出可核对的建议。</view></view>
-      <view v-for="message in messages" :id="message.id" :key="message.id" class="message-row" :class="message.role">
+      <view v-for="message in messages" :id="message.id" :key="message.id" class="message-row" :class="[message.role, { 'with-recipes': hasRecipeGrid(message) }]">
         <view v-if="message.role === 'assistant'" class="avatar assistant-avatar">✦</view>
         <view class="bubble-wrap"><view v-if="message.role === 'assistant'" class="assistant-byline"><text>食光助手</text><text v-if="message.source" class="source" :class="message.source === 'AI' ? 'ai' : 'rule'">{{ message.source === 'AI' ? 'AI 建议' : '规则建议' }}</text></view>
           <view class="bubble" :class="message.role"><textarea v-if="message.role === 'user' && editingId === message.id" v-model="editingText" class="edit-input" :maxlength="500" :auto-height="true" /><text v-else-if="message.role === 'user'">{{ message.content }}</text><BlockRenderer v-else :blocks="message.blocks" @confirm="confirmAction" @recipe-select="selectRecipe" /></view>
@@ -56,6 +56,7 @@ import { normalizeBackendProposal, executeAction } from '../ai-workbench-actions
 import { getPlanEntries } from '../meal-plan'
 import { removeGuestPlan, persistLocalBuiltinPlan } from '../guest-plan'
 
+function hasRecipeGrid(message) { return message.role === 'assistant' && message.blocks?.some(block => block.type === 'recipe_recommendation' && block.recipes?.length > 1) }
 const role = ref({ name: '我', avatar: '🌿' }), messages = ref([]), conversations = ref([]), conversationId = ref('')
 const draft = ref(''), sending = ref(false), historyOpen = ref(false), loadError = ref(''), bottomId = ref('conversation-end'), conversationScrollTop = ref(0), editingId = ref(''), editingText = ref(''), loadedRoleId = ref('')
 const localMode = ref(false), localRecipes = ref([]), localLoading = ref(false), localError = ref(''), selectedRecipe = ref(null)
@@ -235,6 +236,8 @@ onShow(() => { load(); if (localMode.value) loadLocal(); consumeHandoff() })
 .role-line{margin:6rpx 0 0;padding:0;border:0;background:transparent;color:#785d4e;font-size:22rpx;line-height:1.35}.edit-input{width:100%;min-height:48rpx;padding:0;background:transparent;color:#fff;font-size:28rpx;line-height:1.55}.message-tools{display:flex;gap:8rpx;margin:7rpx 4rpx}.user .message-tools{justify-content:flex-end}.message-tool{margin:0;padding:4rpx 10rpx;border:0;background:transparent;color:#8c6c58;font-size:20rpx;line-height:1.35}.history-item{display:flex!important;align-items:center;gap:8rpx;padding:10rpx 10rpx 10rpx 18rpx!important}.history-open{min-width:0;flex:1;margin:0;padding:6rpx 0;background:transparent;text-align:left}.history-delete{margin:0;padding:9rpx;background:transparent;color:#a46b4a;font-size:21rpx}
 .conversation { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; overflow: hidden }
 .message-row, .bubble-wrap { min-width: 0 }
+.message-row.assistant.with-recipes .bubble-wrap { width: calc(100% - 64rpx); max-width: calc(100% - 64rpx) }
+.message-row.assistant.with-recipes .bubble { padding: 14rpx }
 .bubble { overflow-wrap: anywhere }
 .topbar { padding-top: calc(26rpx + env(safe-area-inset-top)) }
 .top-identity { display: flex; align-items: center; min-width: 0; gap: 12rpx }

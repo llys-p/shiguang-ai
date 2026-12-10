@@ -220,6 +220,20 @@ class AiWorkbenchControllerTest {
                 .anyMatch(c -> c.flavorOptions().stream().anyMatch(f -> "SPICY".equals(f.flavor()))));
     }
 
+    @Test void recipeReasonUsesMealPreferenceGoalAndActualPantry() {
+        var controller = new AiWorkbenchController(db, new PantryMatcher(db), json, "", "", "");
+        var context = new AiWorkbenchController.Context(1, Set.of(1), Set.of(), Map.of(1, 300, 2, 200),
+                "WEIGHT", Set.of(1), null, null, null, null, null, null, null, null, null, null, null);
+        var reply = controller.workbench(new AiWorkbenchController.Message("推荐番茄炒蛋做晚餐", List.of(), context));
+        var card = reply.blocks().stream().filter(b -> b.recipes() != null)
+                .flatMap(b -> b.recipes().stream()).filter(r -> r.id() == 1).findFirst().orElseThrow();
+        org.junit.jupiter.api.Assertions.assertTrue(card.reason().contains("晚餐约12分钟"));
+        org.junit.jupiter.api.Assertions.assertTrue(card.reason().contains("偏好的番茄"));
+        org.junit.jupiter.api.Assertions.assertTrue(card.reason().contains("体重管理目标：含番茄"));
+        org.junit.jupiter.api.Assertions.assertTrue(card.reason().contains("冰箱已有番茄"));
+        org.junit.jupiter.api.Assertions.assertFalse(card.reason().contains("现有食材匹配约"));
+    }
+
     @Test void actionIsOnlyAValidatedProposal() throws Exception {
         api.perform(post("/api/ai/workbench").contentType("application/json").content("""
                 {"message":"把它加入明天晚餐计划","context":{"tools":[1],"stockGrams":{"1":300,"2":200},"lastRecipeIds":[1]}}
