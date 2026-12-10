@@ -60,6 +60,8 @@ test('两道 AI 推荐在手机上一行两列，理由可展开', async ({ page
   const left = await cards.nth(0).boundingBox(), right = await cards.nth(1).boundingBox()
   expect(Math.abs(left.y - right.y)).toBeLessThan(2)
   expect(right.x).toBeGreaterThan(left.x + left.width - 2)
+  const photo = await cards.first().locator('.recipe-cover').boundingBox()
+  expect(Math.abs(photo.width - photo.height)).toBeLessThan(2)
   await cards.first().getByText('展开理由').click()
   await expect(cards.first().getByText('收起理由')).toBeVisible()
   await expect(cards.first().getByText('选择这道')).toBeVisible()

@@ -3,7 +3,7 @@
     <view class="section-label">{{ block.type === 'single_recipe' ? '这道菜的做法' : '为你挑了这些' }}</view>
     <view class="recipe-list" :class="{ 'recipe-grid': compact }">
       <view v-for="(recipe, index) in recipes" :key="recipe.id || index" class="recipe" :class="{ compact }">
-        <image v-if="recipePhoto(recipe.id, recipe.title)" class="recipe-cover" :src="recipePhoto(recipe.id, recipe.title).src" mode="aspectFill" lazy-load />
+        <image v-if="recipePhoto(recipe.id, recipe.title)" class="recipe-cover" :src="recipePhoto(recipe.id, recipe.title).src" mode="widthFix" lazy-load />
         <view class="recipe-hero">
           <view v-if="!compact || !recipePhoto(recipe.id, recipe.title)" class="dish-mark">{{ marks[index % marks.length] }}</view>
           <view class="recipe-main"><view class="recipe-title">{{ recipe.title || '未命名菜谱' }}</view><view v-if="!compact" class="recipe-intro">{{ recipe.intro || '菜谱信息待补充' }}</view></view>
@@ -40,8 +40,8 @@ function missingLabel(items, limit) { return items.slice(0, limit).map(item => i
 .recipe-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12rpx }
 .recipe { box-sizing: border-box; min-width: 0; padding: 20rpx; margin-top: 13rpx; border-radius: 22rpx; background: #fffcf6; border: 1px solid #e1e2d5; box-shadow: 0 8rpx 22rpx rgba(65, 85, 61, .06) }
 .recipe-grid .recipe { display: flex; flex-direction: column; margin: 0; padding: 11rpx; border-radius: 16rpx }
-.recipe-cover { display: block; width: 100%; height: 250rpx; margin-bottom: 14rpx; border-radius: 14rpx }
-.compact .recipe-cover { height: 140rpx; margin-bottom: 9rpx; border-radius: 10rpx }
+.recipe-cover { display: block; width: 100%; height: auto; margin-bottom: 14rpx; border-radius: 14rpx }
+.compact .recipe-cover { margin-bottom: 9rpx; border-radius: 10rpx }
 .recipe-hero { display: flex; align-items: center; gap: 16rpx }
 .dish-mark { display: grid; place-items: center; height: 76rpx; width: 76rpx; flex: none; border-radius: 20rpx; background: #fbf2e8; font-size: 41rpx }
 .compact .dish-mark { width: 42rpx; height: 42rpx; border-radius: 11rpx; font-size: 26rpx }
