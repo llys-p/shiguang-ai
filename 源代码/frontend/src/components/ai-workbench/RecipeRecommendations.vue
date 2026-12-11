@@ -10,6 +10,8 @@
           <view v-if="recipe.matchPercent != null" class="match">{{ recipe.matchPercent }}%<text>匹配</text></view>
         </view>
         <view class="recipe-meta"><text v-if="recipe.minutes">约 {{ recipe.minutes }} 分钟</text><text v-if="!compact && recipe.ingredients?.length">{{ recipe.ingredients.length }} 种食材</text><text v-if="!compact && recipe.requiredTools?.length">{{ recipe.requiredTools.map(x => x.name).join('、') }}</text></view>
+        <view v-if="recipe.nutrition?.complete" class="nutrition">每份约 {{ recipe.nutrition.perServing.kcal }} kcal · 蛋白质 {{ recipe.nutrition.perServing.protein }} g · 碳水 {{ recipe.nutrition.perServing.carbs }} g · 脂肪 {{ recipe.nutrition.perServing.fat }} g</view>
+        <view v-else-if="recipe.nutrition" class="nutrition muted">营养未完整核算：{{ recipe.nutrition.missing.join('、') }}</view>
         <view v-if="recipe.reason" class="recipe-reason" :class="{ collapsed: compact && !expanded[recipe.id || index] }"><text class="reason-label">推荐理由</text>{{ recipe.reason }}</view>
         <button v-if="compact && recipe.reason?.length > 30" class="reason-toggle" @click="toggleReason(recipe.id || index)">{{ expanded[recipe.id || index] ? '收起理由' : '展开理由' }}</button>
         <view v-if="!compact && recipe.flavorOptions?.length" class="flavors">可调整口味：<text v-for="(option, i) in recipe.flavorOptions" :key="i">{{ option.flavor === 'SPICY' ? '加辣' : option.flavor === 'SOUR' ? '加酸' : option.flavor }}可用{{ option.ingredientName }}{{ option.gramsPerPerson }}g{{ i < recipe.flavorOptions.length - 1 ? '；' : '' }}</text></view>
@@ -67,6 +69,8 @@ function missingLabel(items, limit) { return items.slice(0, limit).map(item => i
 .missing { margin-top: 12rpx; padding: 9rpx 12rpx; border-radius: 10rpx; background: #fff1e7; color: #9c6040; font-size: 22rpx }
 .compact .missing { font-size: 19rpx; padding: 5rpx 7rpx; margin-top: 7rpx }
 .recipe-actions { display: flex; gap: 10rpx; margin-top: 16rpx }
+.nutrition { margin-top: 8rpx; color: #805e48; font-size: 20rpx; line-height: 1.5 }
+.nutrition.muted { color: #9b7666 }
 .compact .recipe-actions { gap: 5rpx; margin-top: auto; padding-top: 10rpx }
 .action { flex: 1; padding: 13rpx; margin: 0; border-radius: 12rpx; background: #aa5835; color: #fff; font-size: 24rpx }
 .action.gentle { background: #f2e5d5; color: #aa5835 }

@@ -16,7 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/wellness")
 class WellnessAdvice {
-    enum Goal { BALANCE, FITNESS, WEIGHT, RECOVERY }
+    enum Goal { BALANCE, FITNESS, WEIGHT, MAINTAIN, RECOVERY }
     enum Condition { USUAL, TIRED, RESTRICTED, UNRECORDED }
     private static final Set<String> GROUPS = Set.of("STAPLE", "VEGETABLE", "FRUIT", "PROTEIN", "DAIRY", "OTHER");
 

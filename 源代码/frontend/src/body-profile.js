@@ -3,7 +3,7 @@ const storageKey = () => roleStorageKey('bodyProfile')
 const activities = { light: [1.40, 1.69], moderate: [1.70, 1.99], vigorous: [2.00, 2.40] }
 const sexes = ['undisclosed', 'male', 'female']
 const specialCases = ['none', 'pregnant', 'nursing', 'care', 'other']
-const empty = () => ({ age: null, heightCm: null, weightKg: null, formulaSex: 'undisclosed', activity: 'light', special: 'none' })
+const empty = () => ({ age: null, heightCm: null, weightKg: null, formulaSex: 'undisclosed', activity: 'light', activityLevel: null, special: 'none', targetWeightKg: null, bodyFatPercent: null, waistCm: null, sedentary: null, averageSteps: null, dailyMovement: null, workoutsPerWeek: null, workoutMinutes: null, workoutType: null, workoutIntensity: null, strengthTraining: null, updatedAt: null })
 
 function valid(body) {
   return body && (body.age === null || Number.isInteger(body.age) && body.age >= 1 && body.age <= 120) &&
@@ -18,7 +18,7 @@ export function readBodyProfile() {
   catch { throw new Error('无法读取身体基础资料。') }
   if (saved === '' || saved == null) return empty()
   if (!valid(saved)) throw new Error('身体基础资料无法读取。')
-  return { ...saved }
+  return { ...empty(), ...saved }
 }
 
 function optionalNumber(value, integer, min, max, label) {
@@ -38,7 +38,20 @@ export function saveBodyProfile(input) {
     weightKg: optionalNumber(input.weightKg, false, 15, 350, '体重'),
     formulaSex: input.formulaSex,
     activity: input.activity,
+    activityLevel: input.activityLevel || null,
     special: input.special,
+    targetWeightKg: optionalNumber(input.targetWeightKg, false, 15, 350, '目标体重'),
+    bodyFatPercent: optionalNumber(input.bodyFatPercent, false, 1, 75, '体脂率'),
+    waistCm: optionalNumber(input.waistCm, false, 30, 250, '腰围'),
+    sedentary: input.sedentary === null || input.sedentary === '' || input.sedentary === undefined ? null : Boolean(input.sedentary),
+    averageSteps: optionalNumber(input.averageSteps, true, 0, 100000, '日均步数'),
+    dailyMovement: input.dailyMovement || null,
+    workoutsPerWeek: optionalNumber(input.workoutsPerWeek, true, 0, 14, '每周运动次数'),
+    workoutMinutes: optionalNumber(input.workoutMinutes, true, 0, 600, '每次运动时长'),
+    workoutType: input.workoutType || null,
+    workoutIntensity: input.workoutIntensity || null,
+    strengthTraining: Boolean(input.strengthTraining),
+    updatedAt: new Date().toISOString(),
   }
   if (!valid(next)) throw new Error('请选择有效的公式参数和活动情况。')
   try { uni.setStorageSync(storageKey(), next) }
@@ -54,13 +67,4 @@ export function latestWeight(body, wellness, date) {
     : body.weightKg != null ? { weightKg: body.weightKg, date: '' } : null
 }
 
-export function estimateEnergy(body, weightKg, goal = 'BALANCE') {
-  if (!valid(body) || body.age === null || body.heightCm === null ||
-      !Number.isFinite(weightKg) || weightKg < 15 || weightKg > 350 ||
-      body.age < 18 || body.formulaSex === 'undisclosed' || body.special !== 'none' || goal === 'RECOVERY') return null
-  const ree = 10 * weightKg + 6.25 * body.heightCm - 5 * body.age +
-    (body.formulaSex === 'male' ? 5 : -161)
-  const [lowPal, highPal] = activities[body.activity]
-  return { ree: Math.round(ree), dailyLow: Math.round(ree * lowPal), dailyHigh: Math.round(ree * highPal),
-    palLow: lowPal, palHigh: highPal }
-}
+// All energy calculations run on the backend; legacy clients must not show PAL×REE as TDEE.

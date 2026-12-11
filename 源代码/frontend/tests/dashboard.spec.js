@@ -25,12 +25,15 @@ test('个人画像、实际吃过、反馈与周报连贯工作', async ({ page 
   await page.locator('uni-input[aria-label="基础体重"] input').fill('65')
   await exact(page, '女性公式').click()
   await exact(page, '保存画像').click()
+  await expect(exact(page, '保存画像')).toHaveCount(0)
 
   await page.goto('/index.html#/pages/detail?id=4&servings=2')
   await openPlanPanel(page)
   await exact(page, '保存安排').click()
   await exact(page, '查看饮食计划').click()
   await page.locator('.entry:visible').filter({ hasText: '西葫芦炒蛋' }).getByText('记吃', { exact: true }).click()
+  await page.getByRole('textbox', { name: /例如 1 或 0.5/ }).fill('1')
+  await page.getByText('OK', { exact: true }).click()
   await page.locator('.entry:visible').filter({ hasText: '西葫芦炒蛋' }).locator('.more-trigger').click()
   await page.locator('.entry:visible').filter({ hasText: '西葫芦炒蛋' }).getByText('不喜欢', { exact: true }).click()
 
@@ -38,7 +41,7 @@ test('个人画像、实际吃过、反馈与周报连贯工作', async ({ page 
   await expect(page.getByText('1/1', { exact: true })).toBeVisible()
   await expect(page.getByText('开始记录饮食', { exact: false })).toBeVisible()
   await exact(page, '调整饮食画像').click()
-  await expect(page.getByText(/静息消耗约/)).toBeVisible()
+  await expect(page.getByText(/静息消耗估算/)).toBeVisible()
 
   await page.goto('/index.html#/pages/ai-meal')
   const request = page.waitForRequest(r => r.url().endsWith('/api/ai/meal-suggestions'))
@@ -58,6 +61,7 @@ test('护理情况不显示通用能量估计', async ({ page }) => {
   await exact(page, '女性公式').click()
   await exact(page, '病后护理').click()
   await exact(page, '保存画像').click()
+  await expect(exact(page, '保存画像')).toHaveCount(0)
   await openProfile(page)
-  await expect(page.getByText(/静息消耗约/)).toHaveCount(0)
+  await expect(page.getByText(/静息消耗估算/)).toHaveCount(0)
 })

@@ -17,6 +17,7 @@
         </button>
       </view>
       <view class="meta field-label">当前生效：{{ goalLabel }}（阶段目标优先于长期目标）</view>
+      <view v-if="energy" class="card"><view class="section first">目标预览</view><view v-if="energy.targetKcal">预计总消耗 {{ energy.tdeeKcal }} 千卡／日 · 初始目标 {{ energy.targetKcal }} 千卡／日</view><view v-if="energy.proteinGrams" class="meta">蛋白质 {{ energy.proteinGrams }} g · 碳水 {{ energy.carbGrams }} g · 脂肪 {{ energy.fatGrams }} g · 纤维 {{ energy.fiberGrams }} g</view><view v-for="note in energy.notes || []" :key="note" class="meta">{{ note }}</view></view>
 
       <button class="secondary" @click="periodOpen = !periodOpen">{{ periodOpen ? '收起阶段目标' : '设定一段时间的目标' }}</button>
       <view v-if="periodOpen" class="card">
@@ -38,7 +39,7 @@
       <button class="secondary" @click="go('ai-meal')">按当前目标推荐菜谱</button>
       <button class="secondary" @click="go('record')">记录饮食并生成今日建议</button>
       <button class="secondary" @click="go('profile')">调整人数、厨具与忌口</button>
-      <view class="meta">说明：目标用于排序和筛选菜谱，不做营养或热量计算；身体数据、忌口属于角色私有信息。</view>
+      <view class="meta">营养目标由后端成人预测公式计算，版本按角色保留；患病、孕哺等情况不自动给出处方。</view>
     </template>
   </view>
 </template>
@@ -50,6 +51,7 @@ import { effectiveGoal, readGoalPeriods, removeGoalPeriod, saveGoalPeriod } from
 import { shiftPlanDate, todayDate } from '../meal-plan'
 import { currentRole } from '../roles'
 import { readWellness, saveWellnessGoal, wellnessGoals } from '../wellness'
+import { estimateCurrentEnergy, saveCurrentEnergy } from '../energy'
 
 const goals = wellnessGoals
 const today = todayDate()
@@ -57,34 +59,37 @@ const data = ref({ goal: null, days: {} })
 const periods = ref([])
 const role = ref(currentRole())
 const error = ref('')
+const energy = ref(null)
 const periodOpen = ref(false)
 const periodDraft = ref({ goal: 'WEIGHT', start: today, end: shiftPlanDate(today, 6) })
 const goalLabel = ref('均衡饮食')
 const label = (items, id) => items.find((item) => item.id === id)?.label || id
 
-function load() {
+async function load() {
   try {
     data.value = readWellness()
     periods.value = readGoalPeriods()
     role.value = currentRole()
     goalLabel.value = label(goals, effectiveGoal(today))
     error.value = ''
+    energy.value = await estimateCurrentEnergy()
   } catch (e) { error.value = e.message }
 }
-function chooseGoal(goal) {
-  try { data.value = saveWellnessGoal(goal); goalLabel.value = label(goals, effectiveGoal(today)) }
+async function chooseGoal(goal) {
+  try { data.value = saveWellnessGoal(goal); goalLabel.value = label(goals, effectiveGoal(today)); energy.value = (await saveCurrentEnergy()).result }
   catch (e) { error.value = e.message }
 }
-function savePeriod() {
+async function savePeriod() {
   try {
     periods.value = saveGoalPeriod(periodDraft.value)
     periodOpen.value = false
     goalLabel.value = label(goals, effectiveGoal(today))
+    energy.value = (await saveCurrentEnergy()).result
     uni.showToast({ title: '阶段目标已保存', icon: 'none' })
   } catch (e) { uni.showToast({ title: e.message, icon: 'none' }) }
 }
-function deletePeriod(key) {
-  try { periods.value = removeGoalPeriod(key); goalLabel.value = label(goals, effectiveGoal(today)) }
+async function deletePeriod(key) {
+  try { periods.value = removeGoalPeriod(key); goalLabel.value = label(goals, effectiveGoal(today)); energy.value = (await saveCurrentEnergy()).result }
   catch (e) { error.value = e.message }
 }
 onShow(load)

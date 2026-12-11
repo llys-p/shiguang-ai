@@ -15,9 +15,10 @@ export const foodGroups = [
 export const diaryMeals = [...planMeals, { id: 'snack', label: '加餐' }]
 
 export const wellnessGoals = [
-  { id: 'BALANCE', label: '均衡饮食' },
-  { id: 'FITNESS', label: '健身训练' },
-  { id: 'WEIGHT', label: '体重管理' },
+  { id: 'BALANCE', label: '健康饮食' },
+  { id: 'FITNESS', label: '增肌' },
+  { id: 'WEIGHT', label: '减脂' },
+  { id: 'MAINTAIN', label: '维持体重' },
   { id: 'RECOVERY', label: '病后护理' },
 ]
 

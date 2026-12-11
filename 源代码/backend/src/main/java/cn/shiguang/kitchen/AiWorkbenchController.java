@@ -18,6 +18,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.Matcher;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import static cn.shiguang.kitchen.Models.*;
 
@@ -39,6 +40,8 @@ class AiWorkbenchController {
     private static final java.util.regex.Pattern PLANNED_MEAL = java.util.regex.Pattern.compile("(?m)(20\\d{2}-\\d{2}-\\d{2})\\s+(breakfast|lunch|dinner)\\s*:\\s*(.+)$");
     private static final Set<String> MEALS = Set.of("breakfast", "lunch", "dinner");
     private final MenuMapper db;
+    @Autowired(required = false) private EnergyCalculationService energyService;
+    @Autowired(required = false) private RecipeNutritionService nutritionService;
     private final PantryMatcher matcher;
     private final RecipeKnowledgeBase knowledge;
     private final ObjectMapper json;
@@ -67,7 +70,7 @@ class AiWorkbenchController {
                    @Size(max = 50) Set<@Positive Integer> tools,
                    @Size(max = 100) Set<@Positive Integer> avoid,
                    @Size(max = 100) Map<@Positive Integer, @NotNull @Min(0) @Max(50000) Integer> stockGrams,
-                   @Pattern(regexp = "BALANCE|FITNESS|WEIGHT|RECOVERY") String goal,
+                   @Pattern(regexp = "BALANCE|FITNESS|WEIGHT|MAINTAIN|RECOVERY") String goal,
                    @Size(max = 100) Set<@Positive Integer> likedIngredients,
                    @Size(max = 100) Set<@Positive Integer> dislikedIngredients,
                    @Size(max = 100) Set<@Positive Integer> priorityIngredients,
@@ -77,7 +80,19 @@ class AiWorkbenchController {
                    @Pattern(regexp = "|light|normal|free") String budget,
                    @Size(max = 3) List<@Positive Integer> lastRecipeIds,
                    @Size(max = 1000) String currentPlan,
-                   @Size(max = 100) List<@Valid CustomStock> customStock) {
+                   @Size(max = 100) List<@Valid CustomStock> customStock,
+                   EnergyCalculationService.Input energyInput,
+                   @Size(max = 100) List<RecipeNutritionService.Food> actualFoods) {
+        Context(Integer servings, Set<Integer> tools, Set<Integer> avoid, Map<Integer, Integer> stockGrams,
+                String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
+                Set<Integer> priorityIngredients, Profile profile, Nutrition nutrition,
+                List<TodayFood> todayFoods, TodayPhysical todayPhysical, String roleName, String habits,
+                String budget, List<Integer> lastRecipeIds, String currentPlan,
+                List<CustomStock> customStock) {
+            this(servings, tools, avoid, stockGrams, goal, likedIngredients, dislikedIngredients,
+                    priorityIngredients, profile, nutrition, todayFoods, todayPhysical, roleName, habits,
+                    budget, lastRecipeIds, currentPlan, customStock, null, null);
+        }
         Context(Integer servings, Set<Integer> tools, Set<Integer> avoid, Map<Integer, Integer> stockGrams,
                 String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
                 Set<Integer> priorityIngredients, Profile profile, Nutrition nutrition,
@@ -110,7 +125,7 @@ class AiWorkbenchController {
                  Boolean collapsible, Object data, List<RecipeCard> recipes, Proposal proposal) {}
     record RecipeCard(int id, String title, int minutes, String intro, String reason, List<Line> ingredients,
                       List<Label> requiredTools, int matchPercent, List<Line> missingIngredients,
-                      List<FlavorOption> flavorOptions) {}
+                      List<FlavorOption> flavorOptions, RecipeNutritionService.Estimate nutrition) {}
     record PlanEntry(int recipeId, String date, String meal, int servings) {}
     record Proposal(String type, String status, String summary, Integer recipeId, String date,
                     String meal, Integer servings, String group, String name, Integer grams,
@@ -120,6 +135,8 @@ class AiWorkbenchController {
     @PostMapping("/workbench")
     Reply workbench(@Valid @RequestBody Message request) {
         Context c = request.context() == null ? new Context(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null) : request.context();
+        EnergyCalculationService.Result energy = verifiedEnergy(c);
+        RecipeNutritionService.Summary actual = verifiedActual(c);
         Presentation requested = presentation(request, c);
         int servings = c.servings() == null ? 1 : c.servings();
         Set<Integer> tools = c.tools() == null
@@ -169,7 +186,8 @@ class AiWorkbenchController {
         if (!avoid.isEmpty()) reasons.add("已排除标记为忌口的食材。");
         if (c.todayFoods() != null && !c.todayFoods().isEmpty()) reasons.add("已读取本次提供的今日饮食记录（食物重量，不等同于热量或宏量营养）。");
         if (c.todayPhysical() != null) reasons.add("已读取本次提供的运动或身体状态记录，未据此推算消耗或营养需求。");
-        if (c.profile() != null || c.nutrition() != null) reasons.add("身体与营养字段仅展示你本次提供的数据，未作推算。");
+        if (energy != null && "READY".equals(energy.status())) reasons.add("能量和营养目标由后端成人公式计算，非 AI 猜测。");
+        if (actual != null) reasons.add(actual.complete() ? "今日实际份量已按成分库核算。" : "部分今日食物缺少成分，不能计算完整摄入或剩余目标。");
         if (!knowledgeMatches.isEmpty()) reasons.add("已检索项目菜谱知识库："
                 + String.join("、", knowledgeMatches.stream().map(RecipeKnowledgeBase.Document::title).toList())
                 + "；依据项目内菜谱的类型、食材、做法和可选调味信息。");
@@ -177,6 +195,12 @@ class AiWorkbenchController {
 
         var blocks = new ArrayList<Block>();
         blocks.add(text(aiUsed ? modelReply.text() : answerText(chosen, request.message(), display, c)));
+        if (energy != null && (display == Presentation.NUTRITION_ANALYSIS || display.mayShowRecipes()
+                || display == Presentation.MEAL_PLAN_DRAFT || isPlanRequest(request.message()))) {
+            Map<String, Object> verifiedNumbers = new LinkedHashMap<>();
+            verifiedNumbers.put("energy", energy); if (actual != null) verifiedNumbers.put("actual", actual);
+            blocks.add(new Block("nutrition_summary", null, null, null, null, verifiedNumbers, null, null));
+        }
         if (display.mayShowRecipes() || display == Presentation.MEAL_PLAN_DRAFT)
             blocks.add(new Block("reasoning_summary", null, "推荐依据", reasons, true, null, null, null));
         if (display == Presentation.NUTRITION_ANALYSIS && (c.profile() != null || c.nutrition() != null || c.todayFoods() != null || c.todayPhysical() != null))
@@ -309,6 +333,10 @@ class AiWorkbenchController {
             Map<String, Object> facts = new LinkedHashMap<>();
             facts.put("currentUserMessage", request.message());
             facts.put("suppliedContext", context);
+            EnergyCalculationService.Result verifiedEnergy = verifiedEnergy(context);
+            RecipeNutritionService.Summary verifiedActual = verifiedActual(context);
+            if (verifiedEnergy != null) facts.put("serverCalculatedEnergy", verifiedEnergy);
+            if (verifiedActual != null) facts.put("serverCalculatedActualIntake", verifiedActual);
             facts.put("lastShownRecipes", context.lastRecipeIds() == null ? List.of() : context.lastRecipeIds().stream()
                     .map(db::dish).filter(Objects::nonNull).map(d -> Map.of("id", d.id(), "title", d.title(), "intro", d.intro())).toList());
             facts.put("retrievedKnowledge", knowledgeMatches);
@@ -318,6 +346,14 @@ class AiWorkbenchController {
                     "flavorOptions", db.flavorOptions(r.dish().id()).stream()
                             .map(f -> f.flavor() + "可加" + f.ingredientName() + " " + f.gramsPerPerson() + "克/人").toList(),
                     "missingIngredients", r.missing().stream().filter(m -> !"SEASONING".equals(m.role())).map(MissingLine::name).toList())).toList());
+            if (nutritionService != null) facts.put("serverCalculatedCandidateNutrition", allowed.stream().map(r -> {
+                RecipeNutritionService.Estimate estimate = nutritionService.recipe(r.dish().id(), context.servings() == null ? 1 : context.servings());
+                Map<String, Object> item = new LinkedHashMap<>(); item.put("id", r.dish().id());
+                item.put("complete", estimate.complete());
+                if (estimate.complete()) item.put("perServing", estimate.perServing());
+                else item.put("missing", estimate.missing());
+                return item;
+            }).toList());
             messages.add(Map.of("role", "user", "content", json.writeValueAsString(facts)));
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("model", connection.model()); body.put("temperature", 0.3); body.put("max_tokens", 800); body.put("messages", messages);
@@ -417,6 +453,8 @@ class AiWorkbenchController {
         List<Line> missing = r.missing().stream().filter(m -> !"SEASONING".equals(m.role()))
                 .map(m -> new Line(m.id(), m.name(), m.deficitGrams())).toList();
         List<RecipeLine> lines = db.recipeLines(r.dish().id(), servings);
+        RecipeNutritionService.Estimate estimate = nutritionService == null ? null : nutritionService.recipe(r.dish().id(), servings);
+        String nutritionStatus = estimate != null && estimate.complete() ? "每份营养见菜谱卡片" : "营养未完整核算";
         List<String> reasons = new ArrayList<>();
         String mealName = switch (meal(request) == null ? "" : meal(request)) {
             case "breakfast" -> "早餐"; case "lunch" -> "午餐"; case "dinner" -> "晚餐"; default -> "这道菜";
@@ -432,15 +470,15 @@ class AiWorkbenchController {
         }
         if (context != null && "WEIGHT".equals(context.goal())) {
             String vegetable = lines.stream().map(RecipeLine::name).filter(AiWorkbenchController::isVegetableName).findFirst().orElse(null);
-            if (vegetable != null) reasons.add("体重管理目标：含" + vegetable + "，热量未核算");
-            else reasons.add("按" + servings + "人份列用量，便于按目标安排份量；热量未核算");
+            if (vegetable != null) reasons.add("体重管理目标：含" + vegetable + "，" + nutritionStatus);
+            else reasons.add("按" + servings + "人份列用量，便于按目标安排份量；" + nutritionStatus);
         } else if (context != null && "FITNESS".equals(context.goal())) {
             String protein = lines.stream().map(RecipeLine::name).filter(AiWorkbenchController::isProteinName).findFirst().orElse(null);
             if (protein != null) {
                 String training = context.todayPhysical() != null && context.todayPhysical().activityMinutes() != null
                         && context.todayPhysical().activityMinutes() > 0
                         ? "今天记录运动" + context.todayPhysical().activityMinutes() + "分钟；" : "健身目标：";
-                reasons.add(training + "菜里有" + protein + "，营养未核算");
+                reasons.add(training + "菜里有" + protein + "，" + nutritionStatus);
             }
         } else if (context != null && "RECOVERY".equals(context.goal())) {
             reasons.add("已参考护理目标；具体适宜性仍需按个人情况核对");
@@ -456,7 +494,18 @@ class AiWorkbenchController {
         if (request.contains("酸") && flavors.stream().anyMatch(f -> "SOUR".equals(f.flavor()))) reasons.add("可加酸");
         String reason = String.join("；", reasons);
         return new RecipeCard(r.dish().id(), r.dish().title(), r.dish().minutes(), r.dish().intro(), reason,
-                db.items(r.dish().id(), servings), db.requiredTools(r.dish().id()), r.percent(), missing, flavors);
+                db.items(r.dish().id(), servings), db.requiredTools(r.dish().id()), r.percent(), missing, flavors,
+                estimate != null && estimate.complete() ? estimate : null);
+    }
+    private EnergyCalculationService.Result verifiedEnergy(Context c) {
+        if (energyService == null || c.energyInput() == null) return null;
+        try { return energyService.calculate(c.energyInput()); }
+        catch (IllegalArgumentException invalid) { return null; }
+    }
+    private RecipeNutritionService.Summary verifiedActual(Context c) {
+        if (nutritionService == null || c.actualFoods() == null) return null;
+        try { return nutritionService.summary(c.actualFoods()); }
+        catch (IllegalArgumentException invalid) { return null; }
     }
     private Proposal proposal(String message, List<ScoredRecipe> recipes, List<ScoredRecipe> eligible,
                               int servings, List<Integer> lastRecipeIds, String currentPlan, Context context) {
@@ -464,7 +513,7 @@ class AiWorkbenchController {
         if (goal != null) return goal;
         Proposal adjustment = existingPlanProposal(message, eligible, servings, currentPlan);
         if (adjustment != null) return adjustment;
-        Proposal batch = planProposal(message, eligible, servings, currentPlan, context.likedIngredients(), context.dislikedIngredients());
+        Proposal batch = planProposal(message, eligible, servings, currentPlan, context.likedIngredients(), context.dislikedIngredients(), verifiedEnergy(context));
         if (batch != null) return batch;
         Proposal pantry = pantryProposal(message, context.stockGrams());
         if (pantry != null) return pantry;
@@ -496,14 +545,16 @@ class AiWorkbenchController {
         return null;
     }
     private Proposal planProposal(String message, List<ScoredRecipe> eligible, int servings, String currentPlan,
-                                  Set<Integer> likedIngredients, Set<Integer> dislikedIngredients) {
+                                  Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
+                                  EnergyCalculationService.Result energy) {
         if (!isPlanRequest(message) || eligible.isEmpty()) return null;
         boolean week = isWeekRequest(message);
         LocalDate start = message.contains("明天") ? LocalDate.now().plusDays(1) : LocalDate.now();
         int days = week ? 7 : 1;
         Map<String, Integer> occupied = occupiedCounts(currentPlan);
         List<ScoredRecipe> candidates = eligible.stream().sorted(Comparator
-                .comparingInt((ScoredRecipe recipe) -> preferenceScore(recipe, likedIngredients, dislikedIngredients)).reversed())
+                .comparingInt((ScoredRecipe recipe) -> preferenceScore(recipe, likedIngredients, dislikedIngredients)
+                        + planNutritionScore(recipe.dish().id(), energy)).reversed())
                 .toList();
         List<PlanEntry> entries = new ArrayList<>();
         int recipeIndex = 0;
@@ -537,6 +588,17 @@ class AiWorkbenchController {
         return new Proposal(week ? "PLAN_WEEK" : "PLAN_DAY", "PENDING_CONFIRMATION",
                 "待确认：按当前菜谱匹配规则为" + label + "新增" + entries.size() + "道菜（早餐一份组合，午晚餐各至少两道）。",
                 null, null, null, null, null, null, null, entries, preview, null, null, null, null, null);
+    }
+    private int planNutritionScore(int recipeId, EnergyCalculationService.Result energy) {
+        if (nutritionService == null || energy == null || !"READY".equals(energy.status())) return 0;
+        RecipeNutritionService.Estimate estimate = nutritionService.recipe(recipeId, 1);
+        if (!estimate.complete()) return 0;
+        double kcal = estimate.perServing().kcal().doubleValue();
+        double protein = estimate.perServing().protein().doubleValue();
+        double perDish = energy.targetKcal() / 5.0;
+        int calorieFit = (int) Math.round(Math.max(0, 8 - Math.abs(kcal - perDish) / 80));
+        int proteinFit = (int) Math.round(Math.min(6, protein / Math.max(1, energy.proteinGrams() / 5.0) * 3));
+        return calorieFit + proteinFit;
     }
     private Proposal existingPlanProposal(String message, List<ScoredRecipe> eligible, int servings, String currentPlan) {
         boolean remove = message.contains("不在家吃") || message.contains("删掉") || message.contains("取消");
@@ -626,6 +688,11 @@ class AiWorkbenchController {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("date", entry.date()); row.put("meal", entry.meal()); row.put("recipeId", entry.recipeId());
             row.put("title", dish == null ? "" : dish.title()); row.put("servings", entry.servings());
+            if (nutritionService != null) {
+                var estimate = nutritionService.recipe(entry.recipeId(), entry.servings());
+                row.put("note", estimate.complete() ? "每份约 " + estimate.perServing().kcal() + " kcal · 蛋白质 "
+                        + estimate.perServing().protein() + " g" : "营养未完整核算：" + String.join("、", estimate.missing()));
+            }
             return row;
         }).toList();
     }
@@ -763,8 +830,22 @@ class AiWorkbenchController {
                     : "当前计划摘要：" + context.currentPlan();
             return "你好。可以告诉我今天想吃什么，或让我看看冰箱和饮食计划。";
         }
-        if (display == Presentation.NUTRITION_ANALYSIS)
-            return "我能解释一般营养知识；目前只有手工记录的食物重量，缺少经核对的食物成分数据，无法核算你实际摄入的热量或营养素。";
+        if (display == Presentation.NUTRITION_ANALYSIS) {
+            var energy = verifiedEnergy(context);
+            var actual = verifiedActual(context);
+            if (actual != null && actual.complete() && energy != null && "READY".equals(energy.status())) {
+                if (request.contains("蛋白")) {
+                    BigDecimal gap = BigDecimal.valueOf(energy.proteinGrams()).subtract(actual.total().protein());
+                    return "按今天已记录的食物估算，蛋白质约 " + actual.total().protein() + " g，目标 "
+                            + energy.proteinGrams() + " g，" + (gap.signum() > 0 ? "相差约 " + gap + " g" : "已达到记录目标")
+                            + "。如果还有未录入食物，这不是实际缺口。";
+                }
+                return "按已记录的份量，今日营养估算和目标见下方核算卡；若有未记录食物，请先补齐。";
+            }
+            if (actual != null && actual.listedItems() > 0)
+                return "今日饮食记录有未覆盖的食物成分，无法计算完整摄入或还差多少；缺项见下方核算卡。";
+            return "我能解释一般营养知识。今天还没有可核算的实际饮食记录；先记录食物名称和份量。";
+        }
         if (display == Presentation.COOKING_GUIDANCE)
             return "告诉我具体菜名，我会查找已收录的做法；如果数据库中没有这道菜，我会说明缺少可靠步骤。";
         if (display == Presentation.OPERATION_PREVIEW)
@@ -774,7 +855,7 @@ class AiWorkbenchController {
         if (recipes.isEmpty()) return "暂未找到满足当前厨具和忌口条件的本地菜谱。";
         if (display == Presentation.SINGLE_RECIPE)
             return "先核对已收录的“" + recipes.get(0).dish().title()
-                    + "”。下方菜谱卡列出做法、现有食材匹配和缺料；目前没有经份量核算的营养数据，不能据此判断它是否适合你的身体状况。";
+                    + "”。下方菜谱卡列出做法、现有食材匹配和缺料；如食材成分与用量完整，还会展示每份营养估算。";
         String base = "我从已收录菜谱中选了几道，食材匹配和缺料见下方卡片。想换口味或餐次，可以接着告诉我。";
         return request.matches(".*(?:\\d+\\s*元|人民币|预算.*(?:元|块)).*")
                 ? base + "本地目录没有价格数据，不能承诺金额预算是否满足。" : base;

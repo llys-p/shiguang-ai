@@ -21,10 +21,10 @@
         <view class="section">从计划确认吃过</view>
         <view v-if="!actualDay.length" class="meta">这一天还没有从计划里确认吃过的菜。</view>
         <view v-for="item in actualDay" :key="item.key" class="subline row">
-          <view>{{ item.title }} · {{ label(meals, item.meal) }}</view>
+          <view>{{ item.title }} · {{ label(meals, item.meal) }} · {{ item.servings || 1 }} 人份</view>
           <button class="small" @click="removeActual(item.key)">撤销已吃</button>
         </view>
-        <view v-if="actualDay.length" class="meta">确认吃过只记录菜名与餐次；如需食物类别和克数，请在下方另行记录。</view>
+        <view v-if="actualDay.length" class="meta">已按实际填写的人份核算可覆盖菜谱；其他食物按名称和克数另行记录。</view>
 
         <view class="section">实际吃过的食物</view>
         <view v-if="!day.foods.length" class="message">这一天还没有饮食记录。</view>

@@ -37,7 +37,7 @@ class MealSuggestions {
             @NotNull @Size(max = 100) Set<@NotNull @Positive Integer> avoid,
             @NotNull @Size(max = 100) Map<@Positive Integer, @NotNull @Min(0) @Max(50000) @Digits(integer = 5, fraction = 0) BigDecimal> stockGrams,
             @Size(max = 200) String requestText,
-            @Pattern(regexp = "\\s*|BALANCE|FITNESS|WEIGHT|RECOVERY") String goal,
+            @Pattern(regexp = "\\s*|BALANCE|FITNESS|WEIGHT|MAINTAIN|RECOVERY") String goal,
             @NotNull @Size(max = 100) Set<@NotNull @Positive Integer> recentRecipeIds,
             @Size(max = 100) Set<@NotNull @Positive Integer> likedIngredients,
             @Size(max = 100) Set<@NotNull @Positive Integer> dislikedIngredients,

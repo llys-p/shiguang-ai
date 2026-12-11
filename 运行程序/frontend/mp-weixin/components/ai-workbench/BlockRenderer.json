@@ -3,6 +3,7 @@
   "usingComponents": {
     "reasoning-summary": "./ReasoningSummary",
     "profile-snapshot": "./ProfileSnapshot",
+    "nutrition-summary": "./NutritionSummary",
     "recipe-recommendations": "./RecipeRecommendations",
     "meal-plan-preview": "./MealPlanPreview",
     "shopping-list": "./ShoppingList",

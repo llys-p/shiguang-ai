@@ -38,7 +38,8 @@
         <button class="primary arrange" :disabled="planning" @click="arrangeDay">{{ planning ? '正在安排…' : 'AI 安排这一天' }}</button>
         <button class="secondary arrange" :disabled="planning" @click="arrangeWeek">AI 安排本周</button>
       </view>
-      <view class="meta">规则排餐：早餐 1 份组合，午餐和晚餐各至少 2 道菜；只从数据库按目标、忌口、厨具和库存挑选，保留已安排的菜。</view>
+      <view class="card nutrition-day"><view class="section first">所选日期 · 每人一份营养预览</view><view v-if="dayEnergy?.targetKcal" class="meta">目标 {{ dayEnergy.targetKcal }} kcal／日 · 蛋白质 {{ dayEnergy.proteinGrams }} g／日</view><view v-else class="meta">先到“我的”填写成人身体档案，才能对照营养目标。</view><view v-if="dayNutrition?.complete">计划约 {{ dayNutrition.total.kcal }} kcal · 蛋白质 {{ dayNutrition.total.protein }} g · 碳水 {{ dayNutrition.total.carbs }} g · 脂肪 {{ dayNutrition.total.fat }} g</view><view v-else-if="dayNutrition?.listedItems" class="meta">已安排 {{ dayNutrition.coveredItems }}/{{ dayNutrition.listedItems }} 道菜可核算；{{ dayNutrition.missing.join('、') }}。不能判断是否达到目标。</view><view v-else class="meta">尚未安排菜品。计划营养与实际吃下的营养分开。</view></view>
+      <view class="meta">规则排餐：早餐 1 份组合，午餐和晚餐各至少 2 道菜；只从数据库按目标、忌口、厨具和库存挑选。营养不完整的菜会明确标注，暂不承诺满足目标。</view>
 
       <view v-for="meal in dayMeals" :key="meal.id" class="card meal-card">
         <view class="row meal-head">
@@ -54,6 +55,7 @@
           <button class="entry-recipe" @click="openDetail(entry.key)">
             <view class="entry-title">{{ entry.detail.dish.title }} <text class="entry-arrow">›</text></view>
             <view v-if="entry.conflict.length" class="conflict">含忌口：{{ entry.conflict.join('、') }}</view>
+            <view class="meta">{{ recipeNutrition[entry.detail.dish.id]?.complete ? '每份约 ' + recipeNutrition[entry.detail.dish.id].perServing.kcal + ' kcal · 蛋白质 ' + recipeNutrition[entry.detail.dish.id].perServing.protein + ' g' : '营养未完整核算' }}</view>
           </button>
           <view class="entry-actions">
             <button v-if="!household.cooked.includes(entry.key)" class="small" aria-label="已做并扣库存" @click="cook(entry)">做</button>
@@ -106,6 +108,7 @@ import {
   savePlanEntry, shiftPlanDate, todayDate,
 } from '../meal-plan'
 import { currentRole } from '../roles'
+import { estimateCurrentEnergy, nutritionSummary } from '../energy'
 
 const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 const breakfastRecipeIds = [29, 32, 33, 34, 35]
@@ -123,6 +126,7 @@ const eaten = ref([])
 const feedback = ref([])
 const expanded = ref([])
 const role = ref(currentRole())
+const dayEnergy = ref(null), dayNutrition = ref(null), recipeNutrition = ref({})
 
 const dates = computed(() => planWeekDates(anchor.value))
 const currentWeek = computed(() => dates.value.includes(today.value))
@@ -179,9 +183,24 @@ function refresh() {
     household.value = readHousehold()
     eaten.value = readActualMeals()
     feedback.value = readRecipeFeedback()
+    loadNutrition()
   } catch (e) {
     readError.value = e.message
   }
+}
+async function loadNutrition() {
+  const date = selectedDate.value, roleId = currentRole().id
+  const day = entries.value.filter(entry => entry.date === date && Number.isInteger(entry.detail?.dish?.id) && entry.detail.dish.id > 0)
+  try {
+    const [energy, summary, ...recipes] = await Promise.all([
+      estimateCurrentEnergy(date),
+      nutritionSummary(day.map(entry => ({ recipeId: entry.detail.dish.id, servings: entry.detail.servings, portion: 1 }))),
+      ...day.map(entry => api(`/nutrition/recipes/${entry.detail.dish.id}?servings=${entry.detail.servings}`)),
+    ])
+    if (date !== selectedDate.value || roleId !== currentRole().id) return
+    dayEnergy.value = energy; dayNutrition.value = summary
+    recipeNutrition.value = Object.fromEntries(day.map((entry, i) => [entry.detail.dish.id, recipes[i]]))
+  } catch (e) { actionError.value = '营养核算暂不可用：' + e.message }
 }
 
 function moveWeek(offset) {
@@ -190,16 +209,19 @@ function moveWeek(offset) {
   anchor.value = next
   selectedDate.value = planWeekDates(next)[0]
   planNotice.value = ''
+  loadNutrition()
 }
 function openThisWeek() {
   today.value = todayDate()
   anchor.value = today.value
   selectedDate.value = today.value
   planNotice.value = ''
+  loadNutrition()
 }
 function selectDate(date) {
   selectedDate.value = date
   planNotice.value = ''
+  loadNutrition()
 }
 function openDetail(key) {
   go('detail?planKey=' + encodeURIComponent(key))
@@ -214,8 +236,11 @@ function cook(entry) {
   catch (e) { actionError.value = e.message }
 }
 function eat(entry) {
-  try { eaten.value = recordEaten(entry); actionError.value = '' }
-  catch (e) { actionError.value = e.message }
+  uni.showModal({ title: '实际吃下几人份？', editable: true, placeholderText: '例如 1 或 0.5；不填不会记录', content: '', success: ({ confirm, content }) => {
+    if (!confirm) return
+    try { eaten.value = recordEaten(entry, Number(content)); actionError.value = '' }
+    catch (e) { actionError.value = e.message }
+  } })
 }
 function rate(entry, rating) {
   try {
@@ -316,16 +341,43 @@ async function arrange({ scopeDays }) {
     }
     const needsBreakfast = slots.some(slot => slot.meal === 'breakfast')
     const needsOther = slots.some(slot => slot.meal !== 'breakfast')
-    const ids = needsOther ? await collectDishes(scopeDays.length > 1 ? 3 : 2) : []
+    const initialEnergy = await estimateCurrentEnergy(scopeDays[0])
+    const ids = needsOther ? await collectDishes(initialEnergy.status === 'READY' ? 6 : scopeDays.length > 1 ? 3 : 2) : []
     const breakfast = needsBreakfast ? await breakfastDetails() : []
     if (!ids.length && !breakfast.length) {
       planNotice.value = '当前忌口、厨具和库存下没有可安排的菜谱，先调整条件再试。'
       return
     }
-    const details = await detailsFor(ids)
+    let details = await detailsFor(ids)
+    if (initialEnergy.status === 'READY') {
+      const completeIds = await api('/nutrition/complete-recipes', undefined, { method: 'GET' })
+      const extra = await detailsFor(completeIds.filter(id => !ids.includes(id) && !breakfastRecipeIds.includes(id)))
+      const profile = getProfile()
+      details = [...details, ...extra.filter(detail => detail.tools.every(tool => profile.tools.includes(tool.id)) &&
+        detail.ingredients.every(item => !profile.avoid.includes(item.id)))]
+    }
     if (!details.length && !breakfast.length) {
       planNotice.value = '菜谱详情读取失败，请稍后重试。'
       return
+    }
+    const candidates = [...details, ...breakfast]
+    const [energyRows, nutritionRows] = await Promise.all([
+      Promise.all(scopeDays.map(date => estimateCurrentEnergy(date))),
+      Promise.all(candidates.map(detail => api(`/nutrition/recipes/${detail.dish.id}?servings=${detail.servings}`))),
+    ])
+    const energyByDate = new Map(scopeDays.map((date, i) => [date, energyRows[i]]))
+    const candidateNutrition = new Map(candidates.map((detail, i) => [detail.dish.id, nutritionRows[i]]))
+    const nutritionFit = (detail, slot) => {
+      const target = energyByDate.get(slot.date), nutrition = candidateNutrition.get(detail.dish.id)
+      const stock = household.value.stock || {}
+      const needed = detail.ingredients.reduce((sum, item) => sum + item.grams, 0)
+      const stocked = detail.ingredients.reduce((sum, item) => sum + Math.min(item.grams, stock[item.id] || 0), 0)
+      const pantryFit = needed ? 8 * stocked / needed : 0
+      if (target?.status !== 'READY' || !nutrition?.complete) return pantryFit
+      const share = slot.meal === 'breakfast' ? 0.25 : slot.meal === 'lunch' ? 0.35 / 2 : 0.40 / 2
+      const kcalGap = Math.abs(Number(nutrition.perServing.kcal) - target.targetKcal * share)
+      const proteinGap = Math.abs(Number(nutrition.perServing.protein) - target.proteinGrams * share)
+      return pantryFit + 3 + Math.max(0, 8 - kcalGap / 80) + Math.max(0, 5 - proteinGap / 8)
     }
     let added = 0
     const arranged = [...entries.value]
@@ -337,6 +389,7 @@ async function arrange({ scopeDays }) {
       const offset = index % pool.length
       const ordered = [...pool.slice(offset), ...pool.slice(0, offset)]
       const available = ordered.filter(detail => !sameMeal.some(entry => entry.detail.dish.id === detail.dish.id))
+        .sort((a, b) => nutritionFit(b, slot) - nutritionFit(a, slot))
       const kind = (detail) => /汤|粥/.test(detail.dish.title) ? 'soup' : /饭|面/.test(detail.dish.title) ? 'staple' : 'dish'
       const detail = available.find(item =>
         !sameDay.some(entry => entry.detail.dish.id === item.dish.id) &&
@@ -350,8 +403,9 @@ async function arrange({ scopeDays }) {
       } catch { /* 含忌口等情况跳过该空位 */ }
     })
     entries.value = getPlanEntries()
+    loadNutrition()
     planNotice.value = '已按「' + role.value.name + '」的目标、忌口、厨具和库存新增 ' + added +
-      ' 道菜；午晚餐优先搭配不同类型的菜（规则排餐，只使用数据库里的菜谱）。' +
+      ' 道菜；营养完整的候选菜还参考了每餐能量和蛋白质目标（仍是规则排餐，缺项不计入达标判断）。' +
       (added < slots.length ? ' 部分餐次还缺菜，请检查忌口或厨具条件。' : '')
   } catch (e) {
     actionError.value = e.message

@@ -44,6 +44,8 @@ test('今日页按计划与真实记录区分状态，切角色后不沿用上�
 
   await page.goto('/index.html#/pages/plan?date=' + todayISO())
   await page.locator('.entry:visible').filter({ hasText: '西葫芦炒蛋' }).getByText('记吃', { exact: true }).click()
+  await page.getByRole('textbox', { name: /例如 1 或 0.5/ }).fill('1')
+  await page.getByText('OK', { exact: true }).click()
   await page.goto('/index.html#/pages/home')
   await expect(page.locator('.meal-row:visible').filter({ hasText: '晚餐' }).locator('.meal-status')).toHaveText('已记录')
   await expect(page.locator('.today-card .meta').first()).toHaveText('1/1 已吃')

@@ -1,0 +1,54 @@
+import { api } from './kitchen'
+import { readBodyProfile, latestWeight } from './body-profile'
+import { readWellness } from './wellness'
+import { effectiveGoal } from './goal-periods'
+import { todayDate } from './meal-plan'
+import { withGuestCredential } from './guest-plan'
+
+export function energyInput(date = todayDate()) {
+  const body = readBodyProfile()
+  const weight = latestWeight(body, readWellness(), date)
+  const activityMap = { light: 'LOW_ACTIVE', moderate: 'ACTIVE', vigorous: 'VERY_ACTIVE' }
+  const hasQuestionnaire = body.sedentary != null || body.averageSteps != null || body.dailyMovement != null || body.workoutsPerWeek != null
+  return {
+    age: body.age, heightCm: body.heightCm, weightKg: weight?.weightKg ?? body.weightKg,
+    formulaSex: body.formulaSex, activityLevel: body.activityLevel || (hasQuestionnaire ? null : activityMap[body.activity] || null),
+    sedentary: body.sedentary ?? null, averageSteps: body.averageSteps ?? null,
+    dailyMovement: body.dailyMovement || null, workoutsPerWeek: body.workoutsPerWeek ?? null,
+    workoutMinutes: body.workoutMinutes ?? null, workoutType: body.workoutType || null,
+    workoutIntensity: body.workoutIntensity || null, strengthTraining: body.strengthTraining ?? null,
+    special: body.special, goal: effectiveGoal(date), targetWeightKg: body.targetWeightKg ?? null,
+    bodyFatPercent: body.bodyFatPercent ?? null, waistCm: body.waistCm ?? null,
+  }
+}
+
+export async function estimateCurrentEnergy(date = todayDate()) {
+  return api('/energy/estimate', energyInput(date))
+}
+
+export async function saveCurrentEnergy(date = todayDate()) {
+  const input = energyInput(date)
+  return (await withGuestCredential(true, credential => api('/energy/profile', input,
+    { method: 'PUT', headers: { Authorization: `Bearer ${credential}` } }))).result
+}
+
+export async function energyHistory() {
+  return (await withGuestCredential(true, credential => api('/energy/history', undefined,
+    { method: 'GET', headers: { Authorization: `Bearer ${credential}` } }))).result
+}
+
+export async function nutritionSummary(foods) {
+  return api('/nutrition/summary', { foods })
+}
+
+export function actualFoods(date, entries, eaten, diary) {
+  const planned = new Map(entries.filter(entry => entry.date === date).map(entry => [entry.key, entry]))
+  return [
+    ...(diary.foods || []).map(food => ({ name: food.name, grams: food.grams })),
+    ...eaten.filter(row => row.date === date).map(row => {
+      const entry = planned.get(row.key)
+      if (!Number.isInteger(row.dishId) || row.dishId < 1) return { name: row.title, grams: 1 }
+      return { recipeId: row.dishId, servings: entry?.detail?.servings || 1, portion: row.servings || 1 }
+    }),
+  ]
+}

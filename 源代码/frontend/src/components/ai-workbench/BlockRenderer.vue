@@ -3,6 +3,7 @@
     <view v-if="block.type === 'text'" class="text-block">{{ block.content }}</view>
     <ReasoningSummary v-else-if="block.type === 'reasoning_summary'" :block="block" />
     <ProfileSnapshot v-else-if="block.type === 'profile_snapshot'" :block="block" />
+    <NutritionSummary v-else-if="block.type === 'nutrition_summary'" :block="block" />
     <RecipeRecommendations v-else-if="block.type === 'recipe_recommendation'" :block="block" @select="emit('recipe-select', $event)" />
     <RecipeRecommendations v-else-if="block.type === 'single_recipe'" :block="block" @select="emit('recipe-select', $event)" />
     <MealPlanPreview v-else-if="block.type === 'meal_plan_preview' || block.type === 'meal_plan'" :block="block" />
@@ -19,6 +20,7 @@
 import { computed } from 'vue'
 import ReasoningSummary from './ReasoningSummary.vue'
 import ProfileSnapshot from './ProfileSnapshot.vue'
+import NutritionSummary from './NutritionSummary.vue'
 import RecipeRecommendations from './RecipeRecommendations.vue'
 import MealPlanPreview from './MealPlanPreview.vue'
 import ShoppingList from './ShoppingList.vue'

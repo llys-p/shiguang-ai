@@ -154,7 +154,8 @@ class AiWorkbenchControllerTest {
         org.junit.jupiter.api.Assertions.assertEquals("single_recipe", handedOff.responseType());
         var analyzed = handedOff.blocks().stream().filter(b -> "single_recipe".equals(b.type())).findFirst().orElseThrow();
         org.junit.jupiter.api.Assertions.assertEquals("番茄炒蛋", analyzed.recipes().get(0).title());
-        org.junit.jupiter.api.Assertions.assertTrue(handedOff.blocks().get(0).content().contains("没有经份量核算的营养数据"));
+        org.junit.jupiter.api.Assertions.assertTrue(handedOff.blocks().get(0).content().contains("如食材成分与用量完整"));
+        org.junit.jupiter.api.Assertions.assertNull(analyzed.recipes().get(0).nutrition());
         var followCooking = controller.workbench(new AiWorkbenchController.Message("这道菜怎么做？", List.of(), withLast));
         var followCard = followCooking.blocks().stream().filter(b -> "single_recipe".equals(b.type())).findFirst().orElseThrow();
         org.junit.jupiter.api.Assertions.assertEquals(2, followCard.recipes().get(0).id());

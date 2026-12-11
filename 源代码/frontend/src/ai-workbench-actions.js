@@ -105,7 +105,7 @@ export function executeAction(proposal, { confirm = false, allowStale = false } 
       break
     }
     case 'set_goal': {
-      const goals = new Set(['BALANCE', 'FITNESS', 'WEIGHT', 'RECOVERY'])
+      const goals = new Set(['BALANCE', 'FITNESS', 'WEIGHT', 'MAINTAIN', 'RECOVERY'])
       if (!goals.has(p.goal)) throw new Error('饮食目标无效。')
       if (p.mode === 'LONG_TERM') {
         result = saveWellnessGoal(p.goal)

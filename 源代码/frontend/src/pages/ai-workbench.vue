@@ -51,9 +51,12 @@ import { api, toast, go, getProfile } from '../kitchen'
 import { readHousehold } from '../household'
 import { currentRole } from '../roles'
 import { buildAiContext, buildWorkbenchContext, contextHash } from '../ai-workbench-context'
+import { energyInput, actualFoods } from '../energy'
+import { todayDate, getPlanEntries } from '../meal-plan'
+import { readActualMeals } from '../progress'
+import { readWellness } from '../wellness'
 import { listConversations, getConversation, createConversation, saveConversation, editMessage, regenerateAssistant, branchConversation, deleteConversation } from '../ai-workbench-sessions'
 import { normalizeBackendProposal, executeAction } from '../ai-workbench-actions'
-import { getPlanEntries } from '../meal-plan'
 import { removeGuestPlan, persistLocalBuiltinPlan } from '../guest-plan'
 
 function hasRecipeGrid(message) { return message.role === 'assistant' && message.blocks?.some(block => block.type === 'recipe_recommendation' && block.recipes?.length > 1) }
@@ -103,6 +106,9 @@ function bindActionProposals(blocks) {
 function historyForApi() { return messages.value.slice(-12).map(item => item.role === 'user' ? { role: 'user', content: safeText(item.content, 1000) } : { role: 'assistant', content: safeText(item.blocks?.filter(x => x.type === 'text').map(x => x.content).join('\n'), 1000) }).filter(x => x.content) }
 function requestContext() {
   const context = buildAiContext()
+  const date = todayDate()
+  context.energyInput = energyInput(date)
+  context.actualFoods = actualFoods(date, getPlanEntries(), readActualMeals(), readWellness().days[date] || { foods: [] })
   const last = [...messages.value].reverse().find(message => message.role === 'assistant' &&
     message.blocks?.some(block => block.type === 'recipe_recommendation' || block.type === 'single_recipe'))
   const ids = last?.blocks?.filter(block => block.type === 'recipe_recommendation' || block.type === 'single_recipe').flatMap(block => block.recipes || [])

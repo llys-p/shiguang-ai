@@ -13,7 +13,8 @@ export function readActualMeals() {
   if (rows === '' || rows == null) return []
   if (!Array.isArray(rows) || !rows.every(row => typeof row?.key === 'string' && !!row.key &&
       isPlanDate(row.date) && validMeal(row.meal) && typeof row.title === 'string' &&
-      row.title.length > 0 && Number.isInteger(row.dishId)) ||
+      row.title.length > 0 && Number.isInteger(row.dishId) &&
+      (row.servings == null || Number.isFinite(row.servings) && row.servings > 0 && row.servings <= 12)) ||
       new Set(rows.map(row => row.key)).size !== rows.length)
     throw new Error('实际进食记录无法读取。')
   return rows.map(row => ({ ...row }))
@@ -25,14 +26,15 @@ function saveActualMeals(rows) {
   return rows
 }
 
-export function recordEaten(entry) {
+export function recordEaten(entry, servings = 1) {
   if (!entry?.key || !isPlanDate(entry.date) || entry.date > todayDate() || !validMeal(entry.meal) ||
-      !Number.isInteger(entry.detail?.dish?.id) || !entry.detail.dish.title)
+      !Number.isInteger(entry.detail?.dish?.id) || !entry.detail.dish.title ||
+      !Number.isFinite(servings) || servings <= 0 || servings > 12)
     throw new Error('菜谱计划信息不完整。')
   const rows = readActualMeals()
   if (rows.some(row => row.key === entry.key)) return rows
   return saveActualMeals([...rows, { key: entry.key, date: entry.date, meal: entry.meal,
-    dishId: entry.detail.dish.id, title: entry.detail.dish.title }])
+    dishId: entry.detail.dish.id, title: entry.detail.dish.title, servings }])
 }
 
 export function undoEaten(key) {
