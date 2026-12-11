@@ -28,6 +28,24 @@ class EnergyCalculationService {
                   Integer proteinGrams, Integer carbGrams, Integer fatGrams, Integer fiberGrams,
                   Integer proteinReferenceWeightKg, List<String> notes, List<String> sources) {}
 
+    /** Reallocate all macro targets after an explicitly confirmed small kcal change. */
+    Result withConfirmedTarget(Result base, int targetKcal) {
+        if (base == null || !"READY".equals(base.status()) || targetKcal < 1200 ||
+                Math.abs(targetKcal - base.targetKcal()) > Math.min(100, Math.round(base.targetKcal() * .05f)))
+            throw new IllegalArgumentException("确认目标不在允许的小幅调整范围内。");
+        int protein = base.proteinGrams();
+        int fat = rounded(targetKcal * .30 / 9);
+        int carbs = rounded((targetKcal - protein * 4 - fat * 9) / 4.0);
+        int fiber = rounded(targetKcal / 1000.0 * 14);
+        if (carbs < 0) throw new IllegalArgumentException("营养目标无法分配。");
+        List<String> notes = new ArrayList<>(base.notes());
+        notes.add("已按用户确认的每日能量目标重新计算脂肪、碳水和膳食纤维；蛋白质仍按参考体重与目标计算。");
+        return new Result(base.status(), base.formulaVersion(), base.goal(), base.activityLevel(),
+                base.activityBasis(), base.confidence(), base.reeKcal(), base.tdeeKcal(),
+                base.tdeeLowKcal(), base.tdeeHighKcal(), targetKcal,
+                protein, carbs, fat, fiber, base.proteinReferenceWeightKg(), notes, base.sources());
+    }
+
     Result calculate(Input in) {
         if (in == null) throw new IllegalArgumentException("请填写身体资料。");
         validate(in);

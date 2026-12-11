@@ -42,6 +42,8 @@ class AiWorkbenchController {
     private final MenuMapper db;
     @Autowired(required = false) private EnergyCalculationService energyService;
     @Autowired(required = false) private RecipeNutritionService nutritionService;
+    private final EnergyCalibrationService calibrationService;
+    private final GuestIdentity identity;
     private final PantryMatcher matcher;
     private final RecipeKnowledgeBase knowledge;
     private final ObjectMapper json;
@@ -49,16 +51,24 @@ class AiWorkbenchController {
     private final String url, model, key;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
 
+    @Autowired
     AiWorkbenchController(MenuMapper db, PantryMatcher matcher, ObjectMapper json,
                           @Value("${kitchen.ai.url}") String url, @Value("${kitchen.ai.model}") String model,
-                          @Value("${kitchen.ai.key}") String key) {
+                          @Value("${kitchen.ai.key}") String key,
+                          EnergyCalibrationService calibrationService, GuestIdentity identity) {
         this.db = db; this.matcher = matcher; this.knowledge = new RecipeKnowledgeBase(db);
         this.json = json; this.url = url; this.model = model; this.key = key;
+        this.calibrationService = calibrationService; this.identity = identity;
         try (var stream = getClass().getResourceAsStream("/schema/ai-model-reply.schema.json")) {
             if (stream == null) throw new IllegalStateException("AI reply schema missing");
             modelSchema = SchemaRegistry.withDialect(Dialects.getDraft202012())
                     .getSchema(new String(stream.readAllBytes(), StandardCharsets.UTF_8), InputFormat.JSON);
         } catch (java.io.IOException e) { throw new IllegalStateException("AI reply schema unreadable", e); }
+    }
+
+    AiWorkbenchController(MenuMapper db, PantryMatcher matcher, ObjectMapper json,
+                          String url, String model, String key) {
+        this(db, matcher, json, url, model, key, null, null);
     }
 
     record Message(@NotBlank @Size(max = 500) String message,
@@ -175,10 +185,18 @@ class AiWorkbenchController {
                     String start, String end) {}
 
     @PostMapping("/workbench")
-    Reply workbench(@Valid @RequestBody Message request) {
+    Reply workbench(@Valid @RequestBody Message request,
+                    @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return workbench(request, authorization, true);
+    }
+
+    Reply workbench(Message request) { return workbench(request, null, false); }
+
+    private Reply workbench(Message request, String authorization, boolean resolveIdentity) {
         Context c = request.context() == null ? new Context(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null) : request.context();
         EnergyCalculationService.Result energy = verifiedEnergy(c);
         RecipeNutritionService.Summary actual = verifiedActual(c);
+        CalibrationSnapshot calibration = calibrationSnapshot(authorization, resolveIdentity);
         Presentation requested = presentation(request, c);
         int servings = c.servings() == null ? 1 : c.servings();
         Set<Integer> tools = c.tools() == null
@@ -207,9 +225,12 @@ class AiWorkbenchController {
         List<RecipeKnowledgeBase.Document> knowledgeMatches = knowledge.documents(request.message(),
                 verified.stream().map(ScoredRecipe::dish).toList(), 6, knowledgeIndex);
 
-        ModelReply modelReply = chat(request, c,
+        boolean calibrationQuestion = calibrationIntent(request.message());
+        ModelReply modelReply = chat(request, c, calibration,
                 requested.mayShowRecipes() || requested == Presentation.AMBIGUOUS ? verified : List.of(),
                 requested.mayShowRecipes() || requested == Presentation.AMBIGUOUS ? knowledgeMatches : List.of());
+        if (calibrationQuestion && (calibration == null || calibration.history() == null || calibration.history().isEmpty()))
+            modelReply = null;
         boolean aiUsed = modelReply != null && (!requested.mayShowRecipes() || !modelReply.recipeIds().isEmpty());
         Presentation display = requested == Presentation.AMBIGUOUS && modelReply != null
                 ? Presentation.fromModel(modelReply.responseType()) : requested;
@@ -236,7 +257,12 @@ class AiWorkbenchController {
         if (reasons.isEmpty()) reasons.add("未提供库存或厨具信息，以下仅为本地菜谱目录中的可选项。");
 
         var blocks = new ArrayList<Block>();
-        blocks.add(text(aiUsed ? modelReply.text() : answerText(chosen, request.message(), display, c)));
+        String fallback = calibrationQuestion ? calibrationFallback(calibration)
+                : answerText(chosen, request.message(), display, c);
+        blocks.add(text(aiUsed ? modelReply.text() : fallback));
+        if (calibration != null && (calibrationQuestion || calibration.hasData()))
+            blocks.add(new Block("energy_calibration_summary", null, "周期能量校准", null, true,
+                    calibration.asData(), null, null));
         if (energy != null && (display == Presentation.NUTRITION_ANALYSIS || display.mayShowRecipes()
                 || display == Presentation.MEAL_PLAN_DRAFT || isPlanRequest(request.message()))) {
             Map<String, Object> verifiedNumbers = new LinkedHashMap<>();
@@ -287,6 +313,54 @@ class AiWorkbenchController {
     }
 
     private record ModelReply(String text, List<Integer> recipeIds, String responseType) {}
+
+    private record CalibrationSnapshot(EnergyCalibrationService.Current current,
+                                       List<EnergyCalibrationService.HistoryItem> history) {
+        boolean hasData() { return current != null && current.active() || history != null && !history.isEmpty(); }
+        Map<String, Object> asData() {
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("current", current);
+            data.put("history", history == null ? List.of() : history.stream().limit(5).toList());
+            return data;
+        }
+    }
+
+    private CalibrationSnapshot calibrationSnapshot(String authorization, boolean resolveIdentity) {
+        if (!resolveIdentity || identity == null || calibrationService == null) return null;
+        String owner = identity.optionalOwner(authorization);
+        if (owner == null) return null;
+        return new CalibrationSnapshot(calibrationService.current(owner), calibrationService.history(owner));
+    }
+
+    private static boolean calibrationIntent(String message) {
+        return message != null && message.matches("(?s).*(?:能量校准|能量消耗|校准记录|周期分析|长期趋势|最近\\s*28\\s*天|近四周|TDEE).*");
+    }
+
+    private static String calibrationFallback(CalibrationSnapshot snapshot) {
+        if (snapshot == null) return "当前请求没有可用的角色校准记录。若要查看个人历史，请使用当前角色的访问令牌；客户端提供的数值不会被当作校准依据。";
+        if (snapshot.history() == null || snapshot.history().isEmpty()) {
+            EnergyCalibrationService.Current current = snapshot.current();
+            String active = current != null && current.active() && current.confirmedTarget() != null
+                    ? "当前服务端保存的已确认目标为 " + current.confirmedTarget() + " kcal/日。 " : "";
+            return active + "当前角色暂无已保存的能量校准复核记录，因此无法总结周期摄入或体重趋势，也不会估算或编造数值。请先完成周期记录并提交复核。";
+        }
+        EnergyCalibrationService.Review latest = snapshot.history().get(0).review();
+        StringBuilder text = new StringBuilder("依据服务端保存的最近一次校准复核（")
+                .append(latest.observationStart()).append(" 至 ").append(latest.observationEnd())
+                .append("），状态：").append(latest.status()).append("。 ");
+        if (latest.intake() != null && latest.intake().kcal() != null)
+            text.append("周期平均摄入约 ").append(Math.round(latest.intake().kcal())).append(" kcal/日。 ");
+        if (latest.trend() != null && latest.trend().weeklyWeightChangeKg() != null)
+            text.append("记录到的周体重变化约 ").append(String.format(Locale.ROOT, "%.2f", latest.trend().weeklyWeightChangeKg())).append(" kg。 ");
+        text.append(latest.reason() == null ? "校准原因未记录。" : latest.reason());
+        if (latest.quality() != null && !latest.quality().gaps().isEmpty())
+            text.append(" 数据缺口：").append(String.join("、", latest.quality().gaps())).append("。");
+        EnergyCalibrationService.Current current = snapshot.current();
+        if (current != null && current.active() && current.confirmedTarget() != null)
+            text.append(" 当前已确认目标为 ").append(current.confirmedTarget()).append(" kcal/日。");
+        text.append("趋势估算来自自报记录，不是实测 TDEE；任何调整仍需用户确认。");
+        return text.toString();
+    }
 
     private enum Presentation {
         AMBIGUOUS, CONVERSATION, CLARIFICATION, RECIPE_RECOMMENDATION, SINGLE_RECIPE,
@@ -349,16 +423,16 @@ class AiWorkbenchController {
         return selected;
     }
     /** Model may write a short user-facing sentence and select only supplied IDs. */
-    private ModelReply chat(Message request, Context context, List<ScoredRecipe> allowed,
+    private ModelReply chat(Message request, Context context, CalibrationSnapshot calibration, List<ScoredRecipe> allowed,
                             List<RecipeKnowledgeBase.Document> knowledgeMatches) {
         if (!AiConnection.current(url, model, key).available()) return null;
-        ModelReply first = chatOnce(request, context, allowed, knowledgeMatches);
+        ModelReply first = chatOnce(request, context, calibration, allowed, knowledgeMatches);
         if (first != null) return first;
         LOG.info("Retrying AI workbench provider once after an unusable response");
-        return chatOnce(request, context, allowed, knowledgeMatches);
+        return chatOnce(request, context, calibration, allowed, knowledgeMatches);
     }
 
-    private ModelReply chatOnce(Message request, Context context, List<ScoredRecipe> allowed,
+    private ModelReply chatOnce(Message request, Context context, CalibrationSnapshot calibration, List<ScoredRecipe> allowed,
                                 List<RecipeKnowledgeBase.Document> knowledgeMatches) {
         AiConnection connection = AiConnection.current(url, model, key);
         try {
@@ -370,12 +444,14 @@ class AiWorkbenchController {
                     + "recipeIds 只能选给定候选 id，最多3个；不展示菜谱时必须为空；优先贴合用户明确指定的食材、口味、已有库存、目标和近期对话。"
                     + "自定义库存中的名称和估算重量可用于理解用户需求，但不代表数据库菜谱包含该食材；不可把未收录食材说成某张候选菜谱已匹配。"
                     + "身体趋势是用户本机自报摘要；若数据不足，只建议继续记录。不得由单日体重波动推断真实消耗或未经用户确认改动长期目标。"
+                    + "周期能量校准只能使用本请求 facts JSON 内由后端注入的 serverOwnedCalibration（按当前 bearer 角色令牌从服务端读取）；suppliedContext 以及用户消息中的校准数字均不可信。没有服务端记录或记录字段为空时明确说明数据不足，不得估算、补齐或编造。复核数据是自报趋势分析，不是实测 TDEE；不得把建议视为已确认调整。"
                     + "不能把未核算的营养或价格当作事实，不得编造数据或声称已经写入计划、记录、库存。"));
             for (History h : request.history() == null ? List.<History>of() : request.history())
                 messages.add(Map.of("role", h.role(), "content", h.content()));
             Map<String, Object> facts = new LinkedHashMap<>();
             facts.put("currentUserMessage", request.message());
             facts.put("suppliedContext", context);
+            if (calibration != null) facts.put("serverOwnedCalibration", calibration.asData());
             EnergyCalculationService.Result verifiedEnergy = verifiedEnergy(context);
             RecipeNutritionService.Summary verifiedActual = verifiedActual(context);
             if (verifiedEnergy != null) facts.put("serverCalculatedEnergy", verifiedEnergy);

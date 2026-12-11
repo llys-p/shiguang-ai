@@ -36,8 +36,8 @@ test('历史身体记录可修改，趋势按七日均值显示，刷新后仍�
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path: path.join(screenshots, 'v41-trends.png'), fullPage: true })
   await page.getByText('评估是否需要调整', { exact: true }).click()
-  await expect(page.getByText(/暂不建议调整/)).toBeVisible()
-  await expect(page.getByText('确认采用新目标', { exact: true })).toHaveCount(0)
+  await expect(page.getByText(/数据不足，暂不调整目标/)).toBeVisible()
+  await expect(page.getByText('确认采用', { exact: true })).toHaveCount(0)
 })
 
 test('周报区分零散记录、完整记录和营养覆盖，不把计划计入实际摄入', async ({ page }) => {
@@ -72,7 +72,7 @@ test('AI 请求包含自报趋势及逐日实际食物，确认目标前无调�
   expect(await page.evaluate(() => localStorage.getItem('sg.targetAdjustment'))).toBeNull()
 })
 
-test('28 天完整记录才给小幅建议，用户确认后今日与计划才采用新目标', async ({ page }) => {
+test('28 天完整记录仍需计划执行证据，未确认前目标保持原值', async ({ page }) => {
   await page.addInitScript(() => {
     const put = (key, data) => localStorage.setItem(key, JSON.stringify({ type: 'object', data }))
     const today = new Date(), days = {}
@@ -92,14 +92,15 @@ test('28 天完整记录才给小幅建议，用户确认后今日与计划才�
   await page.goto('/index.html#/pages/trends')
   await expect(page.getByText(/7 日均值 70 kg/)).toBeVisible()
   await page.getByText('评估是否需要调整', { exact: true }).click()
-  await expect(page.getByText(/完整可核算 28 天/)).toBeVisible()
+  await expect(page.getByText(/完整且可核算 28\/23 天/)).toBeVisible()
   await expect(page.getByText(/每日目标 .* → .* kcal/)).toBeVisible()
   fs.mkdirSync(screenshots, { recursive: true })
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path: path.join(screenshots, 'v41-calibration-review.png'), fullPage: true })
   expect(await page.evaluate(() => localStorage.getItem('sg.targetAdjustment'))).toBeNull()
-  await page.getByText('确认采用新目标', { exact: true }).click()
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sg.targetAdjustment')).data.deltaKcal)).toBe(-100)
+  await expect(page.getByText('确认采用', { exact: true })).toHaveCount(0)
+  await page.getByText('查看计算依据和记录质量', { exact: true }).click()
+  await expect(page.getByText(/没有可比较的计划餐次/)).toBeVisible()
   await page.goto('/index.html#/pages/home')
   await expect(page.locator('.energy-card')).toContainText('今日摄入目标')
   const homeTarget = await page.locator('.energy-card .metric').nth(1).textContent()
@@ -118,8 +119,7 @@ test('28 天完整记录才给小幅建议，用户确认后今日与计划才�
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path: path.join(screenshots, 'v41-weekly-complete.png'), fullPage: true })
   await page.goto('/index.html#/pages/trends')
-  await page.getByText(/恢复初始预测目标/).click()
   expect(await page.evaluate(() => localStorage.getItem('sg.targetAdjustment'))).toBeNull()
-  await page.goto('/index.html#/pages/home')
-  await expect(page.locator('.energy-card .metric').nth(1)).not.toHaveText(homeTarget)
+  await page.goto('/index.html#/pages/trends')
+  await expect(page.getByText('复核历史', { exact: true })).toBeVisible()
 })

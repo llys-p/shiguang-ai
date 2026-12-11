@@ -12,6 +12,7 @@
     <PreferencePreview v-else-if="block.type === 'preference_preview'" :block="block" />
     <GoalPreview v-else-if="block.type === 'goal_preview'" :block="block" />
     <ActionConfirmation v-else-if="block.type === 'action_confirmation'" :block="block" @confirm="emit('confirm', $event)" />
+    <EnergyCalibrationSummary v-else-if="block.type === 'energy_calibration_summary'" :block="block" />
     <view v-else-if="block.type === 'suggestion'" class="suggestion">{{ block.content }}</view>
     <UnsupportedBlock v-else class="unknown" />
   </template></view>
@@ -28,9 +29,10 @@ import InventoryPreview from './InventoryPreview.vue'
 import PreferencePreview from './PreferencePreview.vue'
 import GoalPreview from './GoalPreview.vue'
 import ActionConfirmation from './ActionConfirmation.vue'
+import EnergyCalibrationSummary from './EnergyCalibrationSummary.vue'
 import UnsupportedBlock from './UnsupportedBlock.vue'
 const props = defineProps({ blocks: { type: Array, default: () => [] } }); const emit = defineEmits(['confirm', 'recipe-select'])
-const allowed = new Set(['text', 'reasoning_summary', 'profile_snapshot', 'recipe_recommendation', 'single_recipe', 'nutrition_progress', 'nutrition_summary', 'meal_plan', 'meal_plan_preview', 'shopping_list', 'inventory_preview', 'preference_preview', 'goal_preview', 'weekly_report', 'action_confirmation', 'suggestion'])
+const allowed = new Set(['text', 'reasoning_summary', 'profile_snapshot', 'recipe_recommendation', 'single_recipe', 'nutrition_progress', 'nutrition_summary', 'meal_plan', 'meal_plan_preview', 'shopping_list', 'inventory_preview', 'preference_preview', 'goal_preview', 'weekly_report', 'action_confirmation', 'energy_calibration_summary', 'suggestion'])
 const blocks = computed(() => props.blocks.filter(b => b && typeof b === 'object').map(b => allowed.has(b.type) ? b : { type: 'unsupported' }))
 </script>
 <style scoped>.text-block{white-space:pre-wrap;color:#4b3a32;font-size:28rpx;line-height:1.76}.suggestion{margin:16rpx 0;padding:18rpx 20rpx;border-left:6rpx solid #dcc7b3;border-radius:0 16rpx 16rpx 0;background:#fbf2e8;color:#785d4e;font-size:27rpx;line-height:1.65}</style>

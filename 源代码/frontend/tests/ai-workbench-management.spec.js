@@ -47,5 +47,5 @@ test('先设定阶段减脂目标，下一轮独立提问继续使用该目标',
   expect(requests[1].context.goal).toBe('WEIGHT')
   await page.goto('/index.html#/pages/goal')
   await page.reload()
-  await expect(page.getByText('当前生效：体重管理（阶段目标优先于长期目标）')).toBeVisible()
+  await expect(page.getByText('当前生效：减脂（阶段目标优先于长期目标）')).toBeVisible()
 })

@@ -6,7 +6,7 @@ const linkRow = (page, label) =>
   page.locator('.link-row:visible').filter({ hasText: label })
 
 async function openHome(page) {
-  await page.goto('/index.html')
+  await page.goto('/index.html#/pages/home')
   await expect(page.locator('.hello:visible')).toContainText('今天也要好好吃饭')
 }
 async function openSelect(page, resume = false) {
@@ -33,6 +33,7 @@ test('画像默认值、长期忌口与单餐调整分别生效', async ({ page 
   await exact(page, '胡萝卜').click()
   await exact(page, '番茄').click()
   await exact(page, '保存画像').click()
+  await expect(page).toHaveURL(/#\/pages\/personal/)
   await page.evaluate(() => localStorage.setItem('sg.household', JSON.stringify({
     type: 'object', data: { stock: { 2: 500, 3: 700 }, cooked: [] },
   })))

@@ -59,7 +59,7 @@ import { readActualMeals } from '../progress'
 import { readWellness } from '../wellness'
 import { listConversations, getConversation, createConversation, saveConversation, editMessage, regenerateAssistant, branchConversation, deleteConversation } from '../ai-workbench-sessions'
 import { normalizeBackendProposal, executeAction } from '../ai-workbench-actions'
-import { removeGuestPlan, persistLocalBuiltinPlan } from '../guest-plan'
+import { removeGuestPlan, persistLocalBuiltinPlan, withGuestCredential } from '../guest-plan'
 
 function hasRecipeGrid(message) { return message.role === 'assistant' && message.blocks?.some(block => block.type === 'recipe_recommendation' && block.recipes?.length > 1) }
 const role = ref({ name: '我', avatar: '🌿' }), messages = ref([]), conversations = ref([]), conversationId = ref('')
@@ -136,7 +136,7 @@ async function send(message, { appendUser = true } = {}) {
   if (appendUser) { const userMessage = { id: makeId('user'), role: 'user', content: text, createdAt: new Date().toISOString() }; messages.value = [...messages.value, userMessage] }
   draft.value = ''; updateConversation(); sending.value = true; scrollEnd()
   const stillActive = () => conversationId.value === requestConversationId && role.value.id === requestRoleId
-  try { const context = requestContext(); const response = await api('/ai/workbench', { message: text, history: historyForApi().slice(0, -1), context }); if (!stillActive()) return; const blocks = bindActionProposals(normalizeBlocks(response)); if (!blocks.length) throw new Error('食光助手没有返回可展示的建议。'); messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: response?.responseType, source: response?.source === 'AI' ? 'AI' : 'RULE_FALLBACK', blocks }]; updateConversation() }
+  try { const context = requestContext(); const { result: response } = await withGuestCredential(true, credential => api('/ai/workbench', { message: text, history: historyForApi().slice(0, -1), context }, { headers: { Authorization: `Bearer ${credential}` } })); if (!stillActive()) return; const blocks = bindActionProposals(normalizeBlocks(response)); if (!blocks.length) throw new Error('食光助手没有返回可展示的建议。'); messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: response?.responseType, source: response?.source === 'AI' ? 'AI' : 'RULE_FALLBACK', blocks }]; updateConversation() }
   catch (e) { if (!stillActive()) return; const blocks = [{ type: 'text', content: '这次没有生成建议。请检查食光服务后再试。' }]; messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), source: '', blocks, error: safeText(e?.message, 180) || '请求未完成' }]; updateConversation() }
   finally { sending.value = false; scrollEnd() }
 }

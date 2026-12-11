@@ -91,7 +91,7 @@
 </template>
 <script setup>
 import { computed, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { pantryForCatalog, readHousehold, replaceStock } from '../household'
 import { groupIngredients } from '../ingredient-groups'
 import {
@@ -180,10 +180,24 @@ function submit() {
   }
 }
 onLoad((params) => {
+  // A cached uni-app page instance can be opened again for a new meal.
+  // Clear its previous one-meal avoid list before loading fresh defaults.
+  q.value = null
+  showAvoid.value = false
+  ingredientSearch.value = ''
+  unmatched.value = []
   resume = params?.resume === '1'
   pantryMode.value = params?.pantry === '1'
   allowPantry = params?.pantry !== '0'
   planDate = params?.planDate || ''
+  load()
+})
+let showCount = 0
+onShow(() => {
+  // uni-app may reuse the same selection page after returning from results.
+  // A fresh meal must not inherit the previous meal's temporary avoid list.
+  if (showCount++ === 0 || resume) return
+  q.value = null
   load()
 })
 </script>

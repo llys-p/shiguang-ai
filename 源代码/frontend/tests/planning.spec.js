@@ -84,6 +84,7 @@ test('更新画像后标出计划冲突，取消和确认移除均可持久化',
   await page.getByLabel('展开或收起长期忌口').click()
   await exact(page, '鸡蛋').click()
   await exact(page, '保存画像').click()
+  await expect(page).toHaveURL(/#\/pages\/personal/)
   await page.goto('/index.html#/pages/plan')
   await expect(plannedDish(page, '西葫芦炒蛋')).toContainText('鸡蛋')
   await entryCard(page, '西葫芦炒蛋').locator('.more-trigger').click()

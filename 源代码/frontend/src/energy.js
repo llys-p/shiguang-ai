@@ -4,7 +4,7 @@ import { readWellness } from './wellness'
 import { effectiveGoal } from './goal-periods'
 import { todayDate } from './meal-plan'
 import { withGuestCredential } from './guest-plan'
-import { applyTargetAdjustment } from './target-adjustment'
+import { applyCurrentTargetAdjustment, invalidateTargetAdjustmentCache } from './target-adjustment'
 
 export function energyInput(date = todayDate()) {
   const body = readBodyProfile()
@@ -24,13 +24,15 @@ export function energyInput(date = todayDate()) {
 }
 
 export async function estimateCurrentEnergy(date = todayDate()) {
-  return applyTargetAdjustment(await api('/energy/estimate', energyInput(date)), effectiveGoal(date))
+  return applyCurrentTargetAdjustment(await api('/energy/estimate', energyInput(date)), effectiveGoal(date))
 }
 
 export async function saveCurrentEnergy(date = todayDate()) {
   const input = energyInput(date)
-  return (await withGuestCredential(true, credential => api('/energy/profile', input,
+  const saved = (await withGuestCredential(true, credential => api('/energy/profile', input,
     { method: 'PUT', headers: { Authorization: `Bearer ${credential}` } }))).result
+  invalidateTargetAdjustmentCache()
+  return saved
 }
 
 export async function energyHistory() {
