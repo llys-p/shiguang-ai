@@ -50,6 +50,8 @@
           </view>
           <text aria-hidden="true">›</text>
         </button>
+        <button class="link-row" @click="go('trends')"><view class="link-main"><view class="title">身体趋势</view><view class="meta">体重均值、日历与动态目标复核</view></view><text aria-hidden="true">›</text></button>
+        <button class="link-row" @click="go('record?date=' + today + '&tab=body')"><view class="link-main"><view class="title">训练记录</view><view class="meta">步数、运动、力量组数与训练表现</view></view><text aria-hidden="true">›</text></button>
         <button class="link-row" @click="go('profile')">
           <view class="link-main">
             <view class="title">饮食偏好与忌口</view>
@@ -82,7 +84,7 @@
       </view>
 
       <view class="meta foot">
-        身体数据与过敏信息属于敏感个人信息，只保存在本机，不会随菜谱推荐发送给模型。
+        身体与饮食原始记录按角色保存在本机；使用 AI 工作台时，当前身体状态、能量档案、近七天食物与趋势摘要会提交给服务端，并可能发送给所配置的模型。
         添加其他家庭成员前，请先取得对方同意。
       </view>
     </template>

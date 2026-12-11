@@ -4,6 +4,7 @@ import { readWellness } from './wellness'
 import { effectiveGoal } from './goal-periods'
 import { todayDate } from './meal-plan'
 import { withGuestCredential } from './guest-plan'
+import { applyTargetAdjustment } from './target-adjustment'
 
 export function energyInput(date = todayDate()) {
   const body = readBodyProfile()
@@ -23,7 +24,7 @@ export function energyInput(date = todayDate()) {
 }
 
 export async function estimateCurrentEnergy(date = todayDate()) {
-  return api('/energy/estimate', energyInput(date))
+  return applyTargetAdjustment(await api('/energy/estimate', energyInput(date)), effectiveGoal(date))
 }
 
 export async function saveCurrentEnergy(date = todayDate()) {

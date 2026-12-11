@@ -52,6 +52,7 @@ import { shiftPlanDate, todayDate } from '../meal-plan'
 import { currentRole } from '../roles'
 import { readWellness, saveWellnessGoal, wellnessGoals } from '../wellness'
 import { estimateCurrentEnergy, saveCurrentEnergy } from '../energy'
+import { clearTargetAdjustment } from '../target-adjustment'
 
 const goals = wellnessGoals
 const today = todayDate()
@@ -76,20 +77,22 @@ async function load() {
   } catch (e) { error.value = e.message }
 }
 async function chooseGoal(goal) {
-  try { data.value = saveWellnessGoal(goal); goalLabel.value = label(goals, effectiveGoal(today)); energy.value = (await saveCurrentEnergy()).result }
+  try { const before = effectiveGoal(today); data.value = saveWellnessGoal(goal); if (effectiveGoal(today) !== before) clearTargetAdjustment(); goalLabel.value = label(goals, effectiveGoal(today)); await saveCurrentEnergy(); energy.value = await estimateCurrentEnergy() }
   catch (e) { error.value = e.message }
 }
 async function savePeriod() {
   try {
+    const before = effectiveGoal(today)
     periods.value = saveGoalPeriod(periodDraft.value)
+    if (effectiveGoal(today) !== before) clearTargetAdjustment()
     periodOpen.value = false
     goalLabel.value = label(goals, effectiveGoal(today))
-    energy.value = (await saveCurrentEnergy()).result
+    await saveCurrentEnergy(); energy.value = await estimateCurrentEnergy()
     uni.showToast({ title: '阶段目标已保存', icon: 'none' })
   } catch (e) { uni.showToast({ title: e.message, icon: 'none' }) }
 }
 async function deletePeriod(key) {
-  try { periods.value = removeGoalPeriod(key); goalLabel.value = label(goals, effectiveGoal(today)); energy.value = (await saveCurrentEnergy()).result }
+  try { const before = effectiveGoal(today); periods.value = removeGoalPeriod(key); if (effectiveGoal(today) !== before) clearTargetAdjustment(); goalLabel.value = label(goals, effectiveGoal(today)); await saveCurrentEnergy(); energy.value = await estimateCurrentEnergy() }
   catch (e) { error.value = e.message }
 }
 onShow(load)

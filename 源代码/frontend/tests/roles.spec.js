@@ -30,6 +30,7 @@ test('新角色不继承默认角色的忌口与身体数据，切回后原数�
   await page.getByText('填写身体基础资料', { exact: true }).click()
   await page.locator('uni-input[aria-label="基础体重"] input').fill('62')
   await exact(page, '保存画像').click()
+  await expect(page).not.toHaveURL(/\/pages\/profile(?:\?|$)/)
 
   await createRole(page, '妈妈')
   await expect(page.locator('.avatar').first()).toHaveText('🌿')
@@ -44,6 +45,7 @@ test('新角色不继承默认角色的忌口与身体数据，切回后原数�
   await openProfile(page)
   await page.getByText('番茄', { exact: true }).last().click()
   await exact(page, '保存画像').click()
+  await expect(page).not.toHaveURL(/\/pages\/profile(?:\?|$)/)
 
   // 切回「我」，原有忌口与体重仍在
   await switchTo(page, '我')
@@ -97,6 +99,7 @@ test('删除普通角色会清掉它的本机数据，默认角色不可删除',
   await page.getByText('填写身体基础资料', { exact: true }).click()
   await page.locator('uni-input[aria-label="基础体重"] input').fill('58')
   await page.getByText('保存画像', { exact: true }).click()
+  await expect(page).not.toHaveURL(/\/pages\/profile(?:\?|$)/)
   const scopedKeys = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('sg.role.r-')))
   expect(scopedKeys.length).toBeGreaterThan(0)
 

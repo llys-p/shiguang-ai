@@ -52,7 +52,9 @@ import { readHousehold } from '../household'
 import { currentRole } from '../roles'
 import { buildAiContext, buildWorkbenchContext, contextHash } from '../ai-workbench-context'
 import { energyInput, actualFoods } from '../energy'
-import { todayDate, getPlanEntries } from '../meal-plan'
+import { selfReportedTrend } from '../health-trends'
+import { readTargetAdjustment } from '../target-adjustment'
+import { todayDate, getPlanEntries, shiftPlanDate } from '../meal-plan'
 import { readActualMeals } from '../progress'
 import { readWellness } from '../wellness'
 import { listConversations, getConversation, createConversation, saveConversation, editMessage, regenerateAssistant, branchConversation, deleteConversation } from '../ai-workbench-sessions'
@@ -109,6 +111,16 @@ function requestContext() {
   const date = todayDate()
   context.energyInput = energyInput(date)
   context.actualFoods = actualFoods(date, getPlanEntries(), readActualMeals(), readWellness().days[date] || { foods: [] })
+  context.selfReportedTrend = selfReportedTrend(readWellness(), date)
+  const confirmedAdjustment = readTargetAdjustment()
+  if (confirmedAdjustment && confirmedAdjustment.goal === context.energyInput.goal)
+    context.confirmedTargetAdjustment = confirmedAdjustment
+  const wellness = readWellness(), plan = getPlanEntries(), eaten = readActualMeals()
+  context.recentActualDays = Array.from({ length: 7 }, (_, i) => {
+    const dayDate = shiftPlanDate(date, i - 6), day = wellness.days[dayDate] || { foods: [] }
+    return { date: dayDate, foodLogComplete: !!day.foodLogComplete,
+      foods: actualFoods(dayDate, plan, eaten, day).slice(0, 100) }
+  })
   const last = [...messages.value].reverse().find(message => message.role === 'assistant' &&
     message.blocks?.some(block => block.type === 'recipe_recommendation' || block.type === 'single_recipe'))
   const ids = last?.blocks?.filter(block => block.type === 'recipe_recommendation' || block.type === 'single_recipe').flatMap(block => block.recipes || [])
