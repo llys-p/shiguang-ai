@@ -21,8 +21,9 @@
       <view v-else-if="energy?.status === 'RANGE_ONLY'" class="meta">成人公式范围 {{ energy.tdeeLowKcal }}～{{ energy.tdeeHighKcal }} kcal／日；需选择公式参数才能生成摄入目标。</view>
       <view v-else class="meta">{{ energy?.notes?.[0] || '填写身体档案后显示预测值与营养目标。' }}</view>
       <view v-if="energy?.status === 'READY'" class="meta">静息代谢参考 {{ energy.reeKcal }} kcal／日 · {{ energy.activityBasis }} · {{ energy.confidence === 'LOW' ? '低' : '中' }}可信度。预测值不是手环实测消耗。</view>
-      <view v-if="energy?.status === 'READY'" class="subline">今日实际摄入：{{ actualNutrition?.complete ? actualNutrition.total.kcal + ' kcal' : '未完整核算' }} <text class="meta">（{{ actualNutrition?.coveredItems || 0 }}/{{ actualNutrition?.listedItems || 0 }} 项有成分）</text></view>
-      <view v-if="energy?.status === 'READY' && actualNutrition?.complete" class="subline">按已记录食物距今日目标：{{ Math.round(energy.targetKcal - actualNutrition.total.kcal) }} kcal</view>
+      <view v-if="energy?.status === 'READY'" class="subline">{{ diary.foodLogComplete ? '今日实际摄入' : '今日已记录部分' }}：{{ actualNutrition?.complete ? actualNutrition.total.kcal + ' kcal（估算）' : '未完整核算' }} <text class="meta">（{{ actualNutrition?.coveredItems || 0 }}/{{ actualNutrition?.listedItems || 0 }} 项有成分）</text></view>
+      <view v-if="energy?.status === 'READY' && actualNutrition?.complete && diary.foodLogComplete" class="subline">按完整记录距今日目标：{{ Math.round(energy.targetKcal - actualNutrition.total.kcal) }} kcal</view>
+      <view v-else-if="energy?.status === 'READY'" class="meta">尚未确认完整记录全天饮食；这里不把已知部分当作全天摄入。</view>
       <view v-if="actualNutrition?.missing?.length" class="meta">未核算：{{ actualNutrition.missing.join('、') }}。已知部分 {{ actualNutrition.knownOnly.kcal }} kcal，不能当成今日总摄入。</view>
       <view v-if="plannedNutrition?.listedItems" class="meta">今日计划：{{ plannedNutrition.complete ? plannedNutrition.total.kcal + ' kcal／每人一份' : '营养未完整核算' }}；计划不计入实际摄入。</view>
       <view v-if="energy?.status === 'READY'" class="nutrition-progress"><view v-for="item in nutrients" :key="item.key" class="nutrient-row"><view class="row"><text>{{ item.label }}</text><text>{{ actualNutrition?.complete ? actualNutrition.total[item.key] : '—' }} / {{ item.target }} g</text></view><progress :percent="actualNutrition?.complete ? Math.min(100, Math.round(actualNutrition.total[item.key] / item.target * 100)) : 0" activeColor="#b77745" /></view></view>
@@ -55,6 +56,12 @@
       <view class="section first">今日身体状态</view>
       <view class="meta">{{ physicalSummary }}</view>
       <button class="small" @click="go('record?date=' + today + '&tab=body')">查看或补充身体记录</button>
+      <button class="small" @click="go('trends')">查看身体趋势与目标进度</button>
+    </view>
+    <view class="card overview-card">
+      <view class="section first">AI 建议</view>
+      <view class="meta">结合今天的实际摄入、训练和近几周趋势提问；记录不足时会先说明缺口。长期目标只有在身体趋势页确认后才会调整。</view>
+      <button class="small" @click="askTodayAi">分析今天，建议下一餐</button>
     </view>
     <view class="meta foot">计划与实际记录分开统计；冰箱库存由全家共用。</view>
   </view>
@@ -122,6 +129,11 @@ const physicalSummary = computed(() => {
 function openPlan() {
   try { uni.setStorageSync('sg.pendingPlanDate', today) } catch { /* 计划页仍可从本周开始 */ }
   go('plan')
+}
+function askTodayAi() {
+  try { uni.setStorageSync('sg.aiHandoff', '请结合我今天实际记录的饮食、身体状态、训练和最近趋势，分析下一餐怎么安排。先说明记录是否完整、营养是否可核算；不要自行修改长期目标。') }
+  catch { /* 工作台仍可手动提问 */ }
+  go('ai-workbench')
 }
 async function refresh() {
   error.value = ''

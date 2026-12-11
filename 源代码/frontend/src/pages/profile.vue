@@ -160,7 +160,7 @@ async function submit() {
   try {
     saveProfile(draft.value)
     saveBodyProfile(bodyDraft.value)
-    energy.value = (await saveCurrentEnergy()).result
+    energy.value = await saveCurrentEnergy()
     toast('已保存饮食画像')
     if (getCurrentPages().length > 1) uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/home' }) })
     else uni.reLaunch({ url: '/pages/home' })

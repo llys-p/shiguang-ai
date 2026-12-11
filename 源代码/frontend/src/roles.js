@@ -14,6 +14,9 @@ const privateBases = [
   'profile', 'query', 'library', 'mealPlan', 'wellness',
   'actualMeals', 'recipeFeedback', 'goalPeriods', 'bodyProfile',
   'aiConversations', 'aiActionReceipts',
+  'targetAdjustment',
+  'planGuestToken', 'plazaSearchHistory', 'plazaRecent',
+  'plazaFavorites', 'plazaFavoritesUnified',
 ]
 
 const defaultRole = () => ({

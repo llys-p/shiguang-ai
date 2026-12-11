@@ -38,6 +38,8 @@
         <view v-if="day.foods.length" class="meta totals">
           {{ groups.filter((g) => totals[g.id]).map((g) => g.label + ' ' + totals[g.id] + ' 克').join(' · ') }}
         </view>
+        <button class="secondary" @click="toggleComplete">{{ day.foodLogComplete ? '✓ 当日饮食已完整记录（点击撤销）' : '我已完整记录这一天吃的食物' }}</button>
+        <view class="meta">只有确认已完整记录，且每项食物营养可核算的日期，才计入每日营养平均值。零散记录只显示已知部分。</view>
         <button class="secondary" @click="foodOpen = !foodOpen">{{ foodOpen ? '收起' : '记录一项食物' }}</button>
         <button class="secondary" :disabled="recognizing" @click="pickPhoto">
           {{ recognizing ? '正在识别照片…' : '拍照识别食物（AI 草案）' }}
@@ -93,9 +95,15 @@
         <view v-if="day.physical" class="card">
           <view>{{ label(conditions, day.physical.condition) }}</view>
           <view v-if="day.physical.weight !== null" class="meta">体重 {{ day.physical.weight }} 千克</view>
+          <view v-if="day.physical.waistCm != null" class="meta">腰围 {{ day.physical.waistCm }} 厘米</view>
+          <view v-if="day.physical.bodyFatPercent != null" class="meta">体脂率 {{ day.physical.bodyFatPercent }}%</view>
+          <view v-if="day.physical.steps != null" class="meta">步数 {{ day.physical.steps }}</view>
           <view v-if="day.physical.activityMinutes !== null" class="meta">已活动 {{ day.physical.activityMinutes }} 分钟</view>
           <view v-if="day.physical.trainingKind && day.physical.trainingKind !== 'UNRECORDED'" class="meta">今天安排：{{ label(trainingKinds, day.physical.trainingKind) }}</view>
+          <view v-if="day.physical.trainingKind && !['UNRECORDED', 'REST'].includes(day.physical.trainingKind)" class="meta">{{ day.physical.trainingCompleted ? '已完成训练' : '未确认完成训练' }}</view>
           <view v-if="day.physical.activityKcal != null" class="meta">手动记录运动消耗 {{ day.physical.activityKcal }} 千卡</view>
+          <view v-if="day.physical.strengthSets != null" class="meta">力量训练 {{ day.physical.strengthSets }} 组</view>
+          <view v-if="day.physical.trainingPerformance" class="meta">训练表现：{{ day.physical.trainingPerformance }}</view>
           <view v-if="day.physical.notes" class="copy note">备注与照护医嘱：{{ day.physical.notes }}</view>
         </view>
         <view v-else class="message">这一天还没有身体记录。</view>
@@ -103,14 +111,25 @@
         <view v-if="bodyOpen" class="card">
           <view class="meta">体重（千克），可留空</view>
           <input v-model="body.weight" class="field" type="digit" placeholder="例如 65.5" />
+          <view class="meta field-label">腰围（厘米），可留空</view>
+          <input v-model="body.waistCm" class="field" type="digit" placeholder="例如 75" />
+          <view class="meta field-label">体脂率（%），可留空</view>
+          <input v-model="body.bodyFatPercent" class="field" type="digit" placeholder="例如 22.5" />
+          <view class="meta field-label">每日步数，可留空</view>
+          <input v-model="body.steps" class="field" type="number" placeholder="例如 8000" />
           <view class="meta field-label">实际活动时长（分钟），可留空</view>
           <input v-model="body.activityMinutes" class="field" type="number" placeholder="例如 20" />
           <view class="meta field-label">今天的训练安排</view>
           <view class="chips">
             <button v-for="item in trainingKinds" :key="item.id" class="chip" :class="{ picked: body.trainingKind === item.id }" @click="body.trainingKind = item.id">{{ item.label }}</button>
           </view>
+          <button v-if="!['UNRECORDED', 'REST'].includes(body.trainingKind)" class="secondary" @click="body.trainingCompleted = !body.trainingCompleted">{{ body.trainingCompleted ? '✓ 今天实际完成了训练' : '今天实际完成了训练' }}</button>
           <view class="meta field-label">运动消耗（千卡），可留空</view>
           <input v-model="body.activityKcal" class="field" type="number" placeholder="按运动设备读数手动填写" />
+          <view class="meta field-label">力量训练组数，可留空</view>
+          <input v-model="body.strengthSets" class="field" type="number" placeholder="例如 12" />
+          <view class="meta field-label">训练表现，可留空</view>
+          <input v-model="body.trainingPerformance" class="field" maxlength="200" placeholder="例如深蹲 40kg × 8 次，状态良好" />
           <view class="meta">这里只记录你填写的数值；不会根据活动分钟数推算千卡。</view>
           <view class="meta field-label">身体状态</view>
           <view class="chips">
@@ -154,7 +173,7 @@ import { shiftPlanDate, todayDate } from '../meal-plan'
 import { readActualMeals, undoEaten } from '../progress'
 import {
   addDiaryFood, clearPhysicalRecord, deleteDiaryFood, diaryMeals, emptyPhysicalRecord,
-  foodGroupTotals, foodGroups, readWellness, savePhysicalRecord, wellnessAdviceInput,
+  foodGroupTotals, foodGroups, readWellness, savePhysicalRecord, setFoodLogComplete, wellnessAdviceInput,
   wellnessConditions, wellnessGoals, trainingKinds,
 } from '../wellness'
 
@@ -168,10 +187,10 @@ const foodOpen = ref(false), bodyOpen = ref(false)
 const recognizing = ref(false), recognizeError = ref(''), draftFoods = ref([]), draftMeal = ref('dinner')
 const pantryBusy = ref(false)
 const food = ref({ meal: 'dinner', group: 'STAPLE', name: '', grams: '' })
-const body = ref({ weight: '', activityMinutes: '', activityKcal: '', trainingKind: 'UNRECORDED', condition: 'UNRECORDED', notes: '' })
+const body = ref({ weight: '', waistCm: '', bodyFatPercent: '', steps: '', activityMinutes: '', activityKcal: '', strengthSets: '', trainingPerformance: '', trainingCompleted: false, trainingKind: 'UNRECORDED', condition: 'UNRECORDED', notes: '' })
 const activeTodayGoal = ref('BALANCE')
 const actualMeals = ref([])
-const day = computed(() => data.value.days[date.value] || { foods: [], physical: null })
+const day = computed(() => data.value.days[date.value] || { foods: [], physical: null, foodLogComplete: false })
 const actualDay = computed(() => actualMeals.value.filter((item) => item.date === date.value))
 const totals = computed(() => foodGroupTotals(day.value.foods))
 const label = (items, id) => items.find((item) => item.id === id)?.label || id
@@ -212,6 +231,10 @@ function saveFood() {
 }
 function removeFood(key) {
   try { deleteDiaryFood(date.value, key); changed() } catch (e) { error.value = e.message }
+}
+function toggleComplete() {
+  try { setFoodLogComplete(date.value, !day.value.foodLogComplete); changed() }
+  catch (e) { error.value = e.message }
 }
 
 /** 只把照片交给后端识别，识别结果停留在草案状态，必须由本人确认后才写记录。 */
@@ -301,6 +324,12 @@ function editPhysical() {
   body.value = {
     weight: current.weight === null ? '' : String(current.weight),
     activityMinutes: current.activityMinutes === null ? '' : String(current.activityMinutes),
+    waistCm: current.waistCm == null ? '' : String(current.waistCm),
+    bodyFatPercent: current.bodyFatPercent == null ? '' : String(current.bodyFatPercent),
+    steps: current.steps == null ? '' : String(current.steps),
+    strengthSets: current.strengthSets == null ? '' : String(current.strengthSets),
+    trainingPerformance: current.trainingPerformance || '',
+    trainingCompleted: current.trainingCompleted || false,
     activityKcal: current.activityKcal == null ? '' : String(current.activityKcal),
     trainingKind: current.trainingKind || 'UNRECORDED',
     condition: current.condition,

@@ -67,6 +67,10 @@
       }
     },
     {
+      "path": "pages/trends",
+      "style": { "navigationBarTitleText": "身体趋势" }
+    },
+    {
       "path": "pages/pantry",
       "style": {
         "navigationBarTitleText": "我的冰箱"

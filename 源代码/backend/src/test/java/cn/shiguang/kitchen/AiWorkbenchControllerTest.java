@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
@@ -34,6 +35,51 @@ class AiWorkbenchControllerTest {
         api.perform(get("/api/ai/status"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.configured").value(false));
+    }
+
+    @Test void workbenchUsesOnlyBearerOwnedCalibrationHistoryAndCurrent() throws Exception {
+        String token = json.readTree(api.perform(post("/api/plan-sessions")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).path("token").asText();
+        api.perform(put("/api/energy/profile").header("Authorization", "Bearer " + token)
+                .contentType("application/json").content("""
+                {"age":30,"heightCm":170,"weightKg":70,"formulaSex":"male","activityLevel":"LOW_ACTIVE",
+                 "special":"none","goal":"WEIGHT","strengthTraining":true,"workoutsPerWeek":3}
+                """)).andExpect(status().isOk());
+        List<Map<String, Object>> days = new java.util.ArrayList<>();
+        LocalDate end = LocalDate.now();
+        for (int i = 0; i < 28; i++) days.add(Map.of("date", end.minusDays(27 - i).toString(),
+                "weightKg", 70.0, "steps", 8000, "activityMinutes", 30, "trainingKind", "STRENGTH",
+                "trainingCompleted", true, "foodLogComplete", true,
+                "foods", List.of(Map.of("name", "鸡蛋", "grams", 300), Map.of("name", "大米", "grams", 300),
+                        Map.of("name", "鸡胸肉", "grams", 400), Map.of("name", "花生", "grams", 100))));
+        Map<String, Object> reviewRequest = Map.of("endDate", end.toString(), "days", days,
+                "plan", Map.of("planned", 28, "completed", 28), "eatingDisorderRisk", false);
+        String review = api.perform(post("/api/energy/calibrations/review").header("Authorization", "Bearer " + token)
+                .contentType("application/json").content(json.writeValueAsString(reviewRequest)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String reviewId = json.readTree(review).path("id").asText();
+        api.perform(post("/api/energy/calibrations/" + reviewId + "/decision")
+                .header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("action", "ACCEPT", "currentInput", reviewRequest))))
+                .andExpect(status().isOk());
+
+        String workbench = """
+                {"message":"总结最近28天能量校准","context":{"confirmedTargetAdjustment":{"goal":"WEIGHT","baselineKcal":1,"deltaKcal":100}}}
+                """;
+        api.perform(post("/api/ai/workbench").contentType("application/json").content(workbench))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocks[0].content").value(org.hamcrest.Matchers.containsString("没有可用的角色校准记录")))
+                .andExpect(jsonPath("$.blocks[?(@.type=='energy_calibration_summary')]").doesNotExist());
+        api.perform(post("/api/ai/workbench").header("Authorization", "Bearer " + token)
+                .contentType("application/json").content(workbench))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocks[1].type").value("energy_calibration_summary"))
+                .andExpect(jsonPath("$.blocks[1].data.current.active").value(true))
+                .andExpect(jsonPath("$.blocks[1].data.current.confirmedTarget").isNumber())
+                .andExpect(jsonPath("$.blocks[1].data.history[0].review.quality.observationDays").value(28))
+                .andExpect(jsonPath("$.blocks[1].data.history[0].review.originalPredictedTdee").isNumber());
+        api.perform(post("/api/ai/workbench").header("Authorization", "Bearer " + "a".repeat(43))
+                .contentType("application/json").content(workbench)).andExpect(status().isUnauthorized());
     }
 
     @Test void modelReceivesHistoryAndContextAndRejectsUnsupportedOutput() throws Exception {

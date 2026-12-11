@@ -42,6 +42,8 @@ class AiWorkbenchController {
     private final MenuMapper db;
     @Autowired(required = false) private EnergyCalculationService energyService;
     @Autowired(required = false) private RecipeNutritionService nutritionService;
+    private final EnergyCalibrationService calibrationService;
+    private final GuestIdentity identity;
     private final PantryMatcher matcher;
     private final RecipeKnowledgeBase knowledge;
     private final ObjectMapper json;
@@ -49,16 +51,24 @@ class AiWorkbenchController {
     private final String url, model, key;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
 
+    @Autowired
     AiWorkbenchController(MenuMapper db, PantryMatcher matcher, ObjectMapper json,
                           @Value("${kitchen.ai.url}") String url, @Value("${kitchen.ai.model}") String model,
-                          @Value("${kitchen.ai.key}") String key) {
+                          @Value("${kitchen.ai.key}") String key,
+                          EnergyCalibrationService calibrationService, GuestIdentity identity) {
         this.db = db; this.matcher = matcher; this.knowledge = new RecipeKnowledgeBase(db);
         this.json = json; this.url = url; this.model = model; this.key = key;
+        this.calibrationService = calibrationService; this.identity = identity;
         try (var stream = getClass().getResourceAsStream("/schema/ai-model-reply.schema.json")) {
             if (stream == null) throw new IllegalStateException("AI reply schema missing");
             modelSchema = SchemaRegistry.withDialect(Dialects.getDraft202012())
                     .getSchema(new String(stream.readAllBytes(), StandardCharsets.UTF_8), InputFormat.JSON);
         } catch (java.io.IOException e) { throw new IllegalStateException("AI reply schema unreadable", e); }
+    }
+
+    AiWorkbenchController(MenuMapper db, PantryMatcher matcher, ObjectMapper json,
+                          String url, String model, String key) {
+        this(db, matcher, json, url, model, key, null, null);
     }
 
     record Message(@NotBlank @Size(max = 500) String message,
@@ -82,7 +92,45 @@ class AiWorkbenchController {
                    @Size(max = 1000) String currentPlan,
                    @Size(max = 100) List<@Valid CustomStock> customStock,
                    EnergyCalculationService.Input energyInput,
-                   @Size(max = 100) List<RecipeNutritionService.Food> actualFoods) {
+                   @Size(max = 100) List<RecipeNutritionService.Food> actualFoods,
+                   @Size(max = 600) String selfReportedTrend,
+                   @Size(max = 7) List<@Valid RecentActualDay> recentActualDays,
+                   @Valid ConfirmedTargetAdjustment confirmedTargetAdjustment) {
+        Context(Integer servings, Set<Integer> tools, Set<Integer> avoid, Map<Integer, Integer> stockGrams,
+                String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
+                Set<Integer> priorityIngredients, Profile profile, Nutrition nutrition,
+                List<TodayFood> todayFoods, TodayPhysical todayPhysical, String roleName, String habits,
+                String budget, List<Integer> lastRecipeIds, String currentPlan,
+                List<CustomStock> customStock, EnergyCalculationService.Input energyInput,
+                List<RecipeNutritionService.Food> actualFoods, String selfReportedTrend,
+                List<RecentActualDay> recentActualDays) {
+            this(servings, tools, avoid, stockGrams, goal, likedIngredients, dislikedIngredients,
+                    priorityIngredients, profile, nutrition, todayFoods, todayPhysical, roleName, habits,
+                    budget, lastRecipeIds, currentPlan, customStock, energyInput, actualFoods, selfReportedTrend,
+                    recentActualDays, null);
+        }
+        Context(Integer servings, Set<Integer> tools, Set<Integer> avoid, Map<Integer, Integer> stockGrams,
+                String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
+                Set<Integer> priorityIngredients, Profile profile, Nutrition nutrition,
+                List<TodayFood> todayFoods, TodayPhysical todayPhysical, String roleName, String habits,
+                String budget, List<Integer> lastRecipeIds, String currentPlan,
+                List<CustomStock> customStock, EnergyCalculationService.Input energyInput,
+                List<RecipeNutritionService.Food> actualFoods, String selfReportedTrend) {
+            this(servings, tools, avoid, stockGrams, goal, likedIngredients, dislikedIngredients,
+                    priorityIngredients, profile, nutrition, todayFoods, todayPhysical, roleName, habits,
+                    budget, lastRecipeIds, currentPlan, customStock, energyInput, actualFoods, selfReportedTrend, null, null);
+        }
+        Context(Integer servings, Set<Integer> tools, Set<Integer> avoid, Map<Integer, Integer> stockGrams,
+                String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
+                Set<Integer> priorityIngredients, Profile profile, Nutrition nutrition,
+                List<TodayFood> todayFoods, TodayPhysical todayPhysical, String roleName, String habits,
+                String budget, List<Integer> lastRecipeIds, String currentPlan,
+                List<CustomStock> customStock, EnergyCalculationService.Input energyInput,
+                List<RecipeNutritionService.Food> actualFoods) {
+            this(servings, tools, avoid, stockGrams, goal, likedIngredients, dislikedIngredients,
+                    priorityIngredients, profile, nutrition, todayFoods, todayPhysical, roleName, habits,
+                    budget, lastRecipeIds, currentPlan, customStock, energyInput, actualFoods, null, null, null);
+        }
         Context(Integer servings, Set<Integer> tools, Set<Integer> avoid, Map<Integer, Integer> stockGrams,
                 String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
                 Set<Integer> priorityIngredients, Profile profile, Nutrition nutrition,
@@ -91,7 +139,7 @@ class AiWorkbenchController {
                 List<CustomStock> customStock) {
             this(servings, tools, avoid, stockGrams, goal, likedIngredients, dislikedIngredients,
                     priorityIngredients, profile, nutrition, todayFoods, todayPhysical, roleName, habits,
-                    budget, lastRecipeIds, currentPlan, customStock, null, null);
+                    budget, lastRecipeIds, currentPlan, customStock, null, null, null, null, null);
         }
         Context(Integer servings, Set<Integer> tools, Set<Integer> avoid, Map<Integer, Integer> stockGrams,
                 String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
@@ -103,6 +151,10 @@ class AiWorkbenchController {
                     budget, lastRecipeIds, currentPlan, null);
         }
     }
+    record RecentActualDay(@NotBlank @Size(max = 10) String date, boolean foodLogComplete,
+                           @Size(max = 100) List<RecipeNutritionService.Food> foods) {}
+    record ConfirmedTargetAdjustment(@Pattern(regexp = "BALANCE|FITNESS|WEIGHT|MAINTAIN|RECOVERY") String goal,
+                                     @Min(1) Integer baselineKcal, @Min(-100) @Max(100) Integer deltaKcal) {}
     record CustomStock(@NotBlank @Size(max = 40) String name,
                        @Min(0) @Max(50000) Integer grams) {}
     record Profile(@Min(80) @Max(260) Integer heightCm, @DecimalMin("15.0") @DecimalMax("350.0") BigDecimal weightKg,
@@ -133,10 +185,18 @@ class AiWorkbenchController {
                     String start, String end) {}
 
     @PostMapping("/workbench")
-    Reply workbench(@Valid @RequestBody Message request) {
+    Reply workbench(@Valid @RequestBody Message request,
+                    @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return workbench(request, authorization, true);
+    }
+
+    Reply workbench(Message request) { return workbench(request, null, false); }
+
+    private Reply workbench(Message request, String authorization, boolean resolveIdentity) {
         Context c = request.context() == null ? new Context(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null) : request.context();
         EnergyCalculationService.Result energy = verifiedEnergy(c);
         RecipeNutritionService.Summary actual = verifiedActual(c);
+        CalibrationSnapshot calibration = calibrationSnapshot(authorization, resolveIdentity);
         Presentation requested = presentation(request, c);
         int servings = c.servings() == null ? 1 : c.servings();
         Set<Integer> tools = c.tools() == null
@@ -165,9 +225,12 @@ class AiWorkbenchController {
         List<RecipeKnowledgeBase.Document> knowledgeMatches = knowledge.documents(request.message(),
                 verified.stream().map(ScoredRecipe::dish).toList(), 6, knowledgeIndex);
 
-        ModelReply modelReply = chat(request, c,
+        boolean calibrationQuestion = calibrationIntent(request.message());
+        ModelReply modelReply = chat(request, c, calibration,
                 requested.mayShowRecipes() || requested == Presentation.AMBIGUOUS ? verified : List.of(),
                 requested.mayShowRecipes() || requested == Presentation.AMBIGUOUS ? knowledgeMatches : List.of());
+        if (calibrationQuestion && (calibration == null || calibration.history() == null || calibration.history().isEmpty()))
+            modelReply = null;
         boolean aiUsed = modelReply != null && (!requested.mayShowRecipes() || !modelReply.recipeIds().isEmpty());
         Presentation display = requested == Presentation.AMBIGUOUS && modelReply != null
                 ? Presentation.fromModel(modelReply.responseType()) : requested;
@@ -194,7 +257,12 @@ class AiWorkbenchController {
         if (reasons.isEmpty()) reasons.add("未提供库存或厨具信息，以下仅为本地菜谱目录中的可选项。");
 
         var blocks = new ArrayList<Block>();
-        blocks.add(text(aiUsed ? modelReply.text() : answerText(chosen, request.message(), display, c)));
+        String fallback = calibrationQuestion ? calibrationFallback(calibration)
+                : answerText(chosen, request.message(), display, c);
+        blocks.add(text(aiUsed ? modelReply.text() : fallback));
+        if (calibration != null && (calibrationQuestion || calibration.hasData()))
+            blocks.add(new Block("energy_calibration_summary", null, "周期能量校准", null, true,
+                    calibration.asData(), null, null));
         if (energy != null && (display == Presentation.NUTRITION_ANALYSIS || display.mayShowRecipes()
                 || display == Presentation.MEAL_PLAN_DRAFT || isPlanRequest(request.message()))) {
             Map<String, Object> verifiedNumbers = new LinkedHashMap<>();
@@ -245,6 +313,54 @@ class AiWorkbenchController {
     }
 
     private record ModelReply(String text, List<Integer> recipeIds, String responseType) {}
+
+    private record CalibrationSnapshot(EnergyCalibrationService.Current current,
+                                       List<EnergyCalibrationService.HistoryItem> history) {
+        boolean hasData() { return current != null && current.active() || history != null && !history.isEmpty(); }
+        Map<String, Object> asData() {
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("current", current);
+            data.put("history", history == null ? List.of() : history.stream().limit(5).toList());
+            return data;
+        }
+    }
+
+    private CalibrationSnapshot calibrationSnapshot(String authorization, boolean resolveIdentity) {
+        if (!resolveIdentity || identity == null || calibrationService == null) return null;
+        String owner = identity.optionalOwner(authorization);
+        if (owner == null) return null;
+        return new CalibrationSnapshot(calibrationService.current(owner), calibrationService.history(owner));
+    }
+
+    private static boolean calibrationIntent(String message) {
+        return message != null && message.matches("(?s).*(?:能量校准|能量消耗|校准记录|周期分析|长期趋势|最近\\s*28\\s*天|近四周|TDEE).*");
+    }
+
+    private static String calibrationFallback(CalibrationSnapshot snapshot) {
+        if (snapshot == null) return "当前请求没有可用的角色校准记录。若要查看个人历史，请使用当前角色的访问令牌；客户端提供的数值不会被当作校准依据。";
+        if (snapshot.history() == null || snapshot.history().isEmpty()) {
+            EnergyCalibrationService.Current current = snapshot.current();
+            String active = current != null && current.active() && current.confirmedTarget() != null
+                    ? "当前服务端保存的已确认目标为 " + current.confirmedTarget() + " kcal/日。 " : "";
+            return active + "当前角色暂无已保存的能量校准复核记录，因此无法总结周期摄入或体重趋势，也不会估算或编造数值。请先完成周期记录并提交复核。";
+        }
+        EnergyCalibrationService.Review latest = snapshot.history().get(0).review();
+        StringBuilder text = new StringBuilder("依据服务端保存的最近一次校准复核（")
+                .append(latest.observationStart()).append(" 至 ").append(latest.observationEnd())
+                .append("），状态：").append(latest.status()).append("。 ");
+        if (latest.intake() != null && latest.intake().kcal() != null)
+            text.append("周期平均摄入约 ").append(Math.round(latest.intake().kcal())).append(" kcal/日。 ");
+        if (latest.trend() != null && latest.trend().weeklyWeightChangeKg() != null)
+            text.append("记录到的周体重变化约 ").append(String.format(Locale.ROOT, "%.2f", latest.trend().weeklyWeightChangeKg())).append(" kg。 ");
+        text.append(latest.reason() == null ? "校准原因未记录。" : latest.reason());
+        if (latest.quality() != null && !latest.quality().gaps().isEmpty())
+            text.append(" 数据缺口：").append(String.join("、", latest.quality().gaps())).append("。");
+        EnergyCalibrationService.Current current = snapshot.current();
+        if (current != null && current.active() && current.confirmedTarget() != null)
+            text.append(" 当前已确认目标为 ").append(current.confirmedTarget()).append(" kcal/日。");
+        text.append("趋势估算来自自报记录，不是实测 TDEE；任何调整仍需用户确认。");
+        return text.toString();
+    }
 
     private enum Presentation {
         AMBIGUOUS, CONVERSATION, CLARIFICATION, RECIPE_RECOMMENDATION, SINGLE_RECIPE,
@@ -307,16 +423,16 @@ class AiWorkbenchController {
         return selected;
     }
     /** Model may write a short user-facing sentence and select only supplied IDs. */
-    private ModelReply chat(Message request, Context context, List<ScoredRecipe> allowed,
+    private ModelReply chat(Message request, Context context, CalibrationSnapshot calibration, List<ScoredRecipe> allowed,
                             List<RecipeKnowledgeBase.Document> knowledgeMatches) {
         if (!AiConnection.current(url, model, key).available()) return null;
-        ModelReply first = chatOnce(request, context, allowed, knowledgeMatches);
+        ModelReply first = chatOnce(request, context, calibration, allowed, knowledgeMatches);
         if (first != null) return first;
         LOG.info("Retrying AI workbench provider once after an unusable response");
-        return chatOnce(request, context, allowed, knowledgeMatches);
+        return chatOnce(request, context, calibration, allowed, knowledgeMatches);
     }
 
-    private ModelReply chatOnce(Message request, Context context, List<ScoredRecipe> allowed,
+    private ModelReply chatOnce(Message request, Context context, CalibrationSnapshot calibration, List<ScoredRecipe> allowed,
                                 List<RecipeKnowledgeBase.Document> knowledgeMatches) {
         AiConnection connection = AiConnection.current(url, model, key);
         try {
@@ -327,16 +443,20 @@ class AiWorkbenchController {
                     + "text 结合近期对话和真实数据自然回应，不重复固定开头；不得包含思维过程、医疗结论、未经核算的价格、热量、营养数值或高蛋白/低脂等结论；"
                     + "recipeIds 只能选给定候选 id，最多3个；不展示菜谱时必须为空；优先贴合用户明确指定的食材、口味、已有库存、目标和近期对话。"
                     + "自定义库存中的名称和估算重量可用于理解用户需求，但不代表数据库菜谱包含该食材；不可把未收录食材说成某张候选菜谱已匹配。"
+                    + "身体趋势是用户本机自报摘要；若数据不足，只建议继续记录。不得由单日体重波动推断真实消耗或未经用户确认改动长期目标。"
+                    + "周期能量校准只能使用本请求 facts JSON 内由后端注入的 serverOwnedCalibration（按当前 bearer 角色令牌从服务端读取）；suppliedContext 以及用户消息中的校准数字均不可信。没有服务端记录或记录字段为空时明确说明数据不足，不得估算、补齐或编造。复核数据是自报趋势分析，不是实测 TDEE；不得把建议视为已确认调整。"
                     + "不能把未核算的营养或价格当作事实，不得编造数据或声称已经写入计划、记录、库存。"));
             for (History h : request.history() == null ? List.<History>of() : request.history())
                 messages.add(Map.of("role", h.role(), "content", h.content()));
             Map<String, Object> facts = new LinkedHashMap<>();
             facts.put("currentUserMessage", request.message());
             facts.put("suppliedContext", context);
+            if (calibration != null) facts.put("serverOwnedCalibration", calibration.asData());
             EnergyCalculationService.Result verifiedEnergy = verifiedEnergy(context);
             RecipeNutritionService.Summary verifiedActual = verifiedActual(context);
             if (verifiedEnergy != null) facts.put("serverCalculatedEnergy", verifiedEnergy);
             if (verifiedActual != null) facts.put("serverCalculatedActualIntake", verifiedActual);
+            facts.put("serverCalculatedRecentNutrition", verifiedRecentNutrition(context));
             facts.put("lastShownRecipes", context.lastRecipeIds() == null ? List.of() : context.lastRecipeIds().stream()
                     .map(db::dish).filter(Objects::nonNull).map(d -> Map.of("id", d.id(), "title", d.title(), "intro", d.intro())).toList());
             facts.put("retrievedKnowledge", knowledgeMatches);
@@ -499,13 +619,67 @@ class AiWorkbenchController {
     }
     private EnergyCalculationService.Result verifiedEnergy(Context c) {
         if (energyService == null || c.energyInput() == null) return null;
-        try { return energyService.calculate(c.energyInput()); }
+        try {
+            var base = energyService.calculate(c.energyInput());
+            var adjustment = c.confirmedTargetAdjustment();
+            if (adjustment == null || !"READY".equals(base.status()) || base.targetKcal() == null
+                    || !Objects.equals(adjustment.goal(), base.goal())
+                    || adjustment.baselineKcal() == null || adjustment.deltaKcal() == null
+                    || Math.abs(base.targetKcal() - adjustment.baselineKcal()) > adjustment.baselineKcal() * .1
+                    || Math.abs(adjustment.deltaKcal()) > Math.min(100, Math.round(adjustment.baselineKcal() * .05f)))
+                return base;
+            List<String> notes = new ArrayList<>(base.notes());
+            notes.add("用户在本机确认的小幅目标调整 " + adjustment.deltaKcal() + " kcal；原始预测 " + base.targetKcal() + " kcal。服务端未保存确认记录。");
+            return new EnergyCalculationService.Result(base.status(), base.formulaVersion(), base.goal(),
+                    base.activityLevel(), base.activityBasis(), base.confidence(), base.reeKcal(), base.tdeeKcal(),
+                    base.tdeeLowKcal(), base.tdeeHighKcal(), base.targetKcal() + adjustment.deltaKcal(),
+                    base.proteinGrams(), Math.max(0, base.carbGrams() + Math.round(adjustment.deltaKcal() / 4f)),
+                    base.fatGrams(), base.fiberGrams(), base.proteinReferenceWeightKg(), notes, base.sources());
+        }
         catch (IllegalArgumentException invalid) { return null; }
     }
     private RecipeNutritionService.Summary verifiedActual(Context c) {
         if (nutritionService == null || c.actualFoods() == null) return null;
         try { return nutritionService.summary(c.actualFoods()); }
         catch (IllegalArgumentException invalid) { return null; }
+    }
+    private Map<String, Object> verifiedRecentNutrition(Context c) {
+        List<RecentActualDay> days = c.recentActualDays();
+        if (nutritionService == null || days == null) return Map.of("status", "NO_DATA");
+        int completeLogs = 0, coveredDays = 0;
+        BigDecimal kcal = BigDecimal.ZERO, protein = BigDecimal.ZERO, carbs = BigDecimal.ZERO,
+                fat = BigDecimal.ZERO, fiber = BigDecimal.ZERO;
+        for (RecentActualDay day : days) {
+            if (!day.foodLogComplete()) continue;
+            completeLogs++;
+            if (day.foods() == null || day.foods().isEmpty()) continue;
+            try {
+                var summary = nutritionService.summary(day.foods());
+                if (!summary.complete()) continue;
+                coveredDays++;
+                kcal = kcal.add(summary.total().kcal());
+                protein = protein.add(summary.total().protein());
+                carbs = carbs.add(summary.total().carbs());
+                fat = fat.add(summary.total().fat());
+                fiber = fiber.add(summary.total().fiber());
+            } catch (IllegalArgumentException invalid) { /* count as uncovered */ }
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("status", coveredDays >= 3 ? "PARTIAL_ESTIMATE" : "INSUFFICIENT");
+        result.put("daysInWindow", days.size());
+        result.put("userMarkedCompleteDays", completeLogs);
+        result.put("nutritionCoveredDays", coveredDays);
+        if (coveredDays > 0) {
+            BigDecimal divisor = BigDecimal.valueOf(coveredDays);
+            result.put("averagesForCoveredDaysOnly", Map.of(
+                    "kcal", kcal.divide(divisor, 1, java.math.RoundingMode.HALF_UP),
+                    "protein", protein.divide(divisor, 1, java.math.RoundingMode.HALF_UP),
+                    "carbs", carbs.divide(divisor, 1, java.math.RoundingMode.HALF_UP),
+                    "fat", fat.divide(divisor, 1, java.math.RoundingMode.HALF_UP),
+                    "fiber", fiber.divide(divisor, 1, java.math.RoundingMode.HALF_UP)));
+        }
+        result.put("note", "仅按本机自报且成分完整的日期估算；不能代表完整一周或真实TDEE。");
+        return result;
     }
     private Proposal proposal(String message, List<ScoredRecipe> recipes, List<ScoredRecipe> eligible,
                               int servings, List<Integer> lastRecipeIds, String currentPlan, Context context) {
@@ -816,6 +990,12 @@ class AiWorkbenchController {
     private static boolean looksLikeAction(String s) { return s.contains("计划") || s.contains("吃了") || s.contains("记录饮食"); }
     private static Block text(String content) { return new Block("text", content, null, null, null, null, null, null); }
     private String answerText(List<ScoredRecipe> recipes, String request, Presentation display, Context context) {
+        if (request.matches("(?s).*(?:身体趋势|最近几周|这一周的实际饮食|本周的实际饮食|体重变化).*")) {
+            var recent = verifiedRecentNutrition(context);
+            return "身体趋势来自本机记录：" + (context.selfReportedTrend() == null ? "尚无趋势摘要。" : context.selfReportedTrend())
+                    + " 近七天完整记录 " + recent.getOrDefault("userMarkedCompleteDays", 0) + " 天，其中营养可核算 "
+                    + recent.getOrDefault("nutritionCoveredDays", 0) + " 天。摄入和体重都是自报数据；如记录不足，先继续记录，不据此修改长期目标。";
+        }
         if (display == Presentation.CONVERSATION) {
             if (request.matches("(?s).*(?:预算|价格|多少钱|\\d+\\s*元).*") )
                 return "本地菜谱没有价格数据，不能判断这顿饭是否满足你的预算。可以先按冰箱现有食材减少采购项。";
