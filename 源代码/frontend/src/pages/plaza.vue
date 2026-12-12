@@ -71,7 +71,7 @@
 
       <view v-if="hero" class="hero card" >
         <view class="thumb-wrap" @click="openRecipe(hero)">
-          <image v-if="heroPhoto" class="hero-image" :src="heroPhoto.src" mode="aspectFill" />
+          <image v-if="heroPhoto" class="hero-image" :src="heroPhoto.src" mode="aspectFit" />
           <view v-else class="hero-image placeholder"><text class="placeholder-text">{{ hero.title.slice(0, 2) }}</text></view>
         </view>
         <view class="hero-body">
@@ -361,7 +361,7 @@ onShow(() => {
 @media(min-width:760px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .hero{overflow:hidden;padding:0;margin:22rpx 0 0}
 .thumb-wrap{display:block}
-.hero-image{display:block;width:100%;height:320rpx}
+.hero-image{display:block;width:100%;height:320rpx;background:#f8f0e5}
 .placeholder{display:grid;place-items:center;background:linear-gradient(135deg,#fbf2e8,#f2e5d5)}
 .placeholder-text{font-family:Georgia,'Songti SC',serif;color:#8c6c58;font-size:64rpx;font-weight:700}
 .hero-body{padding:22rpx 24rpx 24rpx}
