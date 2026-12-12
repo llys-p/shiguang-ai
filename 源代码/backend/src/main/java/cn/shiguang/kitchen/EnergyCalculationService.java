@@ -62,6 +62,10 @@ class EnergyCalculationService {
             notes.add("19 岁以下不使用本成人公式，也不自动生成减脂或增肌热量目标。");
             return empty("UNSUPPORTED", goal, activity, basis, notes);
         }
+        if (in.special() == null) {
+            notes.add("请确认是否存在孕期、哺乳期、照护或其他特殊情况；未确认前不生成通用能量目标。");
+            return empty("NEEDS_INPUT", goal, activity, basis, notes);
+        }
         if (in.special() != null && !"none".equals(in.special()) || "RECOVERY".equals(goal)) {
             notes.add("这一身体情况需要个体评估；这里不生成通用热量或高蛋白处方。");
             return empty("UNSUPPORTED", goal, activity, basis, notes);

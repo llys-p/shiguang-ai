@@ -35,33 +35,47 @@ export async function withGuestCredential(create, request) {
 }
 
 export async function addBuiltinPlan({ recipeId, date, meal, servings }) {
+  const activeTokenKey = tokenKey()
   if (!Number.isInteger(recipeId) || recipeId < 1 || !isPlanDate(date) || date < todayDate() ||
       !planMeals.some(item => item.id === meal) || !Number.isInteger(servings) || servings < 1 || servings > 12)
     throw new Error('请选择有效的菜谱、日期、餐次和人数。')
   if (getPlanEntries().some(entry => entry.date === date && entry.meal === meal && entry.detail.dish.id === recipeId))
     throw new Error('这道菜已经安排在所选餐次。')
   const detail = await api(`/recipes/${recipeId}?servings=${servings}`)
+  if (tokenKey() !== activeTokenKey) throw new Error('角色已切换，请重新选择菜谱。')
   if (detail.ingredients.some(item => getProfile().avoid.includes(item.id)))
     throw new Error('这道菜含当前忌口食材，无法加入计划。')
   const { result: saved } = await withGuestCredential(true, credential =>
-    api('/plans/entries', { recipeId, date, meal, servings }, { headers: header(credential) }))
+    tokenKey() === activeTokenKey
+      ? api('/plans/entries', { recipeId, date, meal, servings }, { headers: header(credential) })
+      : Promise.reject(new Error('角色已切换，请重新选择菜谱。')))
+  if (tokenKey() !== activeTokenKey) throw new Error('角色已切换；原角色的计划会在下次打开时同步。')
   mirrorGuestPlan({ ...saved, detail })
   return saved
 }
 
 export async function syncGuestPlans() {
+  const activeTokenKey = tokenKey()
   const credential = await token(false)
-  if (!credential) return 0
-  const { result: rows } = await withGuestCredential(false, current =>
-    api('/plans/entries', undefined, { headers: header(current) }))
-  const local = getPlanEntries()
+  if (!credential || tokenKey() !== activeTokenKey) return 0
+  // A replaced local database invalidates the saved guest token. Reissue it
+  // on 401 so the device-local plan remains usable without a stale-token error.
   let added = 0
-  for (const row of rows) {
-    if (local.some(entry => entry.serverId === row.id)) continue
-    const detail = await api(`/recipes/${row.recipeId}?servings=${row.servings}`)
-    if (mirrorGuestPlan({ ...row, detail }).added) added++
+  const pageSize = 100
+  for (let page = 1; page <= 1000; page++) {
+    if (tokenKey() !== activeTokenKey) return added
+    const { result: rows } = await withGuestCredential(true, current =>
+      api(`/plans/entries?page=${page}&size=${pageSize}`, undefined, { headers: header(current) }))
+    if (tokenKey() !== activeTokenKey) return added
+    for (const row of rows) {
+      if (getPlanEntries().some(entry => entry.serverId === row.id)) continue
+      const detail = await api(`/recipes/${row.recipeId}?servings=${row.servings}`)
+      if (tokenKey() !== activeTokenKey) return added
+      if (mirrorGuestPlan({ ...row, detail }).added) added++
+    }
+    if (rows.length < pageSize) return added
   }
-  return added
+  throw new Error('计划记录过多，尚未同步全部历史；请稍后重试。')
 }
 
 export async function removeGuestPlan(serverId) {
@@ -69,7 +83,7 @@ export async function removeGuestPlan(serverId) {
   const credential = await token(false)
   if (!credential) throw new Error('找不到当前角色的计划凭证。')
   try {
-    await withGuestCredential(false, current => api(`/plans/entries/${encodeURIComponent(serverId)}`, {},
+    await withGuestCredential(true, current => api(`/plans/entries/${encodeURIComponent(serverId)}`, {},
       { method: 'DELETE', headers: header(current) }))
   } catch (error) {
     if (error.statusCode !== 404) throw error

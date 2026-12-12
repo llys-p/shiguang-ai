@@ -94,7 +94,7 @@ class PlazaCatalog {
         groups.add(new Group("rice", "米饭", filter(snapshot.cards(), null, "RICE", null, null, null, null, false).size()));
         groups.add(new Group("noodle", "面条", filter(snapshot.cards(), null, "NOODLE", null, null, null, null, false).size()));
         groups.add(new Group("porridge", "粥", filter(snapshot.cards(), null, "PORRIDGE", null, null, null, null, false).size()));
-        groups.add(new Group("protein", "高蛋白", filter(snapshot.cards(), null, null, null, null, null, "high-protein", false).size()));
+        groups.add(new Group("protein", "含蛋白质主料", filter(snapshot.cards(), null, null, null, null, null, "high-protein", false).size()));
         return groups.stream().filter(group -> group.count() > 0).toList();
     }
 
