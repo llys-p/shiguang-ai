@@ -14,7 +14,7 @@
       </view>
       <view class="heading">{{ detail.dish.title }}</view>
       <view v-if="photo" class="recipe-photo-wrap">
-        <image class="recipe-photo" :src="photo.src" mode="aspectFill" />
+        <image class="recipe-photo" :src="photo.src" mode="widthFix" />
         <view v-if="photo.kind === 'generated'" class="photo-credit">AI 生成菜品示意图 · 实际成品可能不同</view>
         <view v-else class="photo-credit">菜品示例照片 · {{ photo.author }} · {{ photo.license }}</view>
         <button v-if="photo.source" class="photo-source" @click="openPhotoSource">查看照片来源</button>
@@ -520,7 +520,7 @@ function confirm() {
 .stock-note.short { color:#a66a43 }
 .tutorial-note { margin:18rpx 0 }
 .recipe-photo-wrap { margin: 18rpx 0 24rpx; overflow: hidden; border-radius: 22rpx; background: #fbf2e8 }
-.recipe-photo { width: 100%; height: 360rpx; display: block }
+.recipe-photo { width: 100%; height: auto; display: block }
 .photo-credit { padding: 12rpx 18rpx 0; color: #785d4e; font-size: 21rpx }
 .photo-source { margin: 0 12rpx 8rpx auto; width: fit-content; padding: 0 10rpx; color: #aa5835; background: transparent; font-size: 21rpx }
 .sub-title { margin-top:20rpx }

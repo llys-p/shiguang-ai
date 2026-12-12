@@ -1,7 +1,7 @@
 <template>
   <view class="recipe-card" :class="{ wide }">
     <view class="thumb-wrap" @click="emit('open', card)">
-      <image v-if="photo" class="thumb" :src="photo.src" mode="aspectFill" lazy-load />
+      <image v-if="photo" class="thumb" :src="photo.src" mode="aspectFit" lazy-load />
       <view v-else class="thumb placeholder">
         <text class="placeholder-text">{{ card.title.slice(0, 2) }}</text>
       </view>
@@ -36,7 +36,7 @@ const photo = computed(() => recipePhoto(props.card.id, props.card.title))
 .recipe-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:#fffcf6;border:1px solid #e3e2d3;border-radius:20rpx;break-inside:avoid}
 .recipe-card.wide{flex-direction:row}
 .thumb-wrap{position:relative;flex:none}
-.thumb{display:block;width:100%;height:190rpx}
+.thumb{display:block;width:100%;height:280rpx;background:#f8f0e5}
 .recipe-card.wide .thumb{width:210rpx;height:100%;min-height:190rpx}
 .placeholder{display:grid;place-items:center;background:linear-gradient(135deg,#fbf2e8,#f2e5d5)}
 .placeholder-text{font-family:Georgia,'Songti SC',serif;color:#8c6c58;font-size:44rpx;font-weight:700}
