@@ -19,7 +19,7 @@
           <view v-if="health.coveredDays" class="metrics"><view><text class="metric">{{ health.averages.kcal }}</text><view class="meta">已覆盖日平均 kcal</view></view><view><text class="metric">{{ health.averages.protein }}</text><view class="meta">平均蛋白质 g</view></view></view>
           <view v-if="health.coveredDays" class="meta">碳水 {{ health.averages.carbs }} g · 脂肪 {{ health.averages.fat }} g · 膳食纤维 {{ health.averages.fiber }} g（均为已覆盖日平均估算）</view>
           <view v-else class="meta">记录不足，暂不计算平均摄入；请在记录页确认全天完整记录。</view>
-          <view v-if="health.coveredDays < health.expectedDays" class="meta">这些数值不能代表整周平均，也不能据此计算真实能量消耗。</view>
+          <view v-if="health.coveredDays < 7" class="meta">这些数值不能代表整周平均，也不能据此计算真实能量消耗。</view>
           <view class="meta">计划完成 {{ health.plan.completed }}/{{ health.plan.total }}{{ health.plan.percent == null ? '（无计划）' : '（' + health.plan.percent + '%）' }} · 计划餐次与实际摄入分别统计。</view>
           <view class="meta">本周平均体重 {{ bodyChange.currentWeight == null ? '记录不足' : bodyChange.currentWeight + ' kg' }} · 上周 {{ bodyChange.previousWeight == null ? '记录不足' : bodyChange.previousWeight + ' kg' }} · 周均变化 {{ health.weightTrend == null ? '记录不足（本周/上周 ' + health.weightSamples.current + '/' + health.weightSamples.previous + ' 次）' : (health.weightTrend > 0 ? '+' : '') + health.weightTrend + ' kg' }}</view>
           <view class="meta">腰围变化 {{ health.waistChange == null ? '记录不足' : signed(health.waistChange) + ' cm' }}<template v-if="bodyChange.bodyFatChange != null"> · 体脂率变化 {{ signed(bodyChange.bodyFatChange) }} 个百分点</template> · 步数 {{ health.steps.days ? health.steps.average + ' 步／已记录日（' + health.steps.days + ' 天）' : '未记录' }}</view>

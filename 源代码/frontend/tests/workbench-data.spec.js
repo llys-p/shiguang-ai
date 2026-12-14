@@ -29,16 +29,17 @@ test.describe('AI workbench data layer', () => {
       const { entry } = savePlanEntry({ date, meal: 'dinner', detail: changed })
       recordEaten(entry, 0.5)
       removePlanEntry(entry.key)
-      const foods = actualFoods(date, [], readActualMeals(), { foods: [] })
+      const legacy = { date, key: 'deleted-old-plan', title: detail.dish.title, dishId: detail.dish.id, servings: 1 }
+      const foods = actualFoods(date, [], [...readActualMeals(), legacy], { foods: [] })
       const custom = { ...detail, dish: { ...detail.dish, id: -1, title: '番茄' } }
       return nutritionSummary([...foods, planNutritionFood(custom), planNutritionFood(detail, 0.5)], true)
     })
-    expect(result.listedItems).toBe(3)
+    expect(result.listedItems).toBe(4)
     expect(result.coveredItems).toBe(1)
     expect(result.complete).toBe(false)
     expect(result.total).toBeNull()
     expect(result.knownOnly.kcal).toBe(48.2)
-    expect(result.items.map(item => item.complete)).toEqual([false, false, true])
+    expect(result.items.map(item => item.complete)).toEqual([false, false, false, true])
   })
 
   test('context snapshots remain immutable when body data changes', async ({ page }) => {

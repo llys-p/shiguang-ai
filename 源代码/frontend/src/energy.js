@@ -53,10 +53,8 @@ export function actualFoods(date, entries, eaten, diary) {
       const entry = planned.get(row.key)
       if (row.nutritionFood) return row.nutritionFood
       if (entry) return planNutritionFood(entry.detail, row.servings || 1)
-      if (!Number.isInteger(row.dishId) || row.dishId < 1) {
-        return { name: row.title, unquantified: true }
-      }
-      return { recipeId: row.dishId, servings: 1, portion: row.servings || 1 }
+      // Older records may outlive the plan and have only an ID shared by substitutions.
+      return { name: row.title, unquantified: true }
     }),
   ]
 }
