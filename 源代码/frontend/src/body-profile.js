@@ -3,13 +3,14 @@ const storageKey = () => roleStorageKey('bodyProfile')
 const activities = { light: [1.40, 1.69], moderate: [1.70, 1.99], vigorous: [2.00, 2.40] }
 const sexes = ['undisclosed', 'male', 'female']
 const specialCases = ['none', 'pregnant', 'nursing', 'care', 'other']
-const empty = () => ({ age: null, heightCm: null, weightKg: null, formulaSex: 'undisclosed', activity: 'light', activityLevel: null, special: 'none', targetWeightKg: null, bodyFatPercent: null, waistCm: null, sedentary: null, averageSteps: null, dailyMovement: null, workoutsPerWeek: null, workoutMinutes: null, workoutType: null, workoutIntensity: null, strengthTraining: null, updatedAt: null })
+const empty = () => ({ age: null, heightCm: null, weightKg: null, formulaSex: 'undisclosed', activity: 'light', activityLevel: null, special: null, targetWeightKg: null, bodyFatPercent: null, waistCm: null, sedentary: null, averageSteps: null, dailyMovement: null, workoutsPerWeek: null, workoutMinutes: null, workoutType: null, workoutIntensity: null, strengthTraining: null, updatedAt: null })
 
 function valid(body) {
   return body && (body.age === null || Number.isInteger(body.age) && body.age >= 1 && body.age <= 120) &&
     (body.heightCm === null || Number.isFinite(body.heightCm) && body.heightCm >= 80 && body.heightCm <= 250) &&
     (body.weightKg === null || Number.isFinite(body.weightKg) && body.weightKg >= 15 && body.weightKg <= 350) &&
-    sexes.includes(body.formulaSex) && Object.prototype.hasOwnProperty.call(activities, body.activity) && specialCases.includes(body.special)
+    sexes.includes(body.formulaSex) && Object.prototype.hasOwnProperty.call(activities, body.activity) &&
+    (body.special == null || specialCases.includes(body.special))
 }
 
 export function readBodyProfile() {
@@ -18,7 +19,9 @@ export function readBodyProfile() {
   catch { throw new Error('无法读取身体基础资料。') }
   if (saved === '' || saved == null) return empty()
   if (!valid(saved)) throw new Error('身体基础资料无法读取。')
-  return { ...empty(), ...saved }
+  // Older records did not persist the screening answer. Keep them readable, but
+  // preserve the unanswered state so it cannot silently become "none".
+  return { ...empty(), ...saved, special: saved.special ?? null }
 }
 
 function optionalNumber(value, integer, min, max, label) {

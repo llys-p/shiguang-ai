@@ -55,7 +55,7 @@
           <button class="entry-recipe" @click="openDetail(entry.key)">
             <view class="entry-title">{{ entry.detail.dish.title }} <text class="entry-arrow">›</text></view>
             <view v-if="entry.conflict.length" class="conflict">含忌口：{{ entry.conflict.join('、') }}</view>
-            <view class="meta">{{ recipeNutrition[entry.detail.dish.id]?.complete ? '每份约 ' + recipeNutrition[entry.detail.dish.id].perServing.kcal + ' kcal · 蛋白质 ' + recipeNutrition[entry.detail.dish.id].perServing.protein + ' g' : '营养未完整核算' }}</view>
+            <view class="meta">{{ recipeNutrition[entry.key]?.complete ? '每份约 ' + recipeNutrition[entry.key].total.kcal + ' kcal · 蛋白质 ' + recipeNutrition[entry.key].total.protein + ' g' : '营养未完整核算' }}</view>
           </button>
           <view class="entry-actions">
             <button v-if="!household.cooked.includes(entry.key)" class="small" aria-label="已做并扣库存" @click="cook(entry)">做</button>
@@ -114,6 +114,7 @@ import {
   savePlanEntry, shiftPlanDate, todayDate,
 } from '../meal-plan'
 import { currentRole } from '../roles'
+import { planNutritionFood } from '../meal-plan'
 import { estimateCurrentEnergy, nutritionSummary } from '../energy'
 
 const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
@@ -196,16 +197,16 @@ function refresh() {
 }
 async function loadNutrition() {
   const date = selectedDate.value, roleId = currentRole().id
-  const day = entries.value.filter(entry => entry.date === date && Number.isInteger(entry.detail?.dish?.id) && entry.detail.dish.id > 0)
+  const day = entries.value.filter(entry => entry.date === date)
+  const foods = day.map(entry => planNutritionFood(entry.detail))
   try {
-    const [energy, summary, ...recipes] = await Promise.all([
+    const [energy, summary] = await Promise.all([
       estimateCurrentEnergy(date),
-      nutritionSummary(day.map(entry => ({ recipeId: entry.detail.dish.id, servings: entry.detail.servings, portion: 1 }))),
-      ...day.map(entry => api(`/nutrition/recipes/${entry.detail.dish.id}?servings=${entry.detail.servings}`)),
+      nutritionSummary(foods, true),
     ])
     if (date !== selectedDate.value || roleId !== currentRole().id) return
     dayEnergy.value = energy; dayNutrition.value = summary
-    recipeNutrition.value = Object.fromEntries(day.map((entry, i) => [entry.detail.dish.id, recipes[i]]))
+    recipeNutrition.value = Object.fromEntries(day.map((entry, i) => [entry.key, summary.items[i]]))
   } catch (e) { actionError.value = '营养核算暂不可用：' + e.message }
 }
 

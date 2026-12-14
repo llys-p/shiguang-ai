@@ -2,7 +2,7 @@ import { api } from './kitchen'
 import { readBodyProfile, latestWeight } from './body-profile'
 import { readWellness } from './wellness'
 import { effectiveGoal } from './goal-periods'
-import { todayDate } from './meal-plan'
+import { todayDate, planNutritionFood } from './meal-plan'
 import { withGuestCredential } from './guest-plan'
 import { applyCurrentTargetAdjustment, invalidateTargetAdjustmentCache } from './target-adjustment'
 
@@ -24,7 +24,8 @@ export function energyInput(date = todayDate()) {
 }
 
 export async function estimateCurrentEnergy(date = todayDate()) {
-  return applyCurrentTargetAdjustment(await api('/energy/estimate', energyInput(date)), effectiveGoal(date))
+  const estimate = await api('/energy/estimate', energyInput(date))
+  return estimate.status === 'READY' ? applyCurrentTargetAdjustment(estimate, effectiveGoal(date)) : estimate
 }
 
 export async function saveCurrentEnergy(date = todayDate()) {
@@ -40,8 +41,8 @@ export async function energyHistory() {
     { method: 'GET', headers: { Authorization: `Bearer ${credential}` } }))).result
 }
 
-export async function nutritionSummary(foods) {
-  return api('/nutrition/summary', { foods })
+export async function nutritionSummary(foods, includeItems = false) {
+  return api('/nutrition/summary', { foods, includeItems })
 }
 
 export function actualFoods(date, entries, eaten, diary) {
@@ -50,8 +51,12 @@ export function actualFoods(date, entries, eaten, diary) {
     ...(diary.foods || []).map(food => ({ name: food.name, grams: food.grams })),
     ...eaten.filter(row => row.date === date).map(row => {
       const entry = planned.get(row.key)
-      if (!Number.isInteger(row.dishId) || row.dishId < 1) return { name: row.title, grams: 1 }
-      return { recipeId: row.dishId, servings: entry?.detail?.servings || 1, portion: row.servings || 1 }
+      if (row.nutritionFood) return row.nutritionFood
+      if (entry) return planNutritionFood(entry.detail, row.servings || 1)
+      if (!Number.isInteger(row.dishId) || row.dishId < 1) {
+        return { name: row.title, unquantified: true }
+      }
+      return { recipeId: row.dishId, servings: 1, portion: row.servings || 1 }
     }),
   ]
 }

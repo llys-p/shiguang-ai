@@ -82,6 +82,7 @@ import { getPlanEntries, planMeals, todayDate } from '../meal-plan'
 import { readActualMeals } from '../progress'
 import { currentRole } from '../roles'
 import { readWellness, wellnessGoals } from '../wellness'
+import { planNutritionFood } from '../meal-plan'
 import { estimateCurrentEnergy, nutritionSummary, actualFoods } from '../energy'
 
 const today = todayDate()
@@ -153,8 +154,7 @@ async function refresh() {
     const [estimate, actual, planned] = await Promise.all([
       estimateCurrentEnergy(today),
       nutritionSummary(actualFoods(today, entries.value, eaten.value, diary.value)),
-      nutritionSummary(todayEntries.value.filter(entry => Number.isInteger(entry.detail?.dish?.id) && entry.detail.dish.id > 0)
-        .map(entry => ({ recipeId: entry.detail.dish.id, servings: entry.detail.servings, portion: 1 }))),
+      nutritionSummary(todayEntries.value.map(entry => planNutritionFood(entry.detail))),
     ])
     if (roleId !== currentRole().id) return
     energy.value = estimate; actualNutrition.value = actual; plannedNutrition.value = planned

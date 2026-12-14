@@ -353,7 +353,7 @@ async function load() {
       const entry = library().custom.find(
         (c) => c.key === customKey.value,
       )
-      detail.value = entry?.detail
+      detail.value = entry?.detail ? { ...entry.detail, customRecipe: true } : null
       authored.value = Boolean(entry?.authored)
       if (!detail.value) throw new Error('本机没有找到这道自定义菜谱。')
     } else {

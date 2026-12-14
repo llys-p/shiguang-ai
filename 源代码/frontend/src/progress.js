@@ -1,4 +1,4 @@
-import { isPlanDate, planMeals, planWeekDates, todayDate } from './meal-plan'
+import { isPlanDate, planMeals, planNutritionFood, planWeekDates, todayDate } from './meal-plan'
 import { foodGroupTotals } from './wellness'
 
 import { roleStorageKey } from './roles'
@@ -34,7 +34,8 @@ export function recordEaten(entry, servings = 1) {
   const rows = readActualMeals()
   if (rows.some(row => row.key === entry.key)) return rows
   return saveActualMeals([...rows, { key: entry.key, date: entry.date, meal: entry.meal,
-    dishId: entry.detail.dish.id, title: entry.detail.dish.title, servings }])
+    dishId: entry.detail.dish.id, title: entry.detail.dish.title, servings,
+    nutritionFood: planNutritionFood(entry.detail, servings) }])
 }
 
 export function undoEaten(key) {

@@ -117,7 +117,7 @@ export async function removeGuestPlan(serverId) {
 
 export async function persistLocalBuiltinPlan(entry) {
   const recipeId = entry?.detail?.dish?.id
-  if (entry?.serverId || !Number.isInteger(recipeId) || recipeId < 1 ||
+  if (entry?.serverId || entry?.detail?.customRecipe || entry?.detail?.flavorExtras?.length || !Number.isInteger(recipeId) || recipeId < 1 ||
       !isPlanDate(entry.date) || entry.date < todayDate()) return null
   const { result: saved } = await withGuestCredential(true, credential => api('/plans/entries', {
     recipeId, date: entry.date, meal: entry.meal, servings: entry.detail.servings,

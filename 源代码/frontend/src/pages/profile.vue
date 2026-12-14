@@ -82,6 +82,7 @@
         <view class="row"><input v-model="bodyDraft.targetWeightKg" class="field compact" type="digit" placeholder="目标体重 kg" aria-label="目标体重" /><input v-model="bodyDraft.bodyFatPercent" class="field compact" type="digit" placeholder="体脂率 %" aria-label="体脂率" /><input v-model="bodyDraft.waistCm" class="field compact" type="digit" placeholder="腰围 cm" aria-label="腰围" /></view>
         <view class="section">特殊情况</view>
         <view class="chips"><button v-for="item in specialCases" :key="item.id" class="chip" :class="{ picked: bodyDraft.special === item.id }" @click="bodyDraft.special = item.id">{{ item.label }}</button></view>
+        <view v-if="bodyDraft.special == null" class="meta hint">请明确选择一项；未回答时不会进行能量估计。</view>
         <view class="meta">孕期、哺乳、病后护理或其他需要特殊营养安排时，不给出通用能量数值。</view>
       </view>
       <view v-if="energy" class="message"><view>计算状态：{{ energy.status }} · {{ energy.activityBasis }} · 可信度 {{ energy.confidence }}</view><view v-if="energy.tdeeKcal">静息消耗估算 {{ energy.reeKcal }} 千卡／日；预计总消耗 {{ energy.tdeeKcal }} 千卡／日；当前目标摄入 {{ energy.targetKcal ?? '未设置' }} 千卡／日。</view><view v-else-if="energy.tdeeLowKcal">成人公式范围 {{ energy.tdeeLowKcal }}～{{ energy.tdeeHighKcal }} 千卡／日；未设置摄入目标。</view><view v-for="note in energy.notes || []" :key="note" class="meta">{{ note }}</view></view>
@@ -160,7 +161,7 @@ async function submit() {
   try {
     saveProfile(draft.value)
     saveBodyProfile(bodyDraft.value)
-    energy.value = await saveCurrentEnergy()
+    energy.value = bodyDraft.value.special == null ? null : await saveCurrentEnergy()
     toast('已保存饮食画像')
     if (getCurrentPages().length > 1) uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/home' }) })
     else uni.reLaunch({ url: '/pages/home' })

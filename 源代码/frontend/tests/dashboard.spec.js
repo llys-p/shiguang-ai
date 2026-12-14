@@ -24,6 +24,7 @@ test('个人画像、实际吃过、反馈与周报连贯工作', async ({ page 
   await page.locator('uni-input[aria-label="身高"] input').fill('170')
   await page.locator('uni-input[aria-label="基础体重"] input').fill('65')
   await exact(page, '女性公式').click()
+  await exact(page, '无特殊情况').click()
   await exact(page, '保存画像').click()
   await expect(exact(page, '保存画像')).toHaveCount(0)
 

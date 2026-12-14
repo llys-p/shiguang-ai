@@ -45,6 +45,30 @@ class RecipeNutritionServiceTest {
         assertEquals(new BigDecimal("18.0"), partial.knownOnly().kcal());
     }
 
+    @Test void explicitlyUnquantifiedCustomDishNeverBecomesOneGramIngredient() {
+        var summary = nutrition.summary(List.of(
+                new RecipeNutritionService.Food(null, null, "番茄", null, null, true)));
+        assertFalse(summary.complete());
+        assertEquals(0, summary.coveredItems());
+        assertEquals(1, summary.listedItems());
+        assertEquals(new BigDecimal("0.0"), summary.knownOnly().kcal());
+        assertTrue(summary.missing().get(0).contains("自定义菜/成分未核算"));
+    }
+
+    @Test void changedIngredientsDoNotInheritCatalogNutrition() {
+        var altered = new RecipeNutritionService.Food(2, 2, null, null, BigDecimal.ONE, false,
+                List.of(new RecipeNutritionService.IngredientAmount(1, 100)));
+        var original = new RecipeNutritionService.Food(2, 1, null, null, BigDecimal.ONE);
+        var result = nutrition.summary(List.of(altered, original), true);
+        assertFalse(result.items().get(0).complete());
+        assertNull(result.items().get(0).total());
+        assertEquals(new BigDecimal("96.4"), result.items().get(1).total().kcal());
+        assertEquals(1, result.coveredItems());
+        assertFalse(result.complete());
+        assertNull(result.total());
+        assertTrue(result.missing().get(0).contains("食材或用量已变更"));
+    }
+
     @Test void planningCandidatesAreDerivedFromCompleteCalculationsAndActualPortionsScale() {
         var ids = nutrition.completeRecipeIds();
         assertTrue(ids.contains(2));
