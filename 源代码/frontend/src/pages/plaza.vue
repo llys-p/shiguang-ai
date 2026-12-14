@@ -135,9 +135,15 @@
 
     <RecipePlanPicker v-if="picking" :recipe="picking" @close="picking = null" @added="planAdded" />
   </view>
+  <!-- #ifdef MP-WEIXIN -->
+  <MpPrimaryNav active="plaza" />
+  <!-- #endif -->
 </template>
 
 <script setup>
+// #ifdef MP-WEIXIN
+import MpPrimaryNav from '../components/MpPrimaryNav.vue'
+// #endif
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import PlazaRecipeCard from '../components/PlazaRecipeCard.vue'

@@ -92,9 +92,15 @@
       <view v-if="!weekEntries.length" class="message">这周还没有安排。可以点「AI 安排这一天」，或到冰箱按现有食材挑菜。</view>
     </template>
   </view>
+  <!-- #ifdef MP-WEIXIN -->
+  <MpPrimaryNav active="plan" />
+  <!-- #endif -->
 </template>
 
 <script setup>
+// #ifdef MP-WEIXIN
+import MpPrimaryNav from '../components/MpPrimaryNav.vue'
+// #endif
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api, getProfile, go } from '../kitchen'

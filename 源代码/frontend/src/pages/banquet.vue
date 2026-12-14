@@ -123,7 +123,7 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import RecipePlanPicker from '../components/ai-workbench/RecipePlanPicker.vue'
-import { api, toast } from '../kitchen'
+import { api, toast, go } from '../kitchen'
 import { readHousehold, stockForIngredient } from '../household'
 
 const scenes = [
@@ -297,7 +297,7 @@ function planAdded() {
 }
 
 function goPlaza() {
-  uni.switchTab({ url: '/pages/plaza' })
+  go('plaza')
 }
 
 onLoad(async () => {

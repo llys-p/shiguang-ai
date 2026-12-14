@@ -39,9 +39,15 @@
     <view v-if="!localMode && historyOpen" class="history-mask" @click.self="historyOpen = false"><view class="history-panel"><view class="history-head"><view><text class="history-title">对话历史</text><text class="history-sub">仅保存在当前角色的设备上</text></view><button class="close" @click="historyOpen = false">×</button></view><view v-if="conversations.length" class="history-list"><view v-for="item in conversations" :key="item.id" class="history-item" :class="{ active: item.id === conversationId }"><button class="history-open" @click="openConversation(item.id)"><view class="history-name">{{ item.title }}</view><view class="history-date">{{ formatTime(item.updatedAt) }}</view></button><button class="history-delete" @click="removeConversation(item.id)">删除</button></view></view><view v-else class="no-history">还没有历史对话。</view><button class="new-history" @click="newConversation">开始新对话</button></view></view>
     <RecipePlanPicker v-if="selectedRecipe" :recipe="selectedRecipe" @close="selectedRecipe = null" @added="recipeAdded" />
   </view>
+  <!-- #ifdef MP-WEIXIN -->
+  <MpPrimaryNav active="ai-workbench" />
+  <!-- #endif -->
 </template>
 
 <script setup>
+// #ifdef MP-WEIXIN
+import MpPrimaryNav from '../components/MpPrimaryNav.vue'
+// #endif
 import { computed, nextTick, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import BlockRenderer from '../components/ai-workbench/BlockRenderer.vue'
@@ -268,4 +274,12 @@ onShow(() => { load(); if (localMode.value) loadLocal(); consumeHandoff() })
 .local-heading { font-size: 33rpx; font-weight: 700; color: #4b3a32 }
 .local-copy { margin: 10rpx 0 18rpx; color: #785d4e; font-size: 24rpx; line-height: 1.6 }
 .local-adjust { margin: 0 0 18rpx; padding: 15rpx; border-radius: 14rpx; background: #aa5835; color: white; font-size: 26rpx }
+.history-panel { box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; padding-bottom: calc(36rpx + env(safe-area-inset-bottom)) }
+.history-head { flex: none }
+.history-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain }
+.no-history { flex: 1 }
+.new-history { position: static; flex: none; width: 100%; margin: 18rpx 0 0 }
+/* #ifdef MP-WEIXIN */
+.workbench { height: calc(100vh - 100rpx - env(safe-area-inset-bottom)); min-height: 0 }
+/* #endif */
 </style>

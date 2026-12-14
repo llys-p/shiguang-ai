@@ -39,7 +39,12 @@ export function go(path) {
       const date = query.match(/(?:^|&)date=([^&]+)/)?.[1]
       if (date) uni.setStorageSync('sg.pendingPlanDate', decodeURIComponent(date))
     }
+    // #ifdef MP-WEIXIN
+    return uni.reLaunch({ url: '/pages/' + page })
+    // #endif
+    // #ifndef MP-WEIXIN
     return uni.switchTab({ url: '/pages/' + page })
+    // #endif
   }
   return uni.navigateTo({ url: '/pages/' + path })
 }

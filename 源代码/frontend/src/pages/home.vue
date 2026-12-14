@@ -65,8 +65,14 @@
     </view>
     <view class="meta foot">计划与实际记录分开统计；冰箱库存由全家共用。</view>
   </view>
+  <!-- #ifdef MP-WEIXIN -->
+  <MpPrimaryNav active="home" />
+  <!-- #endif -->
 </template>
 <script setup>
+// #ifdef MP-WEIXIN
+import MpPrimaryNav from '../components/MpPrimaryNav.vue'
+// #endif
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { go } from '../kitchen'

@@ -89,8 +89,14 @@
       </view>
     </template>
   </view>
+  <!-- #ifdef MP-WEIXIN -->
+  <MpPrimaryNav active="personal" />
+  <!-- #endif -->
 </template>
 <script setup>
+// #ifdef MP-WEIXIN
+import MpPrimaryNav from '../components/MpPrimaryNav.vue'
+// #endif
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getProfile, go } from '../kitchen'

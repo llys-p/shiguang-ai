@@ -127,8 +127,14 @@
       <button class="secondary" @click="go('select?pantry=1')">用冰箱食材找菜谱</button>
     </template>
   </view>
+  <!-- #ifdef MP-WEIXIN -->
+  <MpPrimaryNav active="pantry" />
+  <!-- #endif -->
 </template>
 <script setup>
+// #ifdef MP-WEIXIN
+import MpPrimaryNav from '../components/MpPrimaryNav.vue'
+// #endif
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api, go, toast } from '../kitchen'
