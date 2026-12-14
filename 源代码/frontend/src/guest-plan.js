@@ -4,15 +4,26 @@ import { roleStorageKey } from './roles'
 
 const tokenKey = () => roleStorageKey('planGuestToken')
 const header = token => ({ Authorization: `Bearer ${token}` })
+const pendingSessions = new Map()
+const validToken = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value)
+function assertActive(key) {
+  if (key !== tokenKey()) throw new Error('角色已切换，请重新打开当前角色的页面。')
+}
 
 async function token(create = false) {
-  let value = uni.getStorageSync(tokenKey())
-  if (typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value)) return value
+  const key = tokenKey()
+  const value = uni.getStorageSync(key)
+  if (validToken(value)) return value
+  if (pendingSessions.has(key)) return pendingSessions.get(key)
   if (!create) return ''
-  const session = await api('/plan-sessions', {})
-  if (!/^[A-Za-z0-9_-]{43}$/.test(session?.token || '')) throw new Error('计划服务未返回有效的角色凭证。')
-  uni.setStorageSync(tokenKey(), session.token)
-  return session.token
+  const issued = api('/plan-sessions', {}).then(session => {
+    assertActive(key)
+    if (!validToken(session?.token)) throw new Error('计划服务未返回有效的角色凭证。')
+    uni.setStorageSync(key, session.token)
+    return session.token
+  }).finally(() => pendingSessions.delete(key))
+  pendingSessions.set(key, issued)
+  return issued
 }
 
 export async function guestCredential(create = false) {
@@ -24,13 +35,23 @@ export async function guestCredential(create = false) {
 export async function withGuestCredential(create, request) {
   const roleKey = tokenKey()
   const current = await token(create)
+  const run = async (credential, renewed) => {
+    assertActive(roleKey)
+    const result = await request(credential)
+    assertActive(roleKey)
+    return { result, credential, renewed }
+  }
   try {
-    return { result: await request(current), credential: current, renewed: false }
+    return await run(current, false)
   } catch (error) {
     if (error.statusCode !== 401 || !current || tokenKey() !== roleKey) throw error
-    uni.removeStorageSync(roleKey)
-    const credential = await token(create)
-    return { result: await request(credential), credential, renewed: true }
+    // Another request may already have replaced this role's expired token.
+    // Never remove that newer token when an older 401 arrives late.
+    const latest = uni.getStorageSync(roleKey)
+    if (validToken(latest) && latest !== current) return run(latest, true)
+    if (latest === current) uni.removeStorageSync(roleKey)
+    const credential = await token(true)
+    return run(credential, true)
   }
 }
 
@@ -61,6 +82,8 @@ export async function syncGuestPlans() {
   // A replaced local database invalidates the saved guest token. Reissue it
   // on 401 so the device-local plan remains usable without a stale-token error.
   let added = 0
+  const known = new Set(getPlanEntries().map(entry => entry.serverId).filter(Boolean))
+  const details = new Map()
   const pageSize = 100
   for (let page = 1; page <= 1000; page++) {
     if (tokenKey() !== activeTokenKey) return added
@@ -68,10 +91,12 @@ export async function syncGuestPlans() {
       api(`/plans/entries?page=${page}&size=${pageSize}`, undefined, { headers: header(current) }))
     if (tokenKey() !== activeTokenKey) return added
     for (const row of rows) {
-      if (getPlanEntries().some(entry => entry.serverId === row.id)) continue
-      const detail = await api(`/recipes/${row.recipeId}?servings=${row.servings}`)
+      if (known.has(row.id)) continue
+      const key = `/recipes/${row.recipeId}?servings=${row.servings}`
+      if (!details.has(key)) details.set(key, await api(key))
       if (tokenKey() !== activeTokenKey) return added
-      if (mirrorGuestPlan({ ...row, detail }).added) added++
+      if (mirrorGuestPlan({ ...row, detail: details.get(key) }).added) added++
+      known.add(row.id)
     }
     if (rows.length < pageSize) return added
   }

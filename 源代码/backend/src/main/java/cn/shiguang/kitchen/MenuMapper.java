@@ -6,6 +6,10 @@ import static cn.shiguang.kitchen.Models.*;
 
 @Mapper
 interface MenuMapper {
+    record RecipeLineRow(int recipeId, int id, String name, int grams, IngredientRole role) {}
+    record ToolRow(int recipeId, int id, String name) {}
+    record StepRow(int recipeId, String instruction) {}
+
     @Select("SELECT id, name FROM ingredient ORDER BY id")
     List<Label> ingredients();
 
@@ -38,6 +42,13 @@ interface MenuMapper {
         """)
     List<RecipeLine> recipeLines(@Param("id") int id, @Param("servings") int servings);
 
+    @Select({"<script>",
+        "SELECT r.recipe_id, i.id, i.name, r.grams_per_person * #{servings} AS grams, r.role AS role",
+        "FROM recipe_item r JOIN ingredient i ON i.id=r.ingredient_id",
+        "WHERE r.recipe_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>",
+        "ORDER BY r.recipe_id, i.id", "</script>"})
+    List<RecipeLineRow> recipeLinesBatch(@Param("ids") List<Integer> ids, @Param("servings") int servings);
+
     @Select("""
         SELECT f.flavor, f.ingredient_id, i.name AS ingredient_name,
                f.grams_per_person, f.instruction
@@ -52,8 +63,20 @@ interface MenuMapper {
         """)
     List<Label> requiredTools(int id);
 
+    @Select({"<script>",
+        "SELECT r.recipe_id, t.id, t.name FROM recipe_tool r JOIN cookware t ON t.id=r.tool_id",
+        "WHERE r.recipe_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>",
+        "ORDER BY r.recipe_id, t.id", "</script>"})
+    List<ToolRow> requiredToolsBatch(@Param("ids") List<Integer> ids);
+
     @Select("SELECT instruction FROM recipe_step WHERE recipe_id=#{id} ORDER BY position_no")
     List<String> steps(int id);
+
+    @Select({"<script>",
+        "SELECT recipe_id, instruction FROM recipe_step",
+        "WHERE recipe_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>",
+        "ORDER BY recipe_id, position_no", "</script>"})
+    List<StepRow> stepsBatch(@Param("ids") List<Integer> ids);
 
     @Select("""
         SELECT platform, author, source_path, source_revision, original_calories, source_note
