@@ -33,9 +33,19 @@ test('底部六个入口可进入各自页面，且不出现横向溢出', async
   await page.getByText('我的', { exact: true }).last().click()
   await expect(page.locator('.heading:visible')).toHaveText('我的')
   await expect(page.getByText('角色档案', { exact: true }).first()).toBeVisible()
-  for (const label of ['饮食目标', '身体数据', '饮食偏好与忌口', '个人设置与数据管理']) {
+  for (const label of ['目标与计划', '身体数据', '饮食偏好与忌口', '厨房设备', '饮食记录', '身体趋势', '每周报告', '更多设置']) {
     await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
   }
+
+  await expect(page.locator('.subrows:visible')).toHaveCount(0)
+  await page.locator('.link-row:visible').filter({ hasText: '目标与计划' }).click()
+  await expect(page.locator('.subrows:visible')).toContainText('饮食目标')
+  await page.locator('.link-row:visible').filter({ hasText: '身体数据' }).click()
+  await expect(page.locator('.subrows:visible')).toContainText('体重与训练记录')
+  await expect(page.locator('.subrows:visible')).toHaveCount(1)
+  await page.locator('.link-row:visible').filter({ hasText: '更多设置' }).click()
+  await expect(page.locator('.subrows:visible')).toContainText('个人设置与数据管理')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
 
   for (const path of ['goal', 'roles', 'settings', 'record']) {
     await page.goto('/index.html#/pages/' + path)

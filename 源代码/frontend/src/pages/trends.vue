@@ -1,11 +1,11 @@
 <template>
   <view class="page">
     <view class="heading">身体趋势</view>
-    <view class="meta">当前角色：{{ role.name }} · 记录来自本机；7 日移动平均仅在窗口内至少有 4 次体重时显示。</view>
+    <view class="meta">{{ role.name }} · 身体记录</view>
     <view v-if="error" class="message">{{ error }}</view>
     <view class="card">
-      <view class="section first">最近 7 日的体重移动平均</view>
-      <view v-if="!weightRows.length" class="meta">还没有体重记录。先记下今天的体重，过一段时间再观察趋势。</view>
+      <view class="section first">体重趋势 · 7 日均值（kg）</view>
+      <view v-if="!weightRows.length" class="meta">7 天内记录至少 4 次体重，就能看到均值。</view>
       <view v-else class="chart">
         <view v-for="row in weightRows" :key="row.date" class="chart-column">
           <view class="bar" :style="{height: row.height + '%'}" />
@@ -13,7 +13,6 @@
           <text class="bar-date">{{ row.date.slice(5) }}</text>
         </view>
       </view>
-      <view class="meta">每个柱子为截至该日的 7 日移动平均，单位千克；柱高仅用于比较当前显示区间。</view>
     </view>
     <view class="card">
       <view class="section first">记录日历</view>
@@ -31,12 +30,14 @@
     </view>
     <view class="card">
       <view class="section first">动态目标复核</view>
-      <view class="meta">评估最近 28 天的实际记录。全天摄入需由你标记完整、食物营养可核算；每周至少 4 次体重、3 天活动记录。证据不足时保持原目标。</view>
+      <view class="meta">根据最近 28 天的记录，看看是否需要调整目标。</view>
       <label class="risk"><checkbox :checked="eatingDisorderRisk" @click="eatingDisorderRisk = !eatingDisorderRisk" />存在进食障碍风险或正在接受相关治疗</label>
       <button class="secondary" :disabled="busy" @click="review">{{ busy ? '正在核算…' : '评估是否需要调整' }}</button>
       <template v-if="result">
-        <view class="subline">观察 {{ result.quality?.observationDays || 0 }}/28 天 · 完整且可核算 {{ result.quality?.nutritionCoveredDays || 0 }}/23 天 · 体重 {{ result.quality?.weightDays || 0 }} 天 · 活动 {{ result.quality?.activityDays || 0 }} 天</view>
-        <view v-if="result.status === 'INSUFFICIENT'" class="message">数据不足，暂不调整目标。<view v-for="(gap, index) in result.quality?.gaps || []" :key="index" class="gap">{{ gap }}</view></view>
+        <view v-if="result.status === 'INSUFFICIENT'" class="message">
+          <view v-for="gap in importantGaps" :key="gap" class="gap">{{ gap }}</view>
+          <view>暂时沿用当前目标。<text v-if="!importantGaps.length">继续记录饮食、体重和活动，再看看变化。</text></view>
+        </view>
         <view v-else class="meta">{{ result.reason }}</view>
         <view v-if="result.status !== 'INSUFFICIENT'" class="comparison">每日目标 {{ result.previousTarget }} → {{ result.proposedTarget }} kcal <text v-if="result.deltaKcal">（{{ result.deltaKcal > 0 ? '+' : '' }}{{ result.deltaKcal }}）</text></view>
         <view v-if="result.status === 'PROPOSED' && !decision" class="actions">
@@ -44,19 +45,22 @@
           <button class="secondary" :disabled="busy" @click="decide('DEFER')">继续观察</button>
           <button class="secondary" :disabled="busy" @click="decide('REJECT')">拒绝建议</button>
         </view>
-        <view v-if="decision" class="accent">{{ decision.message }}</view>
+        <view v-if="decision" class="accent">{{ decisionMessage }}</view>
         <button class="link" @click="showBasis = !showBasis">{{ showBasis ? '收起计算依据' : '查看计算依据和记录质量' }}</button>
         <view v-if="showBasis" class="basis">
-          <view class="subline">原始预测 TDEE：{{ result.originalPredictedTdee ?? '—' }} kcal/日 · 当前预测 TDEE：{{ result.currentPredictedTdee ?? '—' }} kcal/日</view>
-          <view class="subline">趋势反推探索区间：{{ result.exploratoryTdeeLow == null ? '数据不足' : result.exploratoryTdeeLow + '–' + result.exploratoryTdeeHigh + ' kcal/日' }}</view>
+          <view class="subline">已记录 {{ result.quality?.observationDays || 0 }}/28 天 · 营养信息齐全 {{ result.quality?.nutritionCoveredDays || 0 }} 天（至少 23 天）</view>
+          <view class="meta">每周至少记 4 次体重、3 天活动。饮食需确认全天完整。</view>
+          <view v-for="gap in recordingGaps" :key="gap" class="gap">{{ gap }}</view>
+          <view class="subline">初始预计消耗 {{ result.originalPredictedTdee ?? '—' }} kcal/日 · 当前预计消耗 {{ result.currentPredictedTdee ?? '—' }} kcal/日</view>
+          <view class="subline">趋势估算范围 {{ result.exploratoryTdeeLow == null ? '数据不足' : result.exploratoryTdeeLow + '–' + result.exploratoryTdeeHigh + ' kcal/日' }}</view>
           <view class="subline">完整记录日的平均摄入：{{ result.intake?.kcal ?? '—' }} kcal，蛋白质 {{ result.intake?.protein ?? '—' }} g，碳水 {{ result.intake?.carbs ?? '—' }} g，脂肪 {{ result.intake?.fat ?? '—' }} g，纤维 {{ result.intake?.fiber ?? '—' }} g</view>
-          <view class="subline">周均体重变化：{{ result.trend?.weeklyWeightChangeKg ?? '数据不足' }} kg/周 · 计划完成率 {{ result.trend?.planCompletionPercent == null ? '未记录' : result.trend.planCompletionPercent + '%' }}</view>
+          <view class="subline">周均体重变化：{{ result.trend?.weeklyWeightChangeKg == null ? '待补充' : result.trend.weeklyWeightChangeKg + ' kg/周' }} · 计划完成率 {{ result.trend?.planCompletionPercent == null ? '未记录' : result.trend.planCompletionPercent + '%' }}</view>
           <view v-for="(finding, index) in result.findings || []" :key="index" class="meta">· {{ finding }}</view>
           <view class="meta">{{ result.caveat }}</view>
         </view>
       </template>
     </view>
-    <view v-if="decision && !result" class="accent">{{ decision.message }}</view>
+    <view v-if="decision && !result" class="accent">{{ decisionMessage }}</view>
     <view v-if="currentAdjustment?.active" class="card"><view class="section first">当前已确认目标</view><view class="subline">{{ currentAdjustment.baselineTarget }} → {{ currentAdjustment.confirmedTarget }} kcal/日 · 生效日期 {{ currentAdjustment.effectiveDate }}</view><button class="secondary" :disabled="busy" @click="resetAdjustment">恢复初始预测目标</button></view>
     <view v-if="history.length" class="card"><view class="section first">复核历史</view><view v-for="item in history" :key="item.review.id" class="history"><text>{{ item.review.observationEnd }} · {{ statusText(item.review.status) }} · {{ decisionText(item.decision) }}</text><text v-if="item.review.proposedTarget != null">{{ item.review.previousTarget }} → {{ item.review.proposedTarget }} kcal</text></view></view>
     <button class="secondary" @click="askAi">让 AI 结合最近趋势给建议</button>
@@ -77,6 +81,15 @@ const today = todayDate(), selected = ref(today), role = ref(currentRole())
 const weekdays = ['一', '二', '三', '四', '五', '六', '日']
 const wellness = ref({ days: {} }), error = ref(''), busy = ref(false), result = ref(null), decision = ref(null)
 const currentAdjustment = ref(null), history = ref([]), showBasis = ref(false), eatingDisorderRisk = ref(false)
+const decisionMessage = computed(() => {
+  const message = decision.value?.message || ''
+  if (message.startsWith('已保存新的目标版本')) return '饮食目标已更新'
+  if (message.startsWith('已恢复初始预测目标')) return '已恢复初始预测目标'
+  return message
+})
+const recordingGap = /^(第 \d+ 周(?:体重|活动)|观察日 |全天完整且营养可核算 )/
+const importantGaps = computed(() => (result.value?.quality?.gaps || []).filter(gap => !recordingGap.test(gap)))
+const recordingGaps = computed(() => (result.value?.quality?.gaps || []).filter(gap => recordingGap.test(gap)))
 const series = computed(() => trendSeries(wellness.value, today))
 const calendarOffset = computed(() => (new Date(series.value[0].date + 'T00:00:00').getDay() + 6) % 7)
 const selectedRow = computed(() => series.value.find(row => row.date === selected.value) || series.value.at(-1))
@@ -120,10 +133,10 @@ async function resetAdjustment() {
   catch (e) { error.value = e.message }
   finally { busy.value = false }
 }
-const statusText = status => ({ PROPOSED: '待确认建议', NO_CHANGE: '维持目标', INSUFFICIENT: '数据不足' })[status] || status
-const decisionText = value => ({ PENDING: '未处理', ACCEPT: '已接受', REJECT: '已拒绝', DEFER: '继续观察', RESET: '已恢复' })[value] || value
+const statusText = status => ({ PROPOSED: '待确认建议', NO_CHANGE: '维持目标', INSUFFICIENT: '待补充记录' })[status] || '待复核'
+const decisionText = value => ({ PENDING: '未处理', ACCEPT: '已接受', REJECT: '已拒绝', DEFER: '继续观察', RESET: '已恢复' })[value] || '未处理'
 function askAi() {
-  try { uni.setStorageSync('sg.aiHandoff', '请结合我最近几周的体重、活动和训练记录分析饮食目标。先说明数据完整度；如果证据不足请不要判断趋势或建议改热量。') }
+  try { uni.setStorageSync('sg.aiHandoff', '结合我最近几周的体重和运动，看看现在的饮食目标合适吗？') }
   catch { /* 工作台仍可手动提问 */ }
   go('ai-workbench')
 }

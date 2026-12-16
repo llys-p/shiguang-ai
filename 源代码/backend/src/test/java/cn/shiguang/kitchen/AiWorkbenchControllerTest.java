@@ -232,7 +232,8 @@ class AiWorkbenchControllerTest {
         org.junit.jupiter.api.Assertions.assertEquals("single_recipe", handedOff.responseType());
         var analyzed = handedOff.blocks().stream().filter(b -> "single_recipe".equals(b.type())).findFirst().orElseThrow();
         org.junit.jupiter.api.Assertions.assertEquals("番茄炒蛋", analyzed.recipes().get(0).title());
-        org.junit.jupiter.api.Assertions.assertTrue(handedOff.blocks().get(0).content().contains("如食材成分与用量完整"));
+        org.junit.jupiter.api.Assertions.assertTrue(handedOff.blocks().get(0).content().contains("番茄炒蛋"));
+        org.junit.jupiter.api.Assertions.assertFalse(handedOff.blocks().get(0).content().contains("营养未完整核算"));
         org.junit.jupiter.api.Assertions.assertNull(analyzed.recipes().get(0).nutrition());
         var followCooking = controller.workbench(new AiWorkbenchController.Message("这道菜怎么做？", List.of(), withLast));
         var followCard = followCooking.blocks().stream().filter(b -> "single_recipe".equals(b.type())).findFirst().orElseThrow();
@@ -355,7 +356,7 @@ class AiWorkbenchControllerTest {
         String occupied = today + " breakfast: 已有\n" + today + " lunch: 已有1\n" + today + " lunch: 已有2\n" + today + " dinner: 已有1\n" + today + " dinner: 已有2";
         var full = controller.workbench(new AiWorkbenchController.Message("安排今天三餐", List.of(), planContext(occupied)));
         org.junit.jupiter.api.Assertions.assertTrue(full.blocks().stream().noneMatch(b -> b.proposal() != null));
-        org.junit.jupiter.api.Assertions.assertTrue(full.blocks().stream().anyMatch(b -> "text".equals(b.type()) && b.content().contains("不会生成")));
+        org.junit.jupiter.api.Assertions.assertTrue(full.blocks().stream().anyMatch(b -> "text".equals(b.type()) && b.content().contains("这几餐都安排好了")));
     }
 
     private AiWorkbenchController.Context planContext(String currentPlan) {
@@ -409,6 +410,18 @@ class AiWorkbenchControllerTest {
                         null, Set.of(), Set.of(18), null, null, null, null, null, null, null, null, null, null)));
         org.junit.jupiter.api.Assertions.assertTrue(proposal(avoidChickenPlan).entries().stream().noneMatch(entry -> entry.recipeId() == 9),
                 "不喜欢的鸡胸肉应在计划排序中显著降权");
+    }
+
+    @Test void temporaryDislikesAndIngredientQuestionsDoNotAskToChangeProfiles() throws Exception {
+        api.perform(post("/api/ai/workbench").contentType("application/json")
+                .content(json.writeValueAsString(Map.of("message", "今天不喜欢吃鸡胸肉。"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocks[?(@.type=='action_confirmation')]").doesNotExist());
+        api.perform(post("/api/ai/workbench").contentType("application/json")
+                .content(json.writeValueAsString(Map.of("message", "鸡胸肉有什么营养？"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocks[0].content").value(org.hamcrest.Matchers.containsString("100 克鸡胸肉")))
+                .andExpect(jsonPath("$.blocks[?(@.type=='nutrition_summary')]").doesNotExist());
     }
 
     @Test void goalChangeIsConfirmationOnlyAndDoesNotMisclassifyPlanIntent() {

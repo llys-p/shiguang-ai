@@ -29,7 +29,7 @@
       <view class="row day-head">
         <view>
           <view class="section first">{{ selectedLabel }}</view>
-          <view class="meta">{{ selectedDone }}/{{ selectedEntries.length }} 已吃 · 完成状态只按你确认的记录</view>
+          <view class="meta">{{ selectedDone }}/{{ selectedEntries.length }} 已吃</view>
         </view>
         <text v-if="selectedDate === today" class="today-tag">今天</text>
       </view>
@@ -38,8 +38,25 @@
         <button class="primary arrange" :disabled="planning" @click="arrangeDay">{{ planning ? '正在安排…' : 'AI 安排这一天' }}</button>
         <button class="secondary arrange" :disabled="planning" @click="arrangeWeek">AI 安排本周</button>
       </view>
-      <view class="card nutrition-day"><view class="section first">所选日期 · 每人一份营养预览</view><view v-if="dayEnergy?.targetKcal" class="meta">目标 {{ dayEnergy.targetKcal }} kcal／日 · 蛋白质 {{ dayEnergy.proteinGrams }} g／日</view><view v-else class="meta">先到“我的”填写成人身体档案，才能对照营养目标。</view><view v-if="dayNutrition?.complete">计划约 {{ dayNutrition.total.kcal }} kcal · 蛋白质 {{ dayNutrition.total.protein }} g · 碳水 {{ dayNutrition.total.carbs }} g · 脂肪 {{ dayNutrition.total.fat }} g</view><view v-else-if="dayNutrition?.listedItems" class="meta">已安排 {{ dayNutrition.coveredItems }}/{{ dayNutrition.listedItems }} 道菜可核算；{{ dayNutrition.missing.join('、') }}。不能判断是否达到目标。</view><view v-else class="meta">尚未安排菜品。计划营养与实际吃下的营养分开。</view></view>
-      <view class="meta">规则排餐：早餐 1 份组合，午餐和晚餐各至少 2 道菜；只从数据库按目标、忌口、厨具和库存挑选。营养不完整的菜会明确标注，暂不承诺满足目标。</view>
+      <view v-if="dayEnergy?.targetKcal || dayNutrition?.listedItems" class="card nutrition-day">
+        <view class="row">
+          <view class="section first">计划摄入 · 每人一份</view>
+          <button v-if="dayNutrition?.listedItems" class="small" @click="showNutrition = !showNutrition">{{ showNutrition ? '收起' : '营养详情' }}</button>
+        </view>
+        <view v-if="dayEnergy?.targetKcal" class="meta">目标 {{ dayEnergy.targetKcal }} kcal／日 · 蛋白质 {{ dayEnergy.proteinGrams }} g／日</view>
+        <view v-if="dayNutrition?.complete" class="subline">约 {{ dayNutrition.total.kcal }} kcal · 蛋白质 {{ dayNutrition.total.protein }} g</view>
+        <view v-else-if="dayNutrition?.listedItems" class="meta">还有 {{ dayNutrition.listedItems - dayNutrition.coveredItems }} 道菜待补充营养信息</view>
+        <view v-if="showNutrition && dayNutrition?.listedItems" class="meta">
+          <view v-if="dayNutrition.complete">碳水 {{ dayNutrition.total.carbs }} g · 脂肪 {{ dayNutrition.total.fat }} g · 纤维 {{ dayNutrition.total.fiber }} g</view>
+          <template v-else>
+            <view v-if="dayNutrition.coveredItems">其中 {{ dayNutrition.coveredItems }} 道菜合计约 {{ dayNutrition.knownOnly.kcal }} kcal</view>
+            <view v-for="(row,index) in dayNutrition.items" :key="index">{{ selectedEntries[index]?.detail.dish.title }} · {{ row.complete ? '约 ' + row.total.kcal + ' kcal' : '待补充' }}</view>
+            <view v-for="reason in dayNutrition.missing" :key="reason">{{ cleanReason(reason) }}</view>
+          </template>
+          按每道菜各一份估算。实际吃了多少，可在下方点“记吃”。
+        </view>
+      </view>
+      <view class="meta">按目标、忌口和库存搭配，午晚餐各选至少两道菜。</view>
 
       <view v-for="meal in dayMeals" :key="meal.id" class="card meal-card">
         <view class="row meal-head">
@@ -54,8 +71,9 @@
           <image v-if="recipePhoto(entry.detail.dish.id, entry.detail.dish.title)" class="entry-photo" :src="recipePhoto(entry.detail.dish.id, entry.detail.dish.title).src" mode="aspectFill" lazy-load @click="openDetail(entry.key)" />
           <button class="entry-recipe" @click="openDetail(entry.key)">
             <view class="entry-title">{{ entry.detail.dish.title }} <text class="entry-arrow">›</text></view>
+            <view v-if="entry.allergens.length" class="conflict">过敏提醒 · 含{{ entry.allergens.join('、') }}，请勿食用</view>
             <view v-if="entry.conflict.length" class="conflict">含忌口：{{ entry.conflict.join('、') }}</view>
-            <view class="meta">{{ recipeNutrition[entry.key]?.complete ? '每份约 ' + recipeNutrition[entry.key].total.kcal + ' kcal · 蛋白质 ' + recipeNutrition[entry.key].total.protein + ' g' : '营养未完整核算' }}</view>
+            <view v-if="recipeNutrition[entry.key]?.complete" class="meta">每份约 {{ recipeNutrition[entry.key].total.kcal }} kcal · 蛋白质 {{ recipeNutrition[entry.key].total.protein }} g</view>
           </button>
           <view class="entry-actions">
             <button v-if="!household.cooked.includes(entry.key)" class="small" aria-label="已做并扣库存" @click="cook(entry)">做</button>
@@ -123,7 +141,7 @@ const today = ref(todayDate())
 const anchor = ref(today.value)
 const selectedDate = ref(today.value)
 const entries = ref([])
-const avoid = ref([])
+const avoid = ref([]), allergies = ref([])
 const readError = ref('')
 const actionError = ref('')
 const planNotice = ref('')
@@ -133,6 +151,9 @@ const eaten = ref([])
 const feedback = ref([])
 const expanded = ref([])
 const role = ref(currentRole())
+const cleanReason = reason => reason.replace(/^菜谱 \d+：/, '')
+const showNutrition = ref(false)
+let nutritionRequest = 0
 const dayEnergy = ref(null), dayNutrition = ref(null), recipeNutrition = ref({})
 
 const dates = computed(() => planWeekDates(anchor.value))
@@ -163,11 +184,13 @@ const selectedLabel = computed(() => {
   const day = days.value.find((item) => item.date === selectedDate.value)
   return (day ? day.weekday + ' · ' + shortDate(selectedDate.value) : shortDate(selectedDate.value))
 })
+const ingredientId = item => household.value.customLinks?.[item.id]?.id ?? item.id
 const dayMeals = computed(() => planMeals.map((meal) => ({
   ...meal,
   entries: selectedEntries.value.filter((entry) => entry.meal === meal.id).map((entry) => ({
     ...entry,
-    conflict: entry.detail.ingredients.filter((item) => avoid.value.includes(item.id)).map((item) => item.name),
+    allergens: entry.detail.ingredients.filter(item => allergies.value.includes(ingredientId(item))).map(item => item.name),
+    conflict: entry.detail.ingredients.filter(item => avoid.value.includes(ingredientId(item)) && !allergies.value.includes(ingredientId(item))).map(item => item.name),
   })),
 })))
 
@@ -186,7 +209,9 @@ function refresh() {
   try {
     role.value = currentRole()
     entries.value = getPlanEntries()
-    avoid.value = getProfile().avoid
+    const profile = getProfile()
+    avoid.value = profile.exclusions
+    allergies.value = profile.allergies
     household.value = readHousehold()
     eaten.value = readActualMeals()
     feedback.value = readRecipeFeedback()
@@ -196,6 +221,11 @@ function refresh() {
   }
 }
 async function loadNutrition() {
+  const request = ++nutritionRequest
+  showNutrition.value = false
+  dayNutrition.value = null
+  dayEnergy.value = null
+  recipeNutrition.value = {}
   const date = selectedDate.value, roleId = currentRole().id
   const day = entries.value.filter(entry => entry.date === date)
   const foods = day.map(entry => planNutritionFood(entry.detail))
@@ -204,10 +234,12 @@ async function loadNutrition() {
       estimateCurrentEnergy(date),
       nutritionSummary(foods, true),
     ])
-    if (date !== selectedDate.value || roleId !== currentRole().id) return
+    if (request !== nutritionRequest || date !== selectedDate.value || roleId !== currentRole().id) return
     dayEnergy.value = energy; dayNutrition.value = summary
     recipeNutrition.value = Object.fromEntries(day.map((entry, i) => [entry.key, summary.items[i]]))
-  } catch (e) { actionError.value = '营养核算暂不可用：' + e.message }
+  } catch (e) {
+    if (request === nutritionRequest && roleId === currentRole().id) actionError.value = '暂时无法读取营养信息，请重试。'
+  }
 }
 
 function moveWeek(offset) {
@@ -243,7 +275,7 @@ function cook(entry) {
   catch (e) { actionError.value = e.message }
 }
 function eat(entry) {
-  uni.showModal({ title: '实际吃下几人份？', editable: true, placeholderText: '例如 1 或 0.5；不填不会记录', content: '', success: ({ confirm, content }) => {
+  uni.showModal({ title: '实际吃下几人份？', editable: true, placeholderText: '例如 1 或 0.5', content: '', success: ({ confirm, content }) => {
     if (!confirm) return
     try { eaten.value = recordEaten(entry, Number(content)); actionError.value = '' }
     catch (e) { actionError.value = e.message }
@@ -412,7 +444,9 @@ async function arrange({ scopeDays }) {
     entries.value = getPlanEntries()
     loadNutrition()
     planNotice.value = '已按「' + role.value.name + '」的目标、忌口、厨具和库存新增 ' + added +
-      ' 道菜；营养完整的候选菜还参考了每餐能量和蛋白质目标（仍是规则排餐，缺项不计入达标判断）。' +
+      ' 道菜（规则排餐）。' +
+      (energyRows.some(row => row?.status === 'READY') && nutritionRows.some(row => row?.complete)
+        ? ' 已参考每餐能量和蛋白质目标。' : '') +
       (added < slots.length ? ' 部分餐次还缺菜，请检查忌口或厨具条件。' : '')
   } catch (e) {
     actionError.value = e.message

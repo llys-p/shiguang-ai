@@ -10,7 +10,6 @@
         </picker>
         <button class="small" :disabled="date === today" @click="move(1)">后一天</button>
       </view>
-      <view class="meta">计划吃了什么由计划页安排；这里记录实际吃了什么，两者不会自动互相覆盖。</view>
 
       <view class="chips tabs">
         <button class="chip" :class="{ picked: tab === 'food' }" @click="tab = 'food'">饮食记录</button>
@@ -18,16 +17,15 @@
       </view>
 
       <template v-if="tab === 'food'">
-        <view class="section">从计划确认吃过</view>
-        <view v-if="!actualDay.length" class="meta">这一天还没有从计划里确认吃过的菜。</view>
+        <view v-if="actualDay.length" class="section">从计划确认吃过</view>
         <view v-for="item in actualDay" :key="item.key" class="subline row">
           <view>{{ item.title }} · {{ label(meals, item.meal) }} · {{ item.servings || 1 }} 人份</view>
           <button class="small" @click="removeActual(item.key)">撤销已吃</button>
         </view>
-        <view v-if="actualDay.length" class="meta">已按实际填写的人份核算可覆盖菜谱；其他食物按名称和克数另行记录。</view>
+        <view v-if="actualDay.length" class="meta">其他食物可按克数补记。</view>
 
         <view class="section">实际吃过的食物</view>
-        <view v-if="!day.foods.length" class="message">这一天还没有饮食记录。</view>
+        <view v-if="!day.foods.length && !actualDay.length" class="meta">记下今天吃了什么吧。</view>
         <view v-for="item in day.foods" :key="item.key" class="subline row">
           <view>
             <view>{{ item.name }} · {{ label(meals, item.meal) }}</view>
@@ -39,7 +37,7 @@
           {{ groups.filter((g) => totals[g.id]).map((g) => g.label + ' ' + totals[g.id] + ' 克').join(' · ') }}
         </view>
         <button class="secondary" @click="toggleComplete">{{ day.foodLogComplete ? '✓ 当日饮食已完整记录（点击撤销）' : '我已完整记录这一天吃的食物' }}</button>
-        <view class="meta">只有确认已完整记录，且每项食物营养可核算的日期，才计入每日营养平均值。零散记录只显示已知部分。</view>
+        <view class="meta">确认后，营养信息齐全的日子会计入周报平均值。</view>
         <button class="secondary" @click="foodOpen = !foodOpen">{{ foodOpen ? '收起' : '记录一项食物' }}</button>
         <button class="secondary" :disabled="recognizing" @click="pickPhoto">
           {{ recognizing ? '正在识别照片…' : '拍照识别食物（AI 草案）' }}
@@ -47,7 +45,7 @@
         <view v-if="recognizeError" class="message">{{ recognizeError }}</view>
         <view v-if="draftFoods.length" class="card draft-card">
           <view class="section draft-title">识别结果草案</view>
-          <view class="meta">AI 只根据照片给出估算。请核对名称、克数和餐次；写入饮食记录或放进冰箱都要你点确认。</view>
+          <view class="meta">照片识别的份量为估算值，请核对食物、重量和餐次。</view>
           <view class="chips draft-meals">
             <button v-for="item in meals" :key="item.id" class="chip" :class="{ picked: draftMeal === item.id }"
               @click="draftMeal = item.id">{{ item.label }}</button>
@@ -130,7 +128,7 @@
           <input v-model="body.strengthSets" class="field" type="number" placeholder="例如 12" />
           <view class="meta field-label">训练表现，可留空</view>
           <input v-model="body.trainingPerformance" class="field" maxlength="200" placeholder="例如深蹲 40kg × 8 次，状态良好" />
-          <view class="meta">这里只记录你填写的数值；不会根据活动分钟数推算千卡。</view>
+          <view class="meta">可填手表或运动软件显示的消耗。</view>
           <view class="meta field-label">身体状态</view>
           <view class="chips">
             <button v-for="item in conditions" :key="item.id" class="chip" :class="{ picked: body.condition === item.id }" @click="body.condition = item.id">{{ item.label }}</button>
@@ -140,7 +138,6 @@
           <button class="primary" @click="saveBody">保存身体记录</button>
           <button v-if="day.physical" class="secondary" @click="clearBody">清除身体记录</button>
         </view>
-        <view class="meta">身体数据属于当前角色的私有记录，可在这里查看或删除；完整资料在「我的 → 身体数据 / 饮食偏好」里调整。</view>
         <button class="secondary" @click="go('profile')">查看身体基础资料</button>
       </template>
 

@@ -13,7 +13,7 @@ export function energyInput(date = todayDate()) {
   const hasQuestionnaire = body.sedentary != null || body.averageSteps != null || body.dailyMovement != null || body.workoutsPerWeek != null
   return {
     age: body.age, heightCm: body.heightCm, weightKg: weight?.weightKg ?? body.weightKg,
-    formulaSex: body.formulaSex, activityLevel: body.activityLevel || (hasQuestionnaire ? null : activityMap[body.activity] || null),
+    formulaSex: body.formulaSex, activityLevel: body.activityLevel || (hasQuestionnaire || body.activityPending ? null : activityMap[body.activity] || null),
     sedentary: body.sedentary ?? null, averageSteps: body.averageSteps ?? null,
     dailyMovement: body.dailyMovement || null, workoutsPerWeek: body.workoutsPerWeek ?? null,
     workoutMinutes: body.workoutMinutes ?? null, workoutType: body.workoutType || null,

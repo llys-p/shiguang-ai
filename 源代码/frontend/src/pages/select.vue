@@ -19,7 +19,7 @@
     </view>
     <view v-if="loading" class="message">正在读取食材…</view>
     <view v-if="pantryMode && !loading && !error" class="message">
-      <view>冰箱里已有的食材已默认选中。推荐会按人数核对用量，数量不够会列为缺少。</view>
+      <view v-if="q.ingredients.length">已选中冰箱食材，缺多少会按人数算好。</view>
       <view v-if="unmatched.length">待收录的食材暂不参与匹配（{{ unmatched.join('、') }}）。</view>
       <view v-if="!q.ingredients.length">冰箱里没有可匹配的食材。你也可以手动选择食材查找菜谱。</view>
     </view>
@@ -29,7 +29,7 @@
     </view>
     <template v-else-if="!loading && q">
       <view class="section">手边的食材</view>
-      <view class="meta">已选 {{ q.ingredients.length }} 种。按类别查找，也可以搜索。</view>
+      <view class="meta">已选 {{ q.ingredients.length }} 种</view>
       <input v-model="ingredientSearch" class="search" placeholder="搜索食材，如番茄" aria-label="搜索手边食材" />
       <view v-for="category in visibleCategories" :key="category.id">
         <view class="category-title">{{ category.label }}</view>
@@ -55,7 +55,7 @@
         </button>
       </view>
       <view class="section">优先消耗（可选）</view>
-      <view class="meta">标记后推荐会优先安排这些食材；默认不强制使用全部现有食材。</view>
+      <view class="meta">选几种想先吃掉的食材。</view>
       <view class="chips">
         <button
           v-for="id in priorityOptions"
@@ -70,11 +70,11 @@
       <view class="section">可用厨具</view>
       <view class="chips"><button v-for="item in catalog.tools" :key="item.id" class="chip" :class="{ picked: q.tools.includes(item.id) }" @click="toggle('tools', item.id)">{{ item.name }}</button></view>
       <button class="secondary expand" aria-label="展开或收起这餐忌口" @click="showAvoid = !showAvoid">这餐忌口 · 已选 {{ q.avoid.length + longTermAvoid.length }} 种　{{ showAvoid ? '收起 ▲' : '展开 ▼' }}</button>
-      <view v-if="!showAvoid && longTermAvoid.length" class="meta">长期忌口已自动生效；展开可查看并添加这餐忌口。</view>
+      <view v-if="!showAvoid && longTermAvoid.length" class="meta">已避开档案里的忌口和过敏食材。</view>
       <view v-if="showAvoid" class="avoid-panel">
-        <view class="meta">长期忌口由饮食画像管理，这里可以补充仅对本餐生效的忌口。</view>
+        <view class="meta">长期忌口和过敏食材只能在饮食偏好中修改。</view>
         <view class="chips">
-          <button v-for="item in catalog.ingredients" :key="item.id" class="chip" :class="{ picked: q.avoid.includes(item.id), locked: longTermAvoid.includes(item.id) }" :disabled="longTermAvoid.includes(item.id)" @click="toggle('avoid', item.id)">{{ item.name }}{{ longTermAvoid.includes(item.id) ? ' · 长期忌口' : '' }}</button>
+          <button v-for="item in catalog.ingredients" :key="item.id" class="chip" :class="{ picked: q.avoid.includes(item.id), locked: longTermAvoid.includes(item.id) }" :disabled="longTermAvoid.includes(item.id)" @click="toggle('avoid', item.id)">{{ item.name }}{{ allergies.includes(item.id) ? ' · 过敏' : longTermAvoid.includes(item.id) ? ' · 长期忌口' : '' }}</button>
         </view>
       </view>
       <view class="meta foot">匹配主食材。油、盐和水按需自备。</view>
@@ -105,6 +105,7 @@ import {
 const q = ref(null)
 const ingredientSearch = ref(''), showAvoid = ref(false)
 const longTermAvoid = ref([])
+const allergies = ref([])
 const unmatched = ref([])
 const catalog = ref({ ingredients: [], tools: [] }),
   error = ref(''),
@@ -147,7 +148,9 @@ async function load() {
   try {
     catalog.value = await api('/catalog')
     if (!q.value) {
-      longTermAvoid.value = getProfile().avoid
+      const profile = getProfile()
+      longTermAvoid.value = profile.avoid
+      allergies.value = profile.allergies
       const query = resume ? submittedMealSelection() : newMealSelection()
       if (!resume && allowPantry) {
         const household = readHousehold()

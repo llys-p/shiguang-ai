@@ -2,68 +2,100 @@
   <view class="page">
     <view class="hero">
       <view class="hello">{{ greeting }}</view>
-      <view class="role-line">
-        当前角色：{{ role.name }}
-        <text v-if="goalLabel"> · {{ goalLabel }}</text>
-        <text v-if="role.habits"> · {{ role.habits }}</text>
-      </view>
-      <view class="role-actions">
-        <button class="small" @click="go('personal')">切换角色</button>
-        <button class="small" @click="go('goal')">调整目标</button>
+      <view class="row role-line">
+        <button class="plain switch" @click="go('personal')">当前角色：{{ role.name }} ﹀</button>
+        <button class="plain goal" @click="go('goal')">{{ goalLabel }} ›</button>
       </view>
     </view>
 
     <view v-if="error" class="message">{{ error }}<button class="small retry" @click="refresh">重试</button></view>
 
     <view class="card energy-card">
-      <view class="section first">我的每日能量 · {{ goalLabel }}</view>
-      <view v-if="energy?.status === 'READY'" class="metrics energy-metrics"><view><text class="metric">{{ energy.tdeeKcal }}</text><view class="meta">预计日总消耗 kcal</view></view><view><text class="metric">{{ energy.targetKcal }}</text><view class="meta">今日摄入目标 kcal</view></view></view>
-      <view v-else-if="energy?.status === 'RANGE_ONLY'" class="meta">成人公式范围 {{ energy.tdeeLowKcal }}～{{ energy.tdeeHighKcal }} kcal／日；需选择公式参数才能生成摄入目标。</view>
-      <view v-else class="meta">{{ energy?.notes?.[0] || '填写身体档案后显示预测值与营养目标。' }}</view>
-      <view v-if="energy?.status === 'READY'" class="meta">静息代谢参考 {{ energy.reeKcal }} kcal／日 · {{ energy.activityBasis }} · {{ energy.confidence === 'LOW' ? '低' : '中' }}可信度。预测值不是手环实测消耗。</view>
-      <view v-if="energy?.status === 'READY'" class="subline">{{ diary.foodLogComplete ? '今日实际摄入' : '今日已记录部分' }}：{{ actualNutrition?.complete ? actualNutrition.total.kcal + ' kcal（估算）' : '未完整核算' }} <text class="meta">（{{ actualNutrition?.coveredItems || 0 }}/{{ actualNutrition?.listedItems || 0 }} 项有成分）</text></view>
-      <view v-if="energy?.status === 'READY' && actualNutrition?.complete && diary.foodLogComplete" class="subline">按完整记录距今日目标：{{ Math.round(energy.targetKcal - actualNutrition.total.kcal) }} kcal</view>
-      <view v-else-if="energy?.status === 'READY'" class="meta">尚未确认完整记录全天饮食；这里不把已知部分当作全天摄入。</view>
-      <view v-if="actualNutrition?.missing?.length" class="meta">未核算：{{ actualNutrition.missing.join('、') }}。已知部分 {{ actualNutrition.knownOnly.kcal }} kcal，不能当成今日总摄入。</view>
-      <view v-if="plannedNutrition?.listedItems" class="meta">今日计划：{{ plannedNutrition.complete ? plannedNutrition.total.kcal + ' kcal／每人一份' : '营养未完整核算' }}；计划不计入实际摄入。</view>
-      <view v-if="energy?.status === 'READY'" class="nutrition-progress"><view v-for="item in nutrients" :key="item.key" class="nutrient-row"><view class="row"><text>{{ item.label }}</text><text>{{ actualNutrition?.complete ? actualNutrition.total[item.key] : '—' }} / {{ item.target }} g</text></view><progress :percent="actualNutrition?.complete ? Math.min(100, Math.round(actualNutrition.total[item.key] / item.target * 100)) : 0" activeColor="#b77745" /></view></view>
-      <button class="small" @click="go('profile')">完善身体档案</button><button class="small" @click="go('ai-workbench')">问 AI 下一餐怎么吃</button>
+      <view class="row card-head">
+        <text class="section first">今日能量</text>
+        <button v-if="energy?.reeKcal || actualNutrition || plannedNutrition" class="plain info" :aria-expanded="showDetails" @click="showDetails = !showDetails">
+          {{ showDetails ? '收起详情 ↑' : '营养详情 ⓘ' }}
+        </button>
+      </view>
+      <template v-if="energy?.status === 'READY'">
+        <view class="metrics energy-metrics">
+          <view><view class="meta">每日预计消耗</view><text class="metric">{{ energy.tdeeKcal }}</text> kcal</view>
+          <view><view class="meta">今日摄入目标</view><text class="metric">{{ energy.targetKcal }}</text> kcal</view>
+        </view>
+        <view v-for="note in warnings" :key="note" class="message">{{ note }}</view>
+      </template>
+      <view v-else-if="energy?.status === 'UNSUPPORTED'" class="message">{{ energy.notes[0] }}</view>
+      <view v-else-if="energy?.status === 'RANGE_ONLY'" class="meta">每日预计消耗 {{ energy.tdeeLowKcal }}–{{ energy.tdeeHighKcal }} kcal</view>
+      <view v-else-if="pending" class="meta">正在更新…</view>
+      <button v-if="energy && energy.status !== 'READY'" class="setup" @click="go('profile')">
+        {{ energy.status === 'UNSUPPORTED' ? '核对身体档案' : '完善身体档案，查看每日目标' }} ›
+      </button>
+      <view v-if="actualNutrition?.listedItems" class="intake">
+        <view v-if="actualNutrition.complete">
+          {{ diary.foodLogComplete ? '今日实际摄入' : '今日已记录部分' }}：{{ actualNutrition.total.kcal }} kcal <text class="meta">估算</text>
+        </view>
+        <template v-else>
+          <view v-if="actualNutrition.coveredItems">已知摄入约 {{ actualNutrition.knownOnly.kcal }} kcal</view>
+          <button class="plain info" @click="showDetails = true">还有 {{ actualNutrition.listedItems - actualNutrition.coveredItems }} 项待补充营养信息 ›</button>
+        </template>
+      </view>
+      <view v-else-if="energy?.status === 'READY'" class="intake meta">今天还没记录饮食</view>
+      <view v-if="energy?.status === 'READY' && actualNutrition?.complete" class="nutrition-progress">
+        <view v-for="item in nutrients" :key="item.key" class="nutrient-row">
+          <view class="row"><text>{{ item.label }}</text><text>{{ actualNutrition.total[item.key] }} / {{ item.target }} g</text></view>
+          <progress :percent="Math.min(100, Math.round(actualNutrition.total[item.key] / item.target * 100))" activeColor="#60815a" backgroundColor="#e9ecdf" />
+        </view>
+      </view>
+      <view v-if="showDetails" class="details">
+        <view v-if="energy?.targetKcal" class="detail-title">每日营养目标</view>
+        <view v-if="energy?.targetKcal" class="meta">{{ nutrientSummary }}</view>
+        <view v-if="actualNutrition?.listedItems" class="meta">
+          实际记录 · {{ actualNutrition.coveredItems }}/{{ actualNutrition.listedItems }} 项有成分数据
+        </view>
+        <view v-for="item in actualNutrition?.missing || []" :key="item" class="meta">{{ item }}</view>
+        <view v-if="plannedNutrition?.listedItems" class="meta">
+          计划摄入 · {{ plannedNutrition.complete ? '每人约 ' + plannedNutrition.total.kcal + ' kcal' : plannedNutrition.coveredItems + '/' + plannedNutrition.listedItems + ' 道菜有成分数据' }}
+        </view>
+        <view v-if="diary.foods?.length" class="meta">手动记录 {{ diary.foods.length }} 项 · 共 {{ recordedGrams }} 克</view>
+        <view v-if="actualNutrition?.listedItems" class="meta">食物成分参考 USDA，按记录份量估算。</view>
+        <button v-if="actualNutrition?.listedItems" class="plain info" @click="go('record?date=' + today)">查看饮食记录 ›</button>
+        <template v-if="energy?.reeKcal">
+          <view class="detail-title">计算依据</view>
+          <view class="meta">静息消耗约 {{ energy.reeKcal }} kcal／日 · {{ energy.activityBasis }}</view>
+          <view v-for="note in energy.notes" :key="note" class="meta">{{ note }}</view>
+          <view v-for="source in energy.sources" :key="source" class="meta source" selectable>{{ source }}</view>
+        </template>
+        <button v-if="energy?.status === 'READY'" class="plain info" @click="go('profile')">编辑身体档案 ›</button>
+      </view>
     </view>
 
     <view class="card today-card">
-      <view class="row card-head"><text class="section first">今天的三餐</text><text class="meta">{{ todayDone }}/{{ plannedToday }} 已吃</text></view>
+      <view class="row card-head"><text class="section first">今天的三餐</text><text v-if="plannedToday" class="meta">{{ todayDone }}/{{ plannedToday }} 已吃</text><text v-else class="meta">还没安排</text></view>
       <view v-for="meal in mealRows" :key="meal.id" class="meal-row" @click="openPlan">
         <image v-if="meal.photo" class="meal-photo" :src="meal.photo.src" mode="aspectFill" lazy-load />
         <view class="meal-main">
           <text class="meal-name">{{ meal.label }}</text>
-          <text class="meta">{{ meal.detail }}</text>
+          <text v-if="meal.detail" class="meta">{{ meal.detail }}</text>
         </view>
         <view class="meal-status" :class="{ done: meal.status === '已记录', planned: meal.status !== '待安排' }">{{ meal.status }}</view>
       </view>
       <view class="row links">
-        <button class="small" @click.stop="openPlan">去计划里安排</button>
-        <button class="small" @click.stop="go('record?date=' + today)">记录今天吃了什么</button>
+        <button class="small" @click.stop="openPlan">安排三餐</button>
+        <button class="small action" @click.stop="go('record?date=' + today)">记录今天吃了什么</button>
       </view>
     </view>
-
-    <view class="card overview-card">
-      <view class="section first">今日实际记录</view>
-      <view class="meta">已记录 {{ diary.foods?.length || 0 }} 项食物 · {{ eatenToday }} 道计划菜已确认吃过</view>
-      <view class="meta">手工记录重量 {{ recordedGrams }} 克；食材成分按 USDA 来源估算，未覆盖的食物不会当作零热量。</view>
-      <button class="small" @click="go('record?date=' + today)">继续记录今天吃了什么</button>
+    <button class="next-meal" @click="askTodayAi">
+      <text>✦　问 AI 下一餐怎么吃</text><text>›</text>
+    </button>
+    <view class="card body-card">
+      <view class="row card-head">
+        <text class="section first">今日身体状态</text>
+        <button class="plain info" @click="go('trends')">身体趋势 ›</button>
+      </view>
+      <button class="plain physical row" @click="go('record?date=' + today + '&tab=body')">
+        <text>{{ physicalSummary }}</text><text>›</text>
+      </button>
     </view>
-    <view class="card overview-card">
-      <view class="section first">今日身体状态</view>
-      <view class="meta">{{ physicalSummary }}</view>
-      <button class="small" @click="go('record?date=' + today + '&tab=body')">查看或补充身体记录</button>
-      <button class="small" @click="go('trends')">查看身体趋势与目标进度</button>
-    </view>
-    <view class="card overview-card">
-      <view class="section first">AI 建议</view>
-      <view class="meta">结合今天的实际摄入、训练和近几周趋势提问；记录不足时会先说明缺口。长期目标只有在身体趋势页确认后才会调整。</view>
-      <button class="small" @click="askTodayAi">分析今天，建议下一餐</button>
-    </view>
-    <view class="meta foot">计划与实际记录分开统计；冰箱库存由全家共用。</view>
   </view>
   <!-- #ifdef MP-WEIXIN -->
   <MpPrimaryNav active="home" />
@@ -78,14 +110,16 @@ import { onShow } from '@dcloudio/uni-app'
 import { go } from '../kitchen'
 import { recipePhoto } from '../recipe-photos'
 import { effectiveGoal } from '../goal-periods'
-import { getPlanEntries, planMeals, todayDate } from '../meal-plan'
+import { getPlanEntries, planMeals, planNutritionFood, todayDate } from '../meal-plan'
 import { readActualMeals } from '../progress'
 import { currentRole } from '../roles'
 import { readWellness, wellnessGoals } from '../wellness'
-import { planNutritionFood } from '../meal-plan'
 import { estimateCurrentEnergy, nutritionSummary, actualFoods } from '../energy'
 
-const today = todayDate()
+const today = ref(todayDate())
+const showDetails = ref(false)
+const pending = ref(true)
+let refreshVersion = 0
 const role = ref(currentRole())
 const goal = ref('BALANCE')
 const entries = ref([])
@@ -100,99 +134,121 @@ const nutrients = computed(() => energy.value ? [
   { key: 'fiber', label: '膳食纤维', target: energy.value.fiberGrams },
 ] : [])
 
+const nutrientSummary = computed(() => nutrients.value.map(item => item.label + ' ' + item.target + ' g').join(' · '))
+const warnings = computed(() => (energy.value?.notes || []).filter(note => note.includes('需人工核对')))
 const greeting = computed(() => {
   const hour = new Date().getHours()
   const word = hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
   return word + '，今天也要好好吃饭。'
 })
 const goalLabel = computed(() => wellnessGoals.find((item) => item.id === goal.value)?.label || '')
-const todayEntries = computed(() => entries.value.filter((entry) => entry.date === today))
+const todayEntries = computed(() => entries.value.filter((entry) => entry.date === today.value))
 const mealRows = computed(() => planMeals.map((meal) => {
   const rows = todayEntries.value.filter((entry) => entry.meal === meal.id)
   const eatenRows = rows.filter((entry) => eaten.value.some((row) => row.key === entry.key))
   const diaryRows = (diary.value.foods || []).filter((food) => food.meal === meal.id)
   let status = '待安排'
-  if (rows.length && eatenRows.length === rows.length) status = '已记录'
-  else if (diaryRows.length) status = '已记录'
-  else if (rows.length) status = '已安排'
+  if (rows.length) {
+    if (eatenRows.length === rows.length) status = '已记录'
+    else status = eatenRows.length ? '部分已吃' : '已安排'
+  } else if (diaryRows.length) status = '已记录'
   const detail = rows.length
     ? rows.map((entry) => entry.detail.dish.title).join('、')
-    : diaryRows.length ? '已手动记录：' + diaryRows.map((food) => food.name).join('、') : '还没有安排'
+    : diaryRows.length ? diaryRows.map((food) => food.name).join('、') : ''
   return { id: meal.id, label: meal.label, status, detail, photo: rows.length ? recipePhoto(rows[0].detail.dish.id, rows[0].detail.dish.title) : null }
 }))
 const plannedToday = computed(() => todayEntries.value.length)
 const todayDone = computed(() => todayEntries.value.filter((entry) => eaten.value.some((row) => row.key === entry.key)).length)
-const eatenToday = todayDone
-const recordedGrams = computed(() => (diary.value.foods || []).reduce((total, food) => total + (Number(food.grams) || 0), 0))
+const recordedGrams = computed(() => (diary.value.foods || []).reduce((total, food) => total + Number(food.grams || 0), 0))
 const physicalSummary = computed(() => {
   const physical = diary.value.physical || {}
   const kinds = { REST: '休息日', STRENGTH: '力量训练', CARDIO: '有氧训练', MIXED: '混合训练' }
-  const parts = [kinds[physical.trainingKind] || '尚未记录训练类型']
+  const parts = []
+  if (physical.weight != null) parts.push(physical.weight + ' kg')
+  if (physical.steps != null) parts.push(physical.steps + ' 步')
+  if (kinds[physical.trainingKind]) parts.push(kinds[physical.trainingKind])
   if (Number.isFinite(physical.activityMinutes)) parts.push('活动 ' + physical.activityMinutes + ' 分钟')
   if (Number.isFinite(physical.activityKcal)) parts.push('手动记录消耗 ' + physical.activityKcal + ' 千卡')
-  return parts.join(' · ')
+  return parts.join(' · ') || '记录体重、步数或运动'
 })
 
 function openPlan() {
-  try { uni.setStorageSync('sg.pendingPlanDate', today) } catch { /* 计划页仍可从本周开始 */ }
+  try { uni.setStorageSync('sg.pendingPlanDate', today.value) } catch { /* 计划页仍可从本周开始 */ }
   go('plan')
 }
 function askTodayAi() {
-  try { uni.setStorageSync('sg.aiHandoff', '请结合我今天实际记录的饮食、身体状态、训练和最近趋势，分析下一餐怎么安排。先说明记录是否完整、营养是否可核算；不要自行修改长期目标。') }
+  try { uni.setStorageSync('sg.aiHandoff', '结合我今天的饮食、运动和冰箱里的食材，推荐下一餐。') }
   catch { /* 工作台仍可手动提问 */ }
   go('ai-workbench')
 }
 async function refresh() {
+  const version = ++refreshVersion
+  pending.value = true
   error.value = ''
+  today.value = todayDate()
+  energy.value = actualNutrition.value = plannedNutrition.value = null
+  entries.value = []
+  eaten.value = []
+  diary.value = {}
   try {
-    role.value = currentRole()
-    goal.value = effectiveGoal(today)
+    const nextRole = currentRole()
+    if (role.value.id !== nextRole.id) showDetails.value = false
+    role.value = nextRole
+    goal.value = effectiveGoal(today.value)
     entries.value = getPlanEntries()
     eaten.value = readActualMeals()
-    diary.value = readWellness().days[today] || { foods: [] }
-    const roleId = role.value.id
+    diary.value = readWellness().days[today.value] || { foods: [] }
+    const foods = actualFoods(today.value, entries.value, eaten.value, diary.value)
     const [estimate, actual, planned] = await Promise.all([
-      estimateCurrentEnergy(today),
-      nutritionSummary(actualFoods(today, entries.value, eaten.value, diary.value)),
-      nutritionSummary(todayEntries.value.map(entry => planNutritionFood(entry.detail))),
+      estimateCurrentEnergy(today.value),
+      foods.length ? nutritionSummary(foods) : null,
+      todayEntries.value.length ? nutritionSummary(todayEntries.value.map(entry => planNutritionFood(entry.detail))) : null,
     ])
-    if (roleId !== currentRole().id) return
-    energy.value = estimate; actualNutrition.value = actual; plannedNutrition.value = planned
+    if (version !== refreshVersion || nextRole.id !== currentRole().id) return
+    energy.value = estimate
+    actualNutrition.value = actual
+    plannedNutrition.value = planned
   } catch (e) {
-    error.value = e.message
+    if (version === refreshVersion) error.value = e.message
+  } finally {
+    if (version === refreshVersion) pending.value = false
   }
 }
 
-onShow(() => {
-  refresh()
-})
+onShow(refresh)
 </script>
 <style scoped>
-.hero { margin: 8rpx 0 24rpx }
-.hello { font-family: Georgia, 'Songti SC', 'SimSun', serif; font-size: 50rpx; line-height: 1.3; font-weight: 700; color: #4b3a32 }
-.role-line { margin: 12rpx 0 16rpx; font-size: 27rpx; color: #7d6b5c }
-.role-actions { display: flex; gap: 14rpx; flex-wrap: wrap }
-.role-actions .small { margin: 0 }
-.today-card { padding: 22rpx 24rpx }
-.card-head { align-items: baseline }
-.first { margin-top: 0 }
-.meal-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 16rpx 0; border-top: 1px solid #ebece2 }
-.meal-photo { width: 88rpx; height: 88rpx; flex: none; border-radius: 12rpx }
-.meal-main { min-width: 0 }
-.meal-name { font-weight: 650; margin-right: 12rpx }
-.meal-status { flex: none; font-size: 24rpx; padding: 4rpx 14rpx; border-radius: 20rpx; background: #f7e9d8; color: #655434 }
-.meal-status.planned { background: #f5e6d5; color: #4b3a32 }
-.meal-status.done { background: #aa5835; color: #fff }
+.hero { margin: 6rpx 0 24rpx }
+.hello { font-family: Georgia, 'Songti SC', 'SimSun', serif; font-size: 47rpx; line-height: 1.35; font-weight: 700 }
+.role-line { margin-top: 10rpx; font-size: 27rpx }
+.plain { margin: 0; padding: 0; color: inherit; line-height: 1.55; font-size: 27rpx; background: transparent; text-align: left }
+.switch, .info { color: #526d4c; padding: 10rpx 0 }
+.goal { color: #8c462d; background: #f7e7d5; border-radius: 40rpx; padding: 8rpx 22rpx; flex: none }
+.card { padding: 22rpx 26rpx; border-radius: 28rpx }
+.first { font-size: 34rpx; margin: 0 }
+.card-head { margin-bottom: 12rpx }
+.energy-metrics { display: grid; grid-template-columns: 1fr 1fr; background: #edf2e6; padding: 18rpx 0; border-radius: 22rpx; color: #345338; font-size: 22rpx }
+.energy-metrics > view { text-align: center }
+.energy-metrics > view + view { border-left: 1px solid #d2ddc8 }
+.energy-metrics .meta { color: #4c6747 }
+.energy-metrics .metric { font-size: 46rpx; font-weight: 650; font-variant-numeric: tabular-nums }
+.intake { margin: 20rpx 0 4rpx; font-weight: 550; line-height: 1.55 }
+.setup, .next-meal { text-align: left; font-size: 29rpx; line-height: 1.5; color: #345338; background: #e7eedf; padding: 21rpx 22rpx; margin: 10rpx 0 0; border-radius: 18rpx }
+.next-meal { display: flex; align-items: center; justify-content: space-between; padding: 26rpx; font-weight: 650; border: 1px solid #d7e0ca; border-radius: 26rpx }
+.nutrient-row { padding: 11rpx 0; font-size: 26rpx; line-height: 1.5 }
+.nutrient-row .row { margin-bottom: 7rpx }
+.details { border-top: 1px solid #ecdfcd; margin-top: 18rpx; padding-top: 10rpx }
+.detail-title { margin: 15rpx 0 6rpx; font-size: 28rpx; font-weight: 600 }
+.source { word-break: break-all; margin-top: 8rpx }
+.meal-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 18rpx 0; border-top: 1px solid #f0e6da }
+.meal-photo { width: 84rpx; height: 84rpx; flex: none; border-radius: 16rpx }
+.meal-main { min-width: 0; flex: 1; line-height: 1.5; overflow-wrap: anywhere }
+.meal-name { font-weight: 650; margin-right: 14rpx }
+.meal-status { flex: none; font-size: 24rpx; padding: 5rpx 14rpx; border-radius: 20rpx; background: #f7eee2; color: #69523c }
+.meal-status.planned { background: #fae7d8; color: #8f482b }
+.meal-status.done, .action { background: #496846; color: #fff; border-color: #496846 }
 .links { justify-content: flex-start; gap: 12rpx; margin-top: 12rpx; flex-wrap: wrap }
-.recipe-card { margin: 14rpx 0 }
-.reasons { margin: 10rpx 0 4rpx; padding: 14rpx 16rpx; border-radius: 12rpx; background: #fbf2e8 }
-.reasons-title { color: #4b3a32; font-size: 26rpx; font-weight: 650; margin-bottom: 6rpx }
-.reason-line { color: #4b3a32; font-size: 25rpx; line-height: 1.55 }
-.link-row { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; background: #fffcf6; border: 1px solid #ead8c2; border-radius: 18rpx; padding: 20rpx 24rpx; margin: 12rpx 0; color: #4b3a32; font: inherit; line-height: 1.4 }
-.link-row .title { font-size: 31rpx }
+.links .small { padding: 16rpx 22rpx }
+.physical { width: 100%; color: #7d6b5c; padding: 8rpx 0 }
 .retry { margin-left: 12rpx }
-.foot { margin-top: 26rpx }
-.energy-card { margin-bottom: 22rpx }
-.energy-metrics { display: flex; justify-content: space-around; margin: 14rpx 0 }
-.nutrient-row { margin: 16rpx 0 }
 </style>

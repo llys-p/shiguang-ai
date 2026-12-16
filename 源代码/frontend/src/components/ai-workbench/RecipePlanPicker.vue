@@ -13,7 +13,6 @@
           :class="{ selected: meal === item.id }" :aria-pressed="meal === item.id"
           @click="meal = item.id">{{ item.label }}</button>
       </view>
-      <view class="meta">同一餐次可以有多道菜；重复菜谱会提示，原有菜品不会被覆盖。</view>
       <view v-if="error" class="error" aria-live="polite">{{ error }}</view>
       <view class="actions">
         <button class="cancel" :disabled="saving" @click="emit('close')">取消</button>

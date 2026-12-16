@@ -4,10 +4,10 @@
     <view v-if="error" class="message">{{ error }}</view>
     <view v-if="notice" class="message">{{ notice }}</view>
 
-    <view class="section">本机数据说明</view>
-    <view class="copy">
-      饮食目标、忌口、身体数据、计划和饮食记录只保存在这台设备上，并按角色分开存放；
-      冰箱库存属于全家共享，不归属到某个角色的身体数据里。清除浏览器或小程序缓存会一并删除这些记录。
+    <button class="small" @click="showPrivacy = !showPrivacy">{{ showPrivacy ? '收起说明' : '数据与隐私说明' }}</button>
+    <view v-if="showPrivacy" class="card">
+      <view class="copy">饮食和身体记录按角色分开，冰箱由全家共用。部分计划、收藏和目标会保存在服务端。清除缓存可能导致本机记录或访问凭证丢失。</view>
+      <view class="copy">使用 AI 时，提问内容、相关档案、饮食和训练摘要、库存等可能发送给所选模型。请避免输入敏感信息。</view>
     </view>
 
     <view class="section">当前角色 · {{ role.name }}</view>
@@ -20,7 +20,7 @@
     </view>
 
     <view class="section">导出与清除</view>
-    <button class="secondary" @click="exportData">导出当前角色数据（复制为本机 JSON）</button>
+    <button class="secondary" @click="exportData">复制当前角色的备份</button>
     <view class="meta">导出内容只包含本机存储的角色私有数据，可用于备份；不含冰箱库存。</view>
     <button class="danger" @click="clearData">清除当前角色的记录与计划</button>
     <view class="meta">只清除当前角色的饮食记录、身体记录、计划和收藏，角色本身与其他角色不受影响。</view>
@@ -29,7 +29,6 @@
     <button class="secondary" @click="go('roles')">管理角色、切换与删除</button>
     <view class="meta">删除普通角色会同时删除它在本机的数据；默认角色「我」不可删除。</view>
 
-    <view class="meta foot">AI 选菜会发送当餐输入、当前目标、当天训练与饮食汇总和已筛选候选菜谱；AI 冰箱新做法还会发送目录食材及数量。姓名、体重、身体备注与长期忌口清单不会直接发送。输入框里填写的敏感文字仍会随请求发送。</view>
   </view>
 </template>
 <script setup>
@@ -41,6 +40,8 @@ import { getPlanEntries, todayDate } from '../meal-plan'
 import { clearRoleData, currentRole, exportRoleData } from '../roles'
 import { readBodyProfile } from '../body-profile'
 import { readWellness, wellnessGoals } from '../wellness'
+
+const showPrivacy = ref(false)
 
 const today = todayDate()
 const role = ref(currentRole())

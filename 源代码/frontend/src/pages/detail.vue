@@ -65,6 +65,7 @@
         <text>{{ detail.servings }} 人</text>
         <button class="small" :disabled="loading || detail.servings >= 12" @click="changeServings(1)">＋</button>
       </view>
+      <view v-if="allergens.length" class="message">过敏提醒 · 含{{ allergens.join('、') }}，请勿食用。</view>
       <view v-if="conflict.length" class="message">
         含本餐忌口食材：{{ conflict.join('、') }}
       </view>
@@ -85,7 +86,7 @@
         </button>
       </view>
       <view class="meta">油、盐和水按步骤酌量使用。</view>
-      <view v-if="detail.sourceNote" class="meta">步骤中提到的其它可选调味品请自行准备，暂不计入冰箱库存与采购清单。</view>
+      <view v-if="detail.sourceNote" class="meta">可选调料请自备。</view>
       <view class="meta">库存取自当前设备的家庭冰箱；没有登记的食材显示为 0 克，实际下厨前请核对。</view>
       <view class="card tutorial-note">
         <view class="title">烹饪前准备</view>
@@ -152,14 +153,25 @@
         <view class="title sub-title">保存与重新加热</view><view class="copy">{{ guidance.storage }}</view>
       </view>
       <view v-if="safetyNote" class="card tutorial-note"><view class="title">熟透与食品安全</view><view class="copy">{{ safetyNote }}</view></view>
-      <view class="meta">本页尚无经过份量核算的热量、三大营养素及费用；原文估值仅在下方单独展示，不计入饮食记录。</view>
+      <button class="secondary" @click="toggleNutrition">{{ nutritionOpen ? '收起营养详情' : '查看营养详情' }}</button>
+      <view v-if="nutritionOpen" class="card nutrition-info">
+        <view class="title">每人一份 · 营养参考值</view>
+        <view v-if="nutritionError" class="message">{{ nutritionError }}<button class="small" @click="loadNutrition">重试</button></view>
+        <view v-else-if="!nutrition" class="meta">正在读取营养信息…</view>
+        <template v-else>
+          <view v-if="nutrition.complete" class="copy">约 {{ nutrition.total.kcal }} kcal · 蛋白质 {{ nutrition.total.protein }} g · 碳水 {{ nutrition.total.carbs }} g · 脂肪 {{ nutrition.total.fat }} g · 纤维 {{ nutrition.total.fiber }} g</view>
+          <view v-else class="meta">待补充营养信息：{{ missingNames }}</view>
+          <view class="meta">{{ nutrition.note }}</view>
+          <view class="meta">数据来源 · {{ nutrition.source }}</view>
+        </template>
+      </view>
       <view v-if="sourceLink" class="card">
         <view class="title">原文教程与来源</view>
         <view class="meta">来源 · {{ detail.tutorial.platform }}</view>
         <view v-if="detail.tutorial.author" class="meta">
           作者 · {{ detail.tutorial.author }}
         </view>
-        <view v-if="detail.sourceNote" class="copy">本项目整理说明：{{ detail.sourceNote }}</view>
+        <view v-if="detail.sourceNote" class="copy">{{ detail.sourceNote }}</view>
         <!-- #ifdef H5 -->
         <button class="small" @click="openTutorial">打开原教程</button>
         <!-- #endif -->
@@ -177,11 +189,11 @@
       <view v-if="detail.sourceCalories" class="card">
         <view class="title">原文热量参考</view>
         <view class="copy">{{ detail.sourceCalories }}</view>
-        <view class="meta">来源原文的预估值，未核对份量和计算方法；不计入饮食记录或目标计算。</view>
+        <view class="meta">原文估算，未核对份量和计算方法。仅供对照。</view>
       </view>
       <PlanRecipe
         :detail="detail"
-        :blocked="conflict.length > 0"
+        :blocked="conflict.length > 0 || allergens.length > 0"
         :initial-date="planDate"
         :initial-meal="planMeal"
       />
@@ -225,12 +237,14 @@ import { recipePhoto } from '../recipe-photos'
 import { tutorialGuidance } from '../recipe-tutorial-guidance'
 import { readHousehold } from '../household'
 import { loadFavorites, toggleFavorite as togglePlazaFavorite } from '../plaza'
-import { getPlannedDetail } from '../meal-plan'
+import { getPlannedDetail, planNutritionFood } from '../meal-plan'
+import { nutritionSummary } from '../energy'
 import { rateRecipe, readRecipeFeedback } from '../progress'
 import {
   api,
   go,
   selection,
+  getProfile,
   library,
   toggleFavorite as toggleLocalFavorite,
   saveCustom,
@@ -293,12 +307,20 @@ function openPhotoSource() {
   // #endif
 }
 let id, servings
-const conflict = computed(
-  () =>
-    detail.value?.ingredients
-      .filter((i) => q.value.avoid.includes(i.id))
-      .map((i) => i.name) || [],
-)
+const allergies = ref([])
+const links = ref({})
+const ingredientId = item => links.value[item.id]?.id ?? item.id
+const allergens = computed(() => (detail.value?.ingredients || [])
+  .filter(item => allergies.value.includes(ingredientId(item))).map(item => item.name))
+const conflict = computed(() => (detail.value?.ingredients || [])
+  .filter(item => q.value.avoid.includes(ingredientId(item)) && !allergies.value.includes(ingredientId(item))).map(item => item.name))
+function refreshRestrictions() {
+  const household = readHousehold()
+  q.value = selection()
+  allergies.value = getProfile().allergies
+  links.value = household.customLinks || {}
+  stock.value = household.stock || {}
+}
 function refreshStar() {
   starred.value = library().favorites.some((d) => d.dish.id === id)
 }
@@ -310,8 +332,8 @@ const feedbackOptions = [
 const feedbackHint = computed(() => {
   const hit = feedbackOptions.find((option) => option.value === feedback.value)
   return hit
-    ? '已记为「' + hit.label + '」，再点一次可取消；记录只保存在本机。'
-    : '标记会用于美食广场「猜你喜欢」和 AI 推荐，只保存在本机，不会上传。'
+    ? '已记为「' + hit.label + '」，再点一次可取消。'
+    : '标记会用于美食广场和 AI 推荐。'
 })
 function refreshFeedback() {
   try {
@@ -337,14 +359,34 @@ async function changeServings(delta) {
   servings = next
   await load()
 }
+const nutritionOpen = ref(false)
+const nutrition = ref(null)
+const nutritionError = ref('')
+const cleanReason = reason => reason.replace(/^菜谱 \d+：/, '')
+const missingNames = computed(() => (nutrition.value?.missing || []).map(cleanReason).join('、'))
+async function loadNutrition() {
+  const snapshot = detail.value
+  nutritionError.value = ''
+  try {
+    const result = await nutritionSummary([planNutritionFood(snapshot)])
+    if (snapshot === detail.value) nutrition.value = result
+  } catch {
+    if (snapshot === detail.value) nutritionError.value = '营养信息暂时无法加载。'
+  }
+}
+function toggleNutrition() {
+  nutritionOpen.value = !nutritionOpen.value
+  if (nutritionOpen.value && !nutrition.value) loadNutrition()
+}
 async function load() {
+  nutritionOpen.value = false
+  nutrition.value = null
   loading.value = true
   error.value = ''
   selectedFrame.value = 0
   videoError.value = false
   try {
-    q.value = selection()
-    stock.value = readHousehold().stock || {}
+    refreshRestrictions()
     servings = servings || q.value.servings
     if (planKey.value) {
       detail.value = getPlannedDetail(planKey.value)
@@ -401,8 +443,7 @@ onShow(() => {
     return
   }
   try {
-    q.value = selection()
-    stock.value = readHousehold().stock || {}
+    refreshRestrictions()
     refreshStar()
     refreshFeedback()
     if (Number.isInteger(id) && id > 0) loadFavorites().then(refreshStar).catch(() => {})

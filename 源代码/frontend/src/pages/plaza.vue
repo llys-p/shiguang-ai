@@ -1,7 +1,7 @@
 <template>
   <view class="page plaza">
     <view class="searchbar">
-      <input v-model="keyword" class="search-input" placeholder="搜菜名、食材或做法，例如番茄" confirm-type="search"
+      <input v-model="keyword" class="search-input" placeholder="搜菜名、食材或做法" confirm-type="search"
         @confirm="runSearch" />
       <button class="search-btn" @click="runSearch">搜索</button>
     </view>
@@ -11,7 +11,7 @@
       <button v-for="item in searchHistory" :key="item" class="chip" @click="pickKeyword(item)">{{ item }}</button>
     </view>
     <view class="chips hot">
-      <text class="meta">大家都在搜</text>
+      <text class="meta">试试这些</text>
       <button v-for="item in hotKeywords" :key="item" class="chip" @click="pickKeyword(item)">{{ item }}</button>
     </view>
 

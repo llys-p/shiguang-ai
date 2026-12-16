@@ -5,18 +5,22 @@
     <view v-else class="muted">当前沿用身体档案的预测目标</view>
     <template v-if="latest">
       <view class="row">观察 {{ latest.quality?.observationDays || 0 }} 天 · 全天完整且可核算 {{ latest.quality?.nutritionCoveredDays || 0 }} 天</view>
-      <view class="row">原始预测 TDEE {{ latest.originalPredictedTdee ?? '—' }} kcal/日</view>
-      <view class="row">趋势反推 {{ latest.exploratoryTdeeLow == null ? '数据不足' : latest.exploratoryTdeeLow + '–' + latest.exploratoryTdeeHigh + ' kcal/日（探索区间）' }}</view>
+      <button class="foot" @click="open = !open">{{ open ? '收起依据' : '查看计算依据' }}</button>
+      <template v-if="open">
+      <view class="row">每日预计消耗 {{ latest.originalPredictedTdee ?? '—' }} kcal/日</view>
+      <view class="row">趋势估算 {{ latest.exploratoryTdeeLow == null ? '再记录几天即可查看' : latest.exploratoryTdeeLow + '–' + latest.exploratoryTdeeHigh + ' kcal/日（探索区间）' }}</view>
       <view class="reason">{{ latest.reason }}</view>
       <view v-if="latest.quality?.gaps?.length" class="muted">不足：{{ latest.quality.gaps.slice(0, 3).join('；') }}</view>
+      </template>
       <view v-if="latest.status === 'PROPOSED' && latestDecision === 'PENDING'" class="muted">调整建议 {{ latest.previousTarget }} → {{ latest.proposedTarget }} kcal/日；请到「身体趋势」查看依据并确认。</view>
     </template>
-    <view v-else class="muted">还没有可核验的服务端复核记录。先连续记录饮食、体重和活动，再到「身体趋势」发起评估。</view>
-    <view class="foot">基于自报数据，趋势反推并非实测消耗。AI 不能直接修改长期目标。</view>
+    <view v-else class="muted">连续记录饮食、体重和活动后，到「身体趋势」查看建议。</view>
+
   </view>
 </template>
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+const open = ref(false)
 const props = defineProps({ block: { type: Object, required: true } })
 const current = computed(() => props.block.data?.current)
 const latest = computed(() => props.block.data?.history?.[0]?.review)
