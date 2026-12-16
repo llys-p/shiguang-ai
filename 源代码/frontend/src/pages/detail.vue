@@ -8,7 +8,7 @@
     <template v-else>
       <view class="meta">
         {{
-          planKey ? '计划中的菜谱' : customKey ? '我的自定义菜谱' : '家常菜谱'
+          planKey ? '计划中的菜谱' : customKey ? '我的自定义菜谱' : sourceLabel
         }}
         · {{ detail.servings }} 人份
       </view>
@@ -165,6 +165,26 @@
           <view class="meta">数据来源 · {{ nutrition.source }}</view>
         </template>
       </view>
+      <view v-if="studioInfo && !isSnapshot" class="card nutrition-card">
+        <view class="title">营养核算（每份）</view>
+        <view v-if="studioInfo.nutrition && studioInfo.nutrition.kcal != null" class="copy">
+          约 {{ studioInfo.nutrition.kcal }} 千卡 · 蛋白质 {{ studioInfo.nutrition.proteinGrams }} 克 · 脂肪 {{ studioInfo.nutrition.fatGrams }} 克 · 碳水 {{ studioInfo.nutrition.carbsGrams }} 克
+        </view>
+        <view v-else class="copy">这道菜还没有可核算的营养数据。</view>
+        <view v-if="studioInfo.nutrition && studioInfo.nutrition.missing && studioInfo.nutrition.missing.length" class="meta">
+          以下食材暂无营养数据，未计入上面的合计：{{ studioInfo.nutrition.missing.join('、') }}。可以编辑菜谱，换成已有参考值的常见食材名。
+        </view>
+        <view class="meta">来源：{{ sourceLabel }}<text v-if="studioInfo.source !== 'SYSTEM'"> · 第 {{ studioInfo.version }} 版 · {{ studioInfo.status === 'PUBLIC' ? '已公开' : '仅自己可见' }}</text></view>
+        <view v-if="studioInfo.extra && studioInfo.extra.heat" class="copy">火候：{{ studioInfo.extra.heat }}</view>
+        <view v-if="studioInfo.extra && studioInfo.extra.doneness" class="copy">完成判断：{{ studioInfo.extra.doneness }}</view>
+        <view v-if="studioInfo.extra && studioInfo.extra.mistakes && studioInfo.extra.mistakes.length" class="copy">常见失误：{{ studioInfo.extra.mistakes.join('；') }}</view>
+        <view v-if="studioInfo.extra && studioInfo.extra.substitutions && studioInfo.extra.substitutions.length" class="copy">食材替代：{{ studioInfo.extra.substitutions.join('；') }}</view>
+        <view v-if="studioInfo.extra && studioInfo.extra.storage" class="copy">保存方法：{{ studioInfo.extra.storage }}</view>
+        <button v-if="studioInfo.mine && studioInfo.source !== 'SYSTEM'" class="small" @click="go('recipe-studio?mode=ai&id=' + id)">编辑菜谱</button>
+      </view>
+      <view v-if="(studioInfo?.nutrition?.missing || []).length && studioInfo.nutrition.kcal != null && isSnapshot" class="meta">部分食材暂无营养数据，未计入合计。</view>
+      <view v-if="!isSnapshot && studioInfo && !studioInfo.nutrition" class="meta">本页尚无经过份量核算的热量、三大营养素及费用；原文估值仅在下方单独展示，不计入饮食记录。</view>
+
       <view v-if="sourceLink" class="card">
         <view class="title">原文教程与来源</view>
         <view class="meta">来源 · {{ detail.tutorial.platform }}</view>
@@ -240,6 +260,7 @@ import { loadFavorites, toggleFavorite as togglePlazaFavorite } from '../plaza'
 import { getPlannedDetail, planNutritionFood } from '../meal-plan'
 import { nutritionSummary } from '../energy'
 import { rateRecipe, readRecipeFeedback } from '../progress'
+import { libraryRecipe } from '../recipe-studio'
 import {
   api,
   go,
@@ -268,6 +289,11 @@ const customKey = ref(''),
   editing = ref(false),
   q = ref(null)
 const pendingFlavorTips = ref([]), pendingFlavorExtras = ref([])
+const studioInfo = ref(null)
+const sourceLabel = computed(() => {
+  const source = studioInfo.value?.source
+  return { SYSTEM: '家常菜谱', AI_GENERATED: 'AI 共创菜谱', USER_CREATED: '我的原创菜谱', IMPORTED: '导入菜谱' }[source] || '家常菜谱'
+})
 const stock = ref({})
 const selectedFrame = ref(0), videoError = ref(false)
 const isSnapshot = computed(() => Boolean(planKey.value || customKey.value))
@@ -388,6 +414,7 @@ async function load() {
   try {
     refreshRestrictions()
     servings = servings || q.value.servings
+    studioInfo.value = null
     if (planKey.value) {
       detail.value = getPlannedDetail(planKey.value)
       if (!detail.value) throw new Error('这条饮食计划已移除。')
@@ -411,6 +438,9 @@ async function load() {
       }
     }
     refreshStar()
+    if (!planKey.value && !customKey.value && Number.isInteger(id) && id > 0) {
+      libraryRecipe(id).then((meta) => { studioInfo.value = meta }).catch(() => {})
+    }
   } catch (e) {
     error.value = e.message
   } finally {

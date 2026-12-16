@@ -8,11 +8,16 @@ apiRoot = import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8080/api'
 // #endif
 
 export function api(path, data, options = {}) {
+  let guestHeader = {}
+  try {
+    const token = uni.getStorageSync(roleStorageKey('planGuestToken'))
+    if (typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token)) guestHeader = { Authorization: `Bearer ${token}` }
+  } catch { /* 本机存储不可用时按未登录请求，公开菜谱仍可读取 */ }
   return new Promise((resolve, reject) =>
     uni.request({
       url: apiRoot + path,
       method: options.method || (data === undefined ? 'GET' : 'POST'),
-      header: { ...aiRequestHeaders(path), ...(options.headers || {}) },
+      header: { ...aiRequestHeaders(path), ...guestHeader, ...(options.headers || {}) },
       data,
       timeout: options.timeout || (path === '/ai/workbench' || path === '/food-recognition' ? 45000 : 22000),
       success: (r) => {

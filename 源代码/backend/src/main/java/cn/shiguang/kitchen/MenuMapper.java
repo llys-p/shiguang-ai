@@ -16,7 +16,11 @@ interface MenuMapper {
     @Select("SELECT id, name FROM cookware ORDER BY id")
     List<Label> tools();
 
-    @Select("SELECT id, title, minutes, intro FROM recipe ORDER BY id")
+    @Select("""
+        SELECT id, title, minutes, intro FROM recipe
+        WHERE deleted_at IS NULL AND (source='SYSTEM' OR status='PUBLIC')
+        ORDER BY id
+        """)
     List<Dish> dishes();
 
     @Select("SELECT id, title, minutes, intro FROM recipe WHERE id=#{id}")

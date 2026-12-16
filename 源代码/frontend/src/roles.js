@@ -17,6 +17,7 @@ const privateBases = [
   'targetAdjustment',
   'planGuestToken', 'plazaSearchHistory', 'plazaRecent',
   'plazaFavorites', 'plazaFavoritesUnified',
+  'aiMemories',
 ]
 
 const defaultRole = () => ({

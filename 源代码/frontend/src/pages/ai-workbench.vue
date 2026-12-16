@@ -27,7 +27,7 @@
       <view v-for="message in messages" :id="message.id" :key="message.id" class="message-row" :class="[message.role, { 'with-recipes': hasRecipeGrid(message) }]">
         <view v-if="message.role === 'assistant'" class="avatar assistant-avatar">✦</view>
         <view class="bubble-wrap"><view v-if="message.role === 'assistant'" class="assistant-byline"><text>食光助手</text><text v-if="message.source" class="source" :class="message.source === 'AI' ? 'ai' : 'rule'">{{ message.source === 'AI' ? 'AI 建议' : '规则建议' }}</text></view>
-          <view class="bubble" :class="message.role"><textarea v-if="message.role === 'user' && editingId === message.id" v-model="editingText" class="edit-input" :maxlength="500" :auto-height="true" /><text v-else-if="message.role === 'user'">{{ message.content }}</text><BlockRenderer v-else :blocks="message.blocks" @confirm="confirmAction" @cancel="dismissProfileChange" @recipe-select="selectRecipe" /></view>
+          <view class="bubble" :class="message.role"><textarea v-if="message.role === 'user' && editingId === message.id" v-model="editingText" class="edit-input" :maxlength="500" :auto-height="true" /><text v-else-if="message.role === 'user'">{{ message.content }}</text><BlockRenderer v-else :blocks="message.blocks" @confirm="confirmAction" @cancel="dismissProfileChange" @recipe-select="selectRecipe" @recipe-draft-open="openRecipeDraft" @recipe-draft-select="selectRecipeDraft" /></view>
           <view class="message-tools"><template v-if="message.role === 'user'"><button v-if="editingId === message.id" class="message-tool" :disabled="sending" @click="saveEdit(message)">重新生成</button><button v-if="editingId === message.id" class="message-tool" @click="cancelEdit">取消</button><button v-else class="message-tool" :disabled="sending" @click="beginEdit(message)">编辑</button></template><template v-else><button class="message-tool" :disabled="sending" @click="regenerate(message)">重新生成</button><button class="message-tool" :disabled="sending" @click="branchFrom(message)">分支</button></template></view>
           <view v-if="message.error" class="message-error">{{ message.error }}</view>
         </view>
@@ -58,7 +58,8 @@ import RecipeRecommendations from '../components/ai-workbench/RecipeRecommendati
 import RecipePlanPicker from '../components/ai-workbench/RecipePlanPicker.vue'
 import { api, toast, go, getProfile } from '../kitchen'
 import { readHousehold } from '../household'
-import { currentRole } from '../roles'
+import { currentRole, roleStorageKey } from '../roles'
+import { generateRecipe, saveRecipe } from '../recipe-studio'
 import { buildAiContext, buildWorkbenchContext, contextHash } from '../ai-workbench-context'
 import { energyInput, actualFoods } from '../energy'
 import { selfReportedTrend } from '../health-trends'
@@ -70,12 +71,16 @@ import { listConversations, getConversation, createConversation, saveConversatio
 import { discoverProfileChange } from '../ai-workbench-profile'
 import { createActionProposal, normalizeBackendProposal, executeAction } from '../ai-workbench-actions'
 import { removeGuestPlan, persistLocalBuiltinPlan, withGuestCredential } from '../guest-plan'
+import { rememberFromText } from '../ai-memory'
+
 
 function hasRecipeGrid(message) { return message.role === 'assistant' && message.blocks?.some(block => block.type === 'recipe_recommendation' && block.recipes?.length > 1) }
 const role = ref({ name: '我', avatar: '🌿' }), messages = ref([]), conversations = ref([]), conversationId = ref('')
 const draft = ref(''), sending = ref(false), historyOpen = ref(false), loadError = ref(''), bottomId = ref('conversation-end'), conversationScrollTop = ref(0), editingId = ref(''), editingText = ref(''), loadedRoleId = ref('')
 const localMode = ref(false), localRecipes = ref([]), localLoading = ref(false), localError = ref(''), selectedRecipe = ref(null)
 const privacyOpen = ref(false)
+const pendingRecipeQuery = ref(''), draftBusy = ref(false)
+
 const quickPrompts = ['安排明天三餐', '安排未来七天饮食计划', '推荐高蛋白晚餐', '优先用冰箱食材', '看看我今天吃得如何']
 const conversation = computed(() => conversations.value.find(item => item.id === conversationId.value))
 
@@ -148,6 +153,18 @@ async function send(message, { appendUser = true } = {}) {
   draft.value = ''; updateConversation(); sending.value = true; scrollEnd()
   const stillActive = () => conversationId.value === requestConversationId && role.value.id === requestRoleId
   try {
+    if (pendingRecipeQuery.value) {
+      const dishQuery = pendingRecipeQuery.value; pendingRecipeQuery.value = ''
+      const context = requestContext()
+      const draft = await generateRecipe(dishQuery, context.servings || 2, context)
+      if (!stillActive()) return
+      const blocks = [
+        { type: 'text', content: `菜谱库里还没有找到「${dishQuery}」，我按你的条件和已经确认的要求设计了一份菜谱草案。营养由后端统一核算，食材和步骤都可以再调整。` },
+        { type: 'recipe_draft', draft },
+      ]
+      messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: 'AI_RECIPE_DRAFT', source: 'AI', blocks }]
+      updateConversation(); return
+    }
     const change = await discoverProfileChange(text)
     if (!stillActive() || currentRole().id !== requestRoleId) return
     if (change) {
@@ -167,7 +184,8 @@ async function send(message, { appendUser = true } = {}) {
       return
     }
     const context = requestContext()
-    const { result: response } = await withGuestCredential(true, credential => api('/ai/workbench', { message: text, history: historyForApi().slice(0, -1), context }, { headers: { Authorization: `Bearer ${credential}` } })); if (!stillActive()) return; const blocks = bindActionProposals(normalizeBlocks(response)); if (!blocks.length) throw new Error('食光助手没有返回可展示的建议。'); messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: response?.responseType, source: response?.source === 'AI' ? 'AI' : 'RULE_FALLBACK', blocks }]; updateConversation() }
+    const { result: response } = await withGuestCredential(true, credential => api('/ai/workbench', { message: text, history: historyForApi().slice(0, -1), context }, { headers: { Authorization: `Bearer ${credential}` } })); if (!stillActive()) return; const blocks = bindActionProposals(normalizeBlocks(response)); if (!blocks.length) throw new Error('食光助手没有返回可展示的建议。'); try { const learned = rememberFromText(text).created; if (learned.length) blocks.push({ type: 'memory_update', title: '已记住这些信息', data: learned }) } catch { /* 记忆写入失败不影响本轮回复 */ } messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: response?.responseType, source: response?.source === 'AI' ? 'AI' : 'RULE_FALLBACK', blocks }]; updateConversation() }
+
   catch (e) { if (!stillActive()) return; const blocks = [{ type: 'text', content: '这次没有生成建议。请检查食光服务后再试。' }]; messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), source: '', blocks, error: safeText(e?.message, 180) || '请求未完成' }]; updateConversation() }
   finally { sending.value = false; scrollEnd() }
 }
@@ -237,7 +255,17 @@ async function confirmAction(proposal) {
         entry.detail.dish.id === proposal.payload.recipeId)
       if (replacement) await persistLocalBuiltinPlan(replacement)
     }
-    proposal.status = 'executed'; updateConversation()
+    proposal.status = 'executed'
+    if (proposal.type === 'profile_update') {
+      const position = messages.value.findIndex(row => row.blocks?.some(block => block.proposal === proposal))
+      const original = position > 0 && messages.value[position - 1]?.role === 'user'
+        ? messages.value[position - 1].content : ''
+      try {
+        const learned = rememberFromText(original).created
+        if (learned.length) messages.value[position].blocks.push({ type: 'memory_update', data: learned })
+      } catch { /* Profile update remains confirmed even if optional memory fails. */ }
+    }
+    updateConversation()
     if (proposal.type === 'profile_update') toast('档案已更新')
     else if (proposal.type === 'add_diary_food') toast('已记录到当天饮食')
     else if (proposal.type === 'add_plan_entry' || proposal.type === 'batch_plan') toast('已加入饮食计划')
@@ -246,6 +274,27 @@ async function confirmAction(proposal) {
     else if (proposal.type === 'set_dislike') toast('饮食偏好已更新')
     else if (proposal.type === 'set_goal') toast('饮食目标已更新')
   } catch (e) { proposal.status = 'failed'; proposal.error = safeText(e?.message, 120) || '操作未完成，请重新生成后再确认。'; updateConversation(); toast(proposal.error) }
+}
+async function saveDraftForPlan(draft) {
+  if (draftBusy.value) return null
+  draftBusy.value = true
+  try {
+    const saved = await saveRecipe({ ...draft, source: draft.source || 'AI_GENERATED' })
+    return saved
+  } catch (e) { toast(safeText(e?.message, 120) || '菜谱保存失败'); return null }
+  finally { draftBusy.value = false }
+}
+async function openRecipeDraft(draft, action) {
+  const saved = await saveDraftForPlan(draft)
+  if (!saved) return
+  if (action === 'edit') { uni.navigateTo({ url: '/pages/recipe-studio?mode=ai&id=' + saved.id }); return }
+  go('detail?id=' + saved.id)
+}
+async function selectRecipeDraft(draft) {
+  const saved = await saveDraftForPlan(draft)
+  if (!saved) return
+  selectedRecipe.value = { id: saved.id, title: saved.recipe?.title || draft.title, servings: Number(saved.recipe?.servings) || Number(draft.servings) || 2 }
+  toast('已存入我的原创菜谱，请选择日期和餐次')
 }
 function selectRecipe(recipe) { if (Number.isInteger(recipe?.id) && recipe.id > 0) selectedRecipe.value = recipe }
 function recipeAdded() { selectedRecipe.value = null; toast('已加入饮食计划；可到计划页查看') }
@@ -274,8 +323,12 @@ function formatTime(time) { try { const date = new Date(time); return (date.getM
  * 由用户确认后再发送：不在用户不知情的情况下消耗 AI 调用。
  */
 function consumeHandoff() {
-  let pending = ''
-  try { pending = uni.getStorageSync('sg.aiHandoff') } catch { pending = '' }
+  let pending = '', recipeQuery = ''
+  try { pending = uni.getStorageSync('sg.aiHandoff'); recipeQuery = uni.getStorageSync('sg.aiRecipeQuery') } catch { pending = '' }
+  if (typeof recipeQuery === 'string' && recipeQuery.trim()) {
+    pendingRecipeQuery.value = safeText(recipeQuery, 60) || ''
+    try { uni.removeStorageSync('sg.aiRecipeQuery') } catch { /* ignore */ }
+  }
   if (typeof pending !== 'string' || !pending.trim()) return
   try { uni.removeStorageSync('sg.aiHandoff') } catch { /* 交接内容已读出，清理失败不影响使用 */ }
   if (sending.value || !conversation.value) return

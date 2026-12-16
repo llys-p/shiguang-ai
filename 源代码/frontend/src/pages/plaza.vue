@@ -55,7 +55,14 @@
         <text class="meta">共 {{ resultTotal }} 道</text>
       </view>
       <view v-if="loading" class="message">正在找菜谱…</view>
-      <view v-else-if="!results.length" class="message">没有匹配的菜谱。换个关键词，或者少选一两个筛选条件。</view>
+      <view v-else-if="!results.length" class="message empty-search">
+        <view class="empty-title">还没有找到这道菜，试试让 AI 为你设计一份。</view>
+        <view class="empty-sub">也可以自己写一份，或把别处的菜谱导入进来。</view>
+        <view class="empty-actions">
+          <button class="small solid" @click="aiCreate">AI 为我创造菜谱</button>
+          <button class="small ghost" @click="createOwn">创建自己的菜谱</button>
+        </view>
+      </view>
       <view class="grid">
         <PlazaRecipeCard v-for="card in results" :key="card.id" :card="card" :favorite="favoriteIds.has(card.id)"
           @open="openRecipe" @favorite="toggleFavorite" @add="offerPlan" />
@@ -94,6 +101,17 @@
       <view class="chips">
         <button v-for="group in home?.quickGroups || []" :key="group.key" class="chip"
           @click="applyGroup(group)">{{ group.label }} {{ group.count }}</button>
+      </view>
+
+      <view class="banquet-entry card co-create-card">
+        <view class="banquet-title">找不到想吃的？开放式菜谱库</view>
+        <view class="meta">AI 共创、自己写、外部导入的菜谱都保存在「我的原创菜谱」，也能加入饮食计划</view>
+        <view class="co-create-grid">
+          <button class="co-create-btn" @click="openStudio('ai')">✨ AI 共创菜谱</button>
+          <button class="co-create-btn" @click="openStudio('list')">我的原创菜谱</button>
+          <button class="co-create-btn" @click="openStudio('manual')">自定义菜谱</button>
+          <button class="co-create-btn" @click="openStudio('import')">外部菜谱导入</button>
+        </view>
       </view>
 
       <view class="banquet-entry card" @click="goBanquet">
@@ -320,6 +338,25 @@ function goBanquet() {
   uni.navigateTo({ url: '/pages/banquet' })
 }
 
+function openStudio(mode) {
+  uni.navigateTo({ url: '/pages/recipe-studio?mode=' + mode })
+}
+
+function aiCreate() {
+  const term = (query.q || keyword.value || '').trim()
+  if (!term) { openStudio('ai'); return }
+  try {
+    uni.setStorageSync('sg.aiHandoff', '我想做「' + term + '」，菜谱库里没有找到，请帮我设计一份菜谱。')
+    uni.setStorageSync('sg.aiRecipeQuery', term)
+  } catch { /* 存储失败时仍可跳转，在工作台里重新输入 */ }
+  uni.switchTab({ url: '/pages/ai-workbench' })
+}
+
+function createOwn() {
+  const term = (query.q || keyword.value || '').trim()
+  uni.navigateTo({ url: '/pages/recipe-studio?mode=manual' + (term ? '&q=' + encodeURIComponent(term) : '') })
+}
+
 function offerPlan(card) {
   picking.value = { id: card.id, title: card.title, servings: 2 }
 }
@@ -352,6 +389,14 @@ onShow(() => {
 </script>
 
 <style scoped>
+.empty-search{padding:34rpx 24rpx;border:1px dashed #cfdccb;border-radius:22rpx;background:#f7faf4;text-align:center}
+.empty-title{color:#254c38;font-size:29rpx;font-weight:650;line-height:1.5}
+.empty-sub{margin:10rpx 0 22rpx;color:#71806e;font-size:23rpx;line-height:1.5}
+.empty-actions{display:flex;gap:12rpx;justify-content:center}
+.empty-actions .small{min-width:0;flex:1;padding:16rpx 8rpx}
+.co-create-card{margin-top:0}
+.co-create-grid{display:grid;grid-template-columns:1fr 1fr;gap:12rpx;margin-top:18rpx}
+.co-create-btn{margin:0;padding:18rpx 10rpx;border:1px solid #d9e2d4;border-radius:16rpx;background:#f3f7f0;color:#315c44;font-size:25rpx;line-height:1.4}
 .searchbar{display:flex;gap:12rpx;align-items:center}
 .search-input{flex:1;min-width:0;padding:18rpx 22rpx;border:1px solid #f2e5d5;border-radius:40rpx;background:#fffcf6;color:#4b3a32;font-size:27rpx}
 .search-btn{flex:none;margin:0;padding:16rpx 26rpx;border-radius:40rpx;background:#aa5835;color:#fff;font-size:26rpx}

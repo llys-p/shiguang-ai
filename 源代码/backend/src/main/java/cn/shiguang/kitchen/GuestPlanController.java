@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -35,7 +36,7 @@ class GuestPlanController {
     record Add(@Positive int recipeId, @NotNull LocalDate date,
                @NotBlank @Pattern(regexp = "breakfast|lunch|dinner") String meal,
                @Min(1) @Max(12) int servings) {}
-    record Entry(String id, int recipeId, LocalDate date, String meal, int servings) {}
+    record Entry(String id, int recipeId, LocalDate date, String meal, int servings, Integer recipeVersion) {}
 
     @PostMapping("/plan-sessions")
     @Transactional
@@ -53,10 +54,11 @@ class GuestPlanController {
                      @RequestParam(defaultValue = "100") @Min(1) @Max(500) int size) {
         String owner = owner(authorization);
         return jdbc.query("""
-                SELECT id, recipe_id, planned_date, meal, servings FROM plan_guest_entry
+                SELECT id, recipe_id, planned_date, meal, servings, recipe_version FROM plan_guest_entry
                 WHERE token_hash=? ORDER BY planned_date, meal, created_at, id LIMIT ? OFFSET ?
                 """, (rs, row) -> new Entry(rs.getString("id"), rs.getInt("recipe_id"),
-                rs.getDate("planned_date").toLocalDate(), rs.getString("meal"), rs.getInt("servings")),
+                rs.getDate("planned_date").toLocalDate(), rs.getString("meal"), rs.getInt("servings"),
+                (Integer) rs.getObject("recipe_version", Integer.class)),
                 owner, size, (page - 1) * size);
     }
 
@@ -69,14 +71,25 @@ class GuestPlanController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "只能安排今天或未来日期");
         if (recipes.dish(request.recipeId()) == null)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "菜谱不存在");
+        List<Map<String, Object>> access = jdbc.queryForList(
+                "SELECT source, status, owner_hash FROM recipe WHERE id=? AND deleted_at IS NULL", request.recipeId());
+        if (access.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "菜谱不存在");
+        String recipeSource = String.valueOf(access.get(0).get("source"));
+        String status = String.valueOf(access.get(0).get("status"));
+        if (!"SYSTEM".equals(recipeSource) && !"PUBLIC".equals(status)
+                && !owner.equals(access.get(0).get("owner_hash")))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "菜谱不存在");
+        Integer currentVersion = jdbc.queryForObject(
+                "SELECT current_version FROM recipe WHERE id=? AND deleted_at IS NULL",
+                Integer.class, request.recipeId());
         Entry entry = new Entry(UUID.randomUUID().toString(), request.recipeId(), request.date(),
-                request.meal(), request.servings());
+                request.meal(), request.servings(), currentVersion);
         try {
             jdbc.update("""
-                    INSERT INTO plan_guest_entry (id, token_hash, recipe_id, planned_date, meal, servings)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO plan_guest_entry (id, token_hash, recipe_id, planned_date, meal, servings, recipe_version)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     """, entry.id(), owner, entry.recipeId(), java.sql.Date.valueOf(entry.date()),
-                    entry.meal(), entry.servings());
+                    entry.meal(), entry.servings(), entry.recipeVersion());
         } catch (DuplicateKeyException duplicate) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "这道菜已经安排在该餐次");
         }

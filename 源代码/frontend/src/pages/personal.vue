@@ -56,6 +56,7 @@
         </button>
         <button class="link-row" @click="go('profile?section=kitchen')">
           <text>厨房设备</text><text class="hint">{{ profile.tools.length }} 件厨具 · {{ profile.servings }} 人份　›</text>
+
         </button>
       </view>
 
@@ -64,6 +65,7 @@
         <button class="link-row" @click="go('trends')"><text>身体趋势</text><text class="hint">体重与目标调整　›</text></button>
         <button class="link-row" @click="go('dashboard')"><text>每周报告</text><text class="hint">›</text></button>
         <button class="link-row" @click="go('library')"><text>我的菜谱与收藏</text><text class="hint">›</text></button>
+        <button class="link-row" @click="go('ai-memory')"><text>AI 记忆</text><text class="hint">{{ memorySummary }}　›</text></button>
       </view>
       <view class="rows">
         <button class="link-row" :aria-expanded="expanded === 'settings'" @click="toggle('settings')">
@@ -71,6 +73,8 @@
         </button>
         <view v-if="expanded === 'settings'" class="subrows">
           <button @click="go('settings')">个人设置与数据管理　›</button>
+          <button :disabled="demoBusy" @click="showDemo">{{ demoBusy ? '正在准备演示记录…' : '查看两周演示记录　›' }}</button>
+          <view class="meta privacy">演示记录会保存在独立角色中，可在角色档案删除。</view>
           <view class="meta privacy">冰箱由家人共用，饮食和身体记录按角色保存。为他人建档前，请先取得同意。</view>
           <view class="meta privacy">使用 AI 时，身体档案、饮食记录和趋势摘要会发给服务端，并可能发给已配置的模型。</view>
         </view>
@@ -98,6 +102,8 @@ import { currentRole, readRoles, switchRole } from '../roles'
 import { readWellness, wellnessGoals } from '../wellness'
 import { estimateCurrentEnergy } from '../energy'
 import { hasAiKey } from '../ai-settings'
+import { memoryCount } from '../ai-memory'
+import { openDemoData } from '../demo-data'
 
 const today = ref(todayDate())
 const energy = ref(null)
@@ -117,6 +123,7 @@ const body = ref({})
 const periods = ref([])
 const goal = ref('BALANCE')
 const apiKeyConfigured = ref(false)
+const memorySummary = ref('查看、停用或删除 AI 记住的偏好')
 const goalLabel = computed(() => wellnessGoals.find((item) => item.id === goal.value)?.label || '均衡饮食')
 const goalSummary = computed(() => periods.value.length ? goalLabel.value + ' · ' + periods.value.length + ' 个阶段' : goalLabel.value)
 const measurements = computed(() => {
@@ -153,6 +160,10 @@ async function load() {
     periods.value = readGoalPeriods()
     goal.value = effectiveGoal(today.value)
     apiKeyConfigured.value = hasAiKey()
+    try {
+      const memories = memoryCount()
+      memorySummary.value = memories.active ? '生效中 ' + memories.active + ' 条 · 点击查看或管理' : '还没有 AI 记忆，可在对话中直接告诉我偏好'
+    } catch { memorySummary.value = '查看、停用或删除 AI 记住的偏好' }
   } catch (e) {
     error.value = e.message
     return
@@ -174,6 +185,18 @@ function pickRole(id) {
   } catch (e) {
     error.value = e.message
   }
+}
+const demoBusy = ref(false)
+async function showDemo() {
+  if (demoBusy.value) return
+  demoBusy.value = true
+  try {
+    await openDemoData()
+    await load()
+    go('dashboard')
+  } catch (error) {
+    uni.showToast({ title: error?.message || '演示记录暂时无法加载', icon: 'none' })
+  } finally { demoBusy.value = false }
 }
 onShow(load)
 </script>

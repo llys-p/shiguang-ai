@@ -194,7 +194,8 @@ function toggleGroup(id) {
 async function load() {
   ready.value = false; error.value = ''
   try {
-    const [items, stored] = await Promise.all([api('/catalog'), Promise.resolve(readHousehold())])
+    const items = await api('/catalog')
+    const stored = readHousehold()
     catalog.value = items.ingredients
     const matched = pantryForCatalog(stored, catalog.value)
     household.value = matched.custom.length !== stored.custom.length

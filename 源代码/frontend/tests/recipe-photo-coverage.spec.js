@@ -11,8 +11,11 @@ test('内置目录的每道菜都有匹配标题的可加载配图', async ({ re
     recipes.push(...pageData.items)
   }
   expect(recipes).toHaveLength(first.total)
-  expect(recipes.length).toBeGreaterThan(0)
-  for (const recipe of recipes) {
+  // 1–35 are the bundled catalog. User-published recipes have later IDs and
+  // must not be forced to borrow an unrelated bundled photograph.
+  const bundled = recipes.filter((recipe) => recipe.id >= 1 && recipe.id <= 35)
+  expect(bundled).toHaveLength(35)
+  for (const recipe of bundled) {
     const photo = recipePhoto(recipe.id, recipe.title)
     expect(photo, `${recipe.id} ${recipe.title} 缺少匹配配图`).not.toBeNull()
     expect(fs.existsSync(path.resolve(__dirname, '../src', photo.src.slice(1)))).toBe(true)

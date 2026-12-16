@@ -5,6 +5,7 @@ import { effectiveGoal } from './goal-periods'
 import { getPlanEntries, todayDate } from './meal-plan'
 import { readBodyProfile, latestWeight } from './body-profile'
 import { readWellness, foodGroupTotals } from './wellness'
+import { memoryContext } from './ai-memory'
 
 const MAX_PLAN = 50
 const MAX_HISTORY_DAYS = 7
@@ -96,6 +97,7 @@ export function buildAiContext({ date = todayDate() } = {}) {
     currentPlan: full.plan.map(item => `${item.date} ${item.meal}: ${item.detail?.dish?.title || ''}`).join('\n').slice(0, 1000),
     lastRecipeIds: full.plan.map(item => item.detail?.dish?.id).filter(id => Number.isInteger(id) && id > 0).slice(0, 3),
     todayFoods: (full.today.foods || []).slice(0, 30).map(({ name, meal, group, grams }) => ({ name: String(name).slice(0, 60), meal, group, grams })),
+    memories: safe(() => memoryContext(date), []),
     todayPhysical: full.today.physical ? {
       trainingKind: full.today.physical.trainingKind,
       activityMinutes: full.today.physical.activityMinutes,
