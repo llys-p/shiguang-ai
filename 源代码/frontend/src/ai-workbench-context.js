@@ -69,8 +69,12 @@ export function buildAiContext({ date = todayDate() } = {}) {
   }, undefined)
   const result = {
     roleName: full.role.name,
-    budget: full.role.budget,
-    habits: full.role.habits,
+    budget: profile.budgetPreference === 'economy' ? 'light' : full.role.budget,
+    habits: [
+      profile.dislikedNames?.length ? '不喜欢' + profile.dislikedNames.join('、') : '',
+      profile.flavors?.length ? '口味' + profile.flavors.join('、') : '',
+      profile.diningStyle, profile.cookingLevel, full.role.habits,
+    ].filter(Boolean).join('，').slice(0, 60),
     servings: profile.servings,
     tools: declaredTools,
     avoid: profile.avoid,

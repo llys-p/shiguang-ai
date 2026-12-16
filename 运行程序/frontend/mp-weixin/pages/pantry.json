@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "我的冰箱",
-  "usingComponents": {}
+  "usingComponents": {
+    "mp-primary-nav": "../components/MpPrimaryNav"
+  }
 }

@@ -11,7 +11,7 @@
     <InventoryPreview v-else-if="block.type === 'inventory_preview'" :block="block" />
     <PreferencePreview v-else-if="block.type === 'preference_preview'" :block="block" />
     <GoalPreview v-else-if="block.type === 'goal_preview'" :block="block" />
-    <ActionConfirmation v-else-if="block.type === 'action_confirmation'" :block="block" @confirm="emit('confirm', $event)" />
+    <ActionConfirmation v-else-if="block.type === 'action_confirmation'" :block="block" @confirm="emit('confirm', $event)" @cancel="emit('cancel', $event)" />
     <EnergyCalibrationSummary v-else-if="block.type === 'energy_calibration_summary'" :block="block" />
     <view v-else-if="block.type === 'suggestion'" class="suggestion">{{ block.content }}</view>
     <UnsupportedBlock v-else class="unknown" />
@@ -31,7 +31,7 @@ import GoalPreview from './GoalPreview.vue'
 import ActionConfirmation from './ActionConfirmation.vue'
 import EnergyCalibrationSummary from './EnergyCalibrationSummary.vue'
 import UnsupportedBlock from './UnsupportedBlock.vue'
-const props = defineProps({ blocks: { type: Array, default: () => [] } }); const emit = defineEmits(['confirm', 'recipe-select'])
+const props = defineProps({ blocks: { type: Array, default: () => [] } }); const emit = defineEmits(['confirm', 'cancel', 'recipe-select'])
 const allowed = new Set(['text', 'reasoning_summary', 'profile_snapshot', 'recipe_recommendation', 'single_recipe', 'nutrition_progress', 'nutrition_summary', 'meal_plan', 'meal_plan_preview', 'shopping_list', 'inventory_preview', 'preference_preview', 'goal_preview', 'weekly_report', 'action_confirmation', 'energy_calibration_summary', 'suggestion'])
 const blocks = computed(() => props.blocks.filter(b => b && typeof b === 'object').map(b => allowed.has(b.type) ? b : { type: 'unsupported' }))
 </script>

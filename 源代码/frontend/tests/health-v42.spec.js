@@ -3,8 +3,11 @@ const fs = require('fs')
 const path = require('path')
 const screenshots = path.resolve(__dirname, '../../../docs/ui-review')
 
-test('28 天真实复核建议经确认才影响今日和计划，刷新及恢复均保留历史', async ({ page }) => {
-  await page.addInitScript(() => {
+test('28 天真实复核建议经确认才影响今日和计划，刷新及恢复均保留历史', async ({ page, request }) => {
+  const response = await request.get('/api/recipes/2?servings=1')
+  expect(response.ok()).toBe(true)
+  const recipe = await response.json()
+  await page.addInitScript(detail => {
     const put = (key, data) => localStorage.setItem(key, JSON.stringify({ type: 'object', data }))
     const today = new Date(), days = {}, plan = [], eaten = []
     for (let i = 27; i >= 0; i--) {
@@ -15,26 +18,26 @@ test('28 天真实复核建议经确认才影响今日和计划，刷新及恢�
         physical: { weight: 70, steps: 8000, activityMinutes: 30, trainingKind: 'REST', trainingCompleted: false,
           condition: 'USUAL', notes: '' } }
       const key = `calibration-${i}`
-      plan.push({ key, date, meal: 'dinner', detail: { dish: { id: 2, title: '白萝卜丝清汤', minutes: 15, intro: '' },
-        servings: 1, ingredients: [], tools: [], steps: [] } })
-      eaten.push({ key, date, meal: 'dinner', dishId: 2, title: '白萝卜丝清汤', servings: 1 })
+      plan.push({ key, date, meal: 'dinner', detail })
+      eaten.push({ key, date, meal: 'dinner', dishId: detail.dish.id, title: detail.dish.title, servings: 1 })
     }
     put('sg.wellness', { goal: 'WEIGHT', days })
     put('sg.bodyProfile', { age: 30, heightCm: 170, weightKg: 70, formulaSex: 'male', activity: 'light', special: 'none' })
     put('sg.mealPlan', plan)
     put('sg.actualMeals', eaten)
-  })
+  }, recipe)
   await page.goto('/index.html#/pages/trends')
   await page.getByText('评估是否需要调整', { exact: true }).click()
-  await expect(page.getByText(/完整且可核算 28\/23 天/)).toBeVisible()
+  await expect(page.getByText(/营养信息齐全 28 天/)).toHaveCount(0)
   await expect(page.getByText('确认采用', { exact: true })).toBeVisible()
   await page.getByText('查看计算依据和记录质量', { exact: true }).click()
-  await expect(page.getByText(/探索区间/)).toBeVisible()
+  await expect(page.getByText(/营养信息齐全 28 天（至少 23 天）/)).toBeVisible()
+  await expect(page.getByText(/趋势估算范围/)).toBeVisible()
   fs.mkdirSync(screenshots, { recursive: true })
   await page.screenshot({ path: path.join(screenshots, 'v42-calibration-proposal.png'), fullPage: true })
   expect(await page.evaluate(() => localStorage.getItem('sg.targetAdjustment'))).toBeNull()
   await page.getByText('确认采用', { exact: true }).click()
-  await expect(page.getByText(/已保存新的目标版本/)).toBeVisible()
+  await expect(page.getByText(/饮食目标已更新/)).toBeVisible()
   await expect(page.getByText('当前已确认目标', { exact: true })).toBeVisible()
   await page.goto('/index.html#/pages/home')
   const homeTarget = await page.locator('.energy-card .metric').nth(1).textContent()

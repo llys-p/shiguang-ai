@@ -1,5 +1,28 @@
 const { test, expect } = require('@playwright/test')
 
+test('手机端满历史列表可滚动到底且不会被新建按钮遮挡', async ({ page }) => {
+  await page.addInitScript(() => {
+    const conversations = Array.from({ length: 20 }, (_, index) => ({
+      id: `conv-${index}`, roleId: 'me', title: `历史对话 ${index + 1}`,
+      createdAt: new Date(2026, 11, 13, 12, index).toISOString(),
+      updatedAt: new Date(2026, 11, 13, 12, index).toISOString(), messages: [], version: 1,
+    }))
+    localStorage.setItem('sg.aiConversations', JSON.stringify({ type: 'object', data: conversations }))
+  })
+  await page.goto('/index.html#/pages/ai-workbench')
+  await page.getByText('历史', { exact: true }).click()
+  const list = page.locator('.history-list')
+  const newConversation = page.getByText('开始新对话', { exact: true })
+  await expect(list).toBeVisible()
+  await expect(newConversation).toBeVisible()
+  expect(await list.evaluate(element => element.scrollHeight > element.clientHeight)).toBeTruthy()
+  await list.evaluate(element => { element.scrollTop = element.scrollHeight })
+  const lastItem = page.locator('.history-item').last()
+  await expect(lastItem).toBeInViewport()
+  const [lastBox, buttonBox] = await Promise.all([lastItem.boundingBox(), newConversation.boundingBox()])
+  expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(buttonBox.y)
+})
+
 test('确认冰箱和偏好变更后，下一轮 AI 请求读取最新数据', async ({ page }) => {
   const requests = []
   page.on('request', request => {
@@ -47,5 +70,5 @@ test('先设定阶段减脂目标，下一轮独立提问继续使用该目标',
   expect(requests[1].context.goal).toBe('WEIGHT')
   await page.goto('/index.html#/pages/goal')
   await page.reload()
-  await expect(page.getByText('当前生效：减脂（阶段目标优先于长期目标）')).toBeVisible()
+  await expect(page.getByText('今天优先采用减脂')).toBeVisible()
 })

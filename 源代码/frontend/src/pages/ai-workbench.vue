@@ -5,26 +5,29 @@
       <view class="top-actions"><button class="round" aria-label="新建对话" @click="newConversation">＋</button><button class="history-trigger" @click="historyOpen = true">历史</button></view>
     </view>
 
-    <view class="privacy"><text>隐私说明</text> AI 开启时，会把当前角色的身体基础资料、目标、饮食记录中的类别/食物名称、库存数量、计划摘要和有限近期对话发送给已配置模型；未配置时使用本地规则建议。</view>
+    <view class="privacy">
+      <button class="privacy-toggle" :aria-expanded="privacyOpen" @click="privacyOpen = !privacyOpen"><text>隐私说明</text>{{ privacyOpen ? '收起' : '›' }}</button>
+      <view v-if="privacyOpen">启用 AI 后，当前角色的身体资料、目标、偏好、饮食和运动记录、库存、计划摘要与近期对话会发送给所选模型。本地推荐无需连接模型。</view>
+    </view>
     <view class="mode-tabs"><button :class="{ active: !localMode }" @click="localMode = false">AI 推荐与对话</button><button :class="{ active: localMode }" @click="showLocal">本地推荐</button></view>
     <view v-if="loadError" class="notice error">{{ loadError }}</view>
 
     <scroll-view v-if="localMode" class="local-panel" scroll-y>
       <view class="local-heading">先用冰箱里的食材找一餐</view>
-      <view class="local-copy">按当前角色的人数、厨具和忌口匹配；本地推荐不调用大语言模型。</view>
+      <view class="local-copy">按人数、厨具和忌口筛选。</view>
       <button class="local-adjust" @click="go('select?pantry=1')">调整食材、人数和口味　›</button>
       <view v-if="localLoading" class="notice">正在匹配本地菜谱…</view>
       <view v-else-if="localError" class="notice error">{{ localError }}<button class="small" @click="loadLocal">重试</button></view>
       <RecipeRecommendations v-else-if="localRecipes.length" :block="{ recipes: localRecipes }" @select="selectRecipe" />
-      <view v-else class="notice">冰箱暂时没有可匹配的目录食材；可以先到冰箱添加，或手动选择食材。</view>
+      <view v-else class="notice">先往冰箱加点食材，或手动选几样。</view>
     </scroll-view>
 
     <scroll-view v-show="!localMode" class="conversation" scroll-y :scroll-top="conversationScrollTop" :scroll-into-view="bottomId" :scroll-with-animation="true">
-      <view v-if="!messages.length" class="welcome"><view class="welcome-orb">🥗</view><view class="welcome-title">今天想怎么照顾自己？</view><view class="welcome-copy">我会结合你的目标、冰箱和近期饮食，给出可核对的建议。</view></view>
+      <view v-if="!messages.length" class="welcome"><view class="welcome-orb">🥗</view><view class="welcome-title">今天想怎么照顾自己？</view><view class="welcome-copy">告诉我想吃什么，或者让我翻翻冰箱。</view></view>
       <view v-for="message in messages" :id="message.id" :key="message.id" class="message-row" :class="[message.role, { 'with-recipes': hasRecipeGrid(message) }]">
         <view v-if="message.role === 'assistant'" class="avatar assistant-avatar">✦</view>
         <view class="bubble-wrap"><view v-if="message.role === 'assistant'" class="assistant-byline"><text>食光助手</text><text v-if="message.source" class="source" :class="message.source === 'AI' ? 'ai' : 'rule'">{{ message.source === 'AI' ? 'AI 建议' : '规则建议' }}</text></view>
-          <view class="bubble" :class="message.role"><textarea v-if="message.role === 'user' && editingId === message.id" v-model="editingText" class="edit-input" :maxlength="500" :auto-height="true" /><text v-else-if="message.role === 'user'">{{ message.content }}</text><BlockRenderer v-else :blocks="message.blocks" @confirm="confirmAction" @recipe-select="selectRecipe" /></view>
+          <view class="bubble" :class="message.role"><textarea v-if="message.role === 'user' && editingId === message.id" v-model="editingText" class="edit-input" :maxlength="500" :auto-height="true" /><text v-else-if="message.role === 'user'">{{ message.content }}</text><BlockRenderer v-else :blocks="message.blocks" @confirm="confirmAction" @cancel="dismissProfileChange" @recipe-select="selectRecipe" /></view>
           <view class="message-tools"><template v-if="message.role === 'user'"><button v-if="editingId === message.id" class="message-tool" :disabled="sending" @click="saveEdit(message)">重新生成</button><button v-if="editingId === message.id" class="message-tool" @click="cancelEdit">取消</button><button v-else class="message-tool" :disabled="sending" @click="beginEdit(message)">编辑</button></template><template v-else><button class="message-tool" :disabled="sending" @click="regenerate(message)">重新生成</button><button class="message-tool" :disabled="sending" @click="branchFrom(message)">分支</button></template></view>
           <view v-if="message.error" class="message-error">{{ message.error }}</view>
         </view>
@@ -39,9 +42,15 @@
     <view v-if="!localMode && historyOpen" class="history-mask" @click.self="historyOpen = false"><view class="history-panel"><view class="history-head"><view><text class="history-title">对话历史</text><text class="history-sub">仅保存在当前角色的设备上</text></view><button class="close" @click="historyOpen = false">×</button></view><view v-if="conversations.length" class="history-list"><view v-for="item in conversations" :key="item.id" class="history-item" :class="{ active: item.id === conversationId }"><button class="history-open" @click="openConversation(item.id)"><view class="history-name">{{ item.title }}</view><view class="history-date">{{ formatTime(item.updatedAt) }}</view></button><button class="history-delete" @click="removeConversation(item.id)">删除</button></view></view><view v-else class="no-history">还没有历史对话。</view><button class="new-history" @click="newConversation">开始新对话</button></view></view>
     <RecipePlanPicker v-if="selectedRecipe" :recipe="selectedRecipe" @close="selectedRecipe = null" @added="recipeAdded" />
   </view>
+  <!-- #ifdef MP-WEIXIN -->
+  <MpPrimaryNav active="ai-workbench" />
+  <!-- #endif -->
 </template>
 
 <script setup>
+// #ifdef MP-WEIXIN
+import MpPrimaryNav from '../components/MpPrimaryNav.vue'
+// #endif
 import { computed, nextTick, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import BlockRenderer from '../components/ai-workbench/BlockRenderer.vue'
@@ -58,13 +67,15 @@ import { todayDate, getPlanEntries, shiftPlanDate } from '../meal-plan'
 import { readActualMeals } from '../progress'
 import { readWellness } from '../wellness'
 import { listConversations, getConversation, createConversation, saveConversation, editMessage, regenerateAssistant, branchConversation, deleteConversation } from '../ai-workbench-sessions'
-import { normalizeBackendProposal, executeAction } from '../ai-workbench-actions'
+import { discoverProfileChange } from '../ai-workbench-profile'
+import { createActionProposal, normalizeBackendProposal, executeAction } from '../ai-workbench-actions'
 import { removeGuestPlan, persistLocalBuiltinPlan, withGuestCredential } from '../guest-plan'
 
 function hasRecipeGrid(message) { return message.role === 'assistant' && message.blocks?.some(block => block.type === 'recipe_recommendation' && block.recipes?.length > 1) }
 const role = ref({ name: '我', avatar: '🌿' }), messages = ref([]), conversations = ref([]), conversationId = ref('')
 const draft = ref(''), sending = ref(false), historyOpen = ref(false), loadError = ref(''), bottomId = ref('conversation-end'), conversationScrollTop = ref(0), editingId = ref(''), editingText = ref(''), loadedRoleId = ref('')
 const localMode = ref(false), localRecipes = ref([]), localLoading = ref(false), localError = ref(''), selectedRecipe = ref(null)
+const privacyOpen = ref(false)
 const quickPrompts = ['安排明天三餐', '安排未来七天饮食计划', '推荐高蛋白晚餐', '优先用冰箱食材', '看看我今天吃得如何']
 const conversation = computed(() => conversations.value.find(item => item.id === conversationId.value))
 
@@ -136,7 +147,27 @@ async function send(message, { appendUser = true } = {}) {
   if (appendUser) { const userMessage = { id: makeId('user'), role: 'user', content: text, createdAt: new Date().toISOString() }; messages.value = [...messages.value, userMessage] }
   draft.value = ''; updateConversation(); sending.value = true; scrollEnd()
   const stillActive = () => conversationId.value === requestConversationId && role.value.id === requestRoleId
-  try { const context = requestContext(); const { result: response } = await withGuestCredential(true, credential => api('/ai/workbench', { message: text, history: historyForApi().slice(0, -1), context }, { headers: { Authorization: `Bearer ${credential}` } })); if (!stillActive()) return; const blocks = bindActionProposals(normalizeBlocks(response)); if (!blocks.length) throw new Error('食光助手没有返回可展示的建议。'); messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: response?.responseType, source: response?.source === 'AI' ? 'AI' : 'RULE_FALLBACK', blocks }]; updateConversation() }
+  try {
+    const change = await discoverProfileChange(text)
+    if (!stillActive() || currentRole().id !== requestRoleId) return
+    if (change) {
+      const hash = contextHash(buildWorkbenchContext())
+      const pending = messages.value.some(row => row.blocks?.some(block =>
+        block.proposal?.type === 'profile_update' && block.proposal.status === 'pending' &&
+        block.proposal.contextHash === hash &&
+        JSON.stringify(block.proposal.payload) === JSON.stringify(change.payload)))
+      const reply = change.reply || (pending ? '上面有一条相同的修改，确认一次就好。' : '要把这条信息记下来吗？')
+      const blocks = [{ type: 'text', content: reply }]
+      if (!change.reply && !pending) {
+        blocks.push({ type: 'action_confirmation', proposal: createActionProposal({ type: 'profile_update', ...change }) })
+      }
+      messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: reply,
+        createdAt: new Date().toISOString(), source: '', blocks }]
+      updateConversation()
+      return
+    }
+    const context = requestContext()
+    const { result: response } = await withGuestCredential(true, credential => api('/ai/workbench', { message: text, history: historyForApi().slice(0, -1), context }, { headers: { Authorization: `Bearer ${credential}` } })); if (!stillActive()) return; const blocks = bindActionProposals(normalizeBlocks(response)); if (!blocks.length) throw new Error('食光助手没有返回可展示的建议。'); messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: response?.responseType, source: response?.source === 'AI' ? 'AI' : 'RULE_FALLBACK', blocks }]; updateConversation() }
   catch (e) { if (!stillActive()) return; const blocks = [{ type: 'text', content: '这次没有生成建议。请检查食光服务后再试。' }]; messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), source: '', blocks, error: safeText(e?.message, 180) || '请求未完成' }]; updateConversation() }
   finally { sending.value = false; scrollEnd() }
 }
@@ -167,6 +198,11 @@ function branchFrom(message) {
 }
 function removeConversation(id) {
   try { deleteConversation(id); conversations.value = listConversations(); if (id === conversationId.value) { if (conversations.value.length) openConversation(conversations.value[0].id, false); else newConversation(false) } } catch (e) { toast(safeText(e?.message, 100) || '无法删除对话。') }
+}
+function dismissProfileChange(proposal) {
+  if (proposal.type !== 'profile_update' || proposal.status !== 'pending' || proposal.roleId !== currentRole().id) return
+  proposal.status = 'cancelled'
+  updateConversation()
 }
 async function confirmAction(proposal) {
   if (!proposal || proposal.status === 'executed' || proposal.status === 'executing') return
@@ -202,7 +238,8 @@ async function confirmAction(proposal) {
       if (replacement) await persistLocalBuiltinPlan(replacement)
     }
     proposal.status = 'executed'; updateConversation()
-    if (proposal.type === 'add_diary_food') toast('已记录到当天饮食')
+    if (proposal.type === 'profile_update') toast('档案已更新')
+    else if (proposal.type === 'add_diary_food') toast('已记录到当天饮食')
     else if (proposal.type === 'add_plan_entry' || proposal.type === 'batch_plan') toast('已加入饮食计划')
     else if (proposal.type === 'remove_plan_slot' || proposal.type === 'replace_plan_slot') toast('饮食计划已调整')
     else if (proposal.type === 'pantry_set' || proposal.type === 'pantry_add') toast('冰箱库存已更新')
@@ -250,6 +287,8 @@ onShow(() => { load(); if (localMode.value) loadLocal(); consumeHandoff() })
 </script>
 
 <style scoped>
+.privacy .privacy-toggle { display: flex; align-items: center; margin: 0; padding: 0; font-size: 23rpx; color: #785d4e; background: transparent; line-height: 1.6 }
+.privacy .privacy-toggle::after { border: none }
 .workbench{height:100vh;min-height:100vh;display:flex;flex-direction:column;max-width:900px;margin:0 auto;background:radial-gradient(circle at 92% 0,#fbf2e8 0,transparent 29%),#fff6e9;color:#4b3a32}.topbar{display:flex;align-items:center;justify-content:space-between;padding:34rpx 34rpx 16rpx}.brand{font-family:Georgia,'Songti SC',serif;font-size:43rpx;font-weight:700;letter-spacing:-1rpx}.brand-spark{color:#8c6c58;font-size:34rpx}.role-line{margin-top:6rpx;color:#785d4e;font-size:22rpx}.top-actions{display:flex;align-items:center;gap:10rpx}.round,.history-trigger{margin:0;border:1px solid #f2e5d5;background:#fffcf6;color:#aa5835}.round{width:62rpx;height:62rpx;padding:0;border-radius:50%;font-size:39rpx;line-height:58rpx}.history-trigger{padding:12rpx 18rpx;border-radius:99rpx;font-size:24rpx}.privacy{margin:0 34rpx;padding:12rpx 16rpx;border-radius:13rpx;background:#fbf2e8;color:#785d4e;font-size:21rpx;line-height:1.5}.privacy text{margin-right:9rpx;color:#785d4e;font-weight:650}.notice{margin:12rpx 34rpx;padding:13rpx;border-radius:12rpx;font-size:23rpx}.error{background:#fff0e9;color:#98583c}.conversation{flex:1;min-height:0;padding:30rpx 34rpx 12rpx}.welcome{padding:58rpx 24rpx 35rpx;text-align:center}.welcome-orb{display:grid;place-items:center;width:112rpx;height:112rpx;margin:0 auto 20rpx;border-radius:38rpx;background:#fbf2e8;font-size:58rpx;box-shadow:0 14rpx 30rpx rgba(69,105,68,.12)}.welcome-title{font-family:Georgia,'Songti SC',serif;color:#4b3a32;font-size:39rpx;font-weight:700}.welcome-copy{max-width:500rpx;margin:14rpx auto;color:#785d4e;font-size:26rpx;line-height:1.65}.message-row{display:flex;align-items:flex-start;gap:12rpx;margin:0 0 26rpx}.message-row.user{justify-content:flex-end}.avatar{display:grid;place-items:center;width:52rpx;height:52rpx;flex:none;border-radius:18rpx;font-size:27rpx}.assistant-avatar{background:#f2e5d5;color:#785d4e}.user-avatar{background:#aa5835;color:white}.bubble-wrap{max-width:83%}.assistant-byline{display:flex;align-items:center;gap:9rpx;margin:0 0 6rpx 5rpx;color:#785d4e;font-size:21rpx}.source{padding:2rpx 9rpx;border-radius:99rpx;font-size:18rpx}.source.ai{background:#f2e5d5;color:#785d4e}.source.rule{background:#eee9dd;color:#806e4a}.bubble{border-radius:24rpx;padding:20rpx 22rpx}.bubble.user{border-radius:24rpx 7rpx 24rpx 24rpx;background:#aa5835;color:#fff;font-size:28rpx;line-height:1.65}.bubble.assistant{border-radius:7rpx 24rpx 24rpx 24rpx;background:#fffcf6;border:1px solid #e5e2d6;box-shadow:0 8rpx 25rpx rgba(61,79,55,.06)}.message-error{margin:7rpx 4rpx;color:#a35b3e;font-size:21rpx}.thinking{padding:17rpx 20rpx;border-radius:7rpx 20rpx 20rpx;background:#fbf2e8;color:#785d4e;font-size:24rpx}.pulse{display:inline-block;width:8rpx;height:8rpx;margin-right:5rpx;border-radius:50%;background:#8c6c58;animation:blink 1.1s infinite}.pulse:nth-child(2){animation-delay:.15s}.pulse:nth-child(3){animation-delay:.3s}@keyframes blink{50%{opacity:.25}}.end-spacer{height:4rpx}.composer{flex:none;padding:14rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));border-top:1px solid #e6e3d9;background:rgba(250,248,241,.96)}.quick{display:flex;gap:9rpx;overflow-x:auto;padding:0 5rpx 13rpx}.quick-item{flex:none;margin:0;padding:9rpx 14rpx;border:1px solid #f2e5d5;border-radius:99rpx;background:#fbf2e8;color:#785d4e;font-size:22rpx;white-space:nowrap}.input-row{display:flex;align-items:flex-end;gap:12rpx;padding:9rpx 10rpx 9rpx 18rpx;border:1px solid #f2e5d5;border-radius:24rpx;background:#fffcf6}.input{flex:1;min-height:43rpx;max-height:154rpx;padding:7rpx 0;color:#4b3a32;font-size:27rpx;line-height:1.45}.send{flex:none;margin:0;padding:13rpx 18rpx;border-radius:17rpx;background:#aa5835;color:#fff;font-size:24rpx}.send[disabled]{background:#dcc7b3;color:#f7f8f4}.history-mask{position:fixed;z-index:20;inset:0;display:flex;justify-content:flex-end;background:rgba(32,45,33,.26)}.history-panel{width:82%;max-width:570px;height:100%;padding:36rpx 28rpx;background:#fbf9f1;box-shadow:-12rpx 0 35rpx rgba(30,48,33,.12)}.history-head{display:flex;justify-content:space-between;align-items:flex-start}.history-title{display:block;font-family:Georgia,'Songti SC',serif;color:#4b3a32;font-size:38rpx;font-weight:700}.history-sub{color:#8c6c58;font-size:21rpx}.close{margin:0;padding:0 12rpx;background:transparent;color:#785d4e;font-size:51rpx;line-height:1}.history-list{margin-top:28rpx}.history-item{display:block;width:100%;padding:18rpx;margin:9rpx 0;border:1px solid #e3e4d9;border-radius:16rpx;background:#fffcf6;text-align:left}.history-item.active{border-color:#8c6c58;background:#fbf2e8}.history-name{overflow:hidden;color:#4b3a32;font-size:27rpx;font-weight:650;white-space:nowrap;text-overflow:ellipsis}.history-date{margin-top:5rpx;color:#8c6c58;font-size:21rpx}.no-history{margin:45rpx 0;text-align:center;color:#8c6c58;font-size:25rpx}.new-history{position:absolute;bottom:36rpx;left:28rpx;right:28rpx;margin:0;padding:20rpx;border-radius:16rpx;background:#aa5835;color:#fff;font-size:27rpx}@media(min-width:800px){.workbench{border-left:1px solid #e5e2d8;border-right:1px solid #e5e2d8}.conversation{padding-left:54rpx;padding-right:54rpx}.topbar{padding-left:54rpx;padding-right:54rpx}.privacy{margin-left:54rpx;margin-right:54rpx}.composer{padding-left:48rpx;padding-right:48rpx}.bubble-wrap{max-width:76%}}
 .role-line{margin:6rpx 0 0;padding:0;border:0;background:transparent;color:#785d4e;font-size:22rpx;line-height:1.35}.edit-input{width:100%;min-height:48rpx;padding:0;background:transparent;color:#fff;font-size:28rpx;line-height:1.55}.message-tools{display:flex;gap:8rpx;margin:7rpx 4rpx}.user .message-tools{justify-content:flex-end}.message-tool{margin:0;padding:4rpx 10rpx;border:0;background:transparent;color:#8c6c58;font-size:20rpx;line-height:1.35}.history-item{display:flex!important;align-items:center;gap:8rpx;padding:10rpx 10rpx 10rpx 18rpx!important}.history-open{min-width:0;flex:1;margin:0;padding:6rpx 0;background:transparent;text-align:left}.history-delete{margin:0;padding:9rpx;background:transparent;color:#a46b4a;font-size:21rpx}
 .conversation { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; overflow: hidden }
@@ -268,4 +307,12 @@ onShow(() => { load(); if (localMode.value) loadLocal(); consumeHandoff() })
 .local-heading { font-size: 33rpx; font-weight: 700; color: #4b3a32 }
 .local-copy { margin: 10rpx 0 18rpx; color: #785d4e; font-size: 24rpx; line-height: 1.6 }
 .local-adjust { margin: 0 0 18rpx; padding: 15rpx; border-radius: 14rpx; background: #aa5835; color: white; font-size: 26rpx }
+.history-panel { box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; padding-bottom: calc(36rpx + env(safe-area-inset-bottom)) }
+.history-head { flex: none }
+.history-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain }
+.no-history { flex: 1 }
+.new-history { position: static; flex: none; width: 100%; margin: 18rpx 0 0 }
+/* #ifdef MP-WEIXIN */
+.workbench { height: calc(100vh - 100rpx - env(safe-area-inset-bottom)); min-height: 0 }
+/* #endif */
 </style>

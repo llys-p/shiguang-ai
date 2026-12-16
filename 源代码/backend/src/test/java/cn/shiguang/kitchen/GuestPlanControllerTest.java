@@ -65,4 +65,26 @@ class GuestPlanControllerTest {
                 .content("{\"recipeId\":1,\"date\":\"" + tomorrow + "\",\"meal\":\"snack\",\"servings\":0}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test void planHistoryCanBePagedWithoutLosingOlderOrOtherRoleEntries() throws Exception {
+        String owner = session(), other = session();
+        for (int day = 1; day <= 3; day++) {
+            String body = "{\"recipeId\":1,\"date\":\"" + LocalDate.now().plusDays(day)
+                    + "\",\"meal\":\"lunch\",\"servings\":1}";
+            api.perform(post("/api/plans/entries").header("Authorization", owner)
+                    .contentType("application/json").content(body)).andExpect(status().isOk());
+        }
+        api.perform(get("/api/plans/entries").header("Authorization", owner)
+                .param("page", "1").param("size", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        api.perform(get("/api/plans/entries").header("Authorization", owner)
+                .param("page", "2").param("size", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].date").value(LocalDate.now().plusDays(3).toString()));
+        api.perform(get("/api/plans/entries").header("Authorization", other)
+                .param("page", "2").param("size", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        api.perform(get("/api/plans/entries").header("Authorization", owner).param("size", "0"))
+                .andExpect(status().isBadRequest());
+    }
 }

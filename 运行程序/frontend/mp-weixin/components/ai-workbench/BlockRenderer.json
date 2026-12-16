@@ -11,6 +11,7 @@
     "preference-preview": "./PreferencePreview",
     "goal-preview": "./GoalPreview",
     "action-confirmation": "./ActionConfirmation",
+    "energy-calibration-summary": "./EnergyCalibrationSummary",
     "unsupported-block": "./UnsupportedBlock"
   }
 }

@@ -12,9 +12,7 @@
       <view v-if="notice" class="message">{{ notice }}</view>
       <view v-if="error" class="message">{{ error }}</view>
     </view>
-    <view class="section">使用说明</view>
-    <view class="copy">Key 只保存在当前浏览器或小程序的本机存储中，不随角色数据导出，也不写入项目文件。AI 请求会把 Key 送到当前连接的食光后端，由后端调用 DeepSeek。首次实际提问才能验证 Key 是否可用。</view>
-    <view class="copy">手机网页预览仅供同一可信 Wi-Fi 下体验；共享或公开部署时应使用 HTTPS 和正式账号。请不要把 Key 发给组员或写进共享压缩包，每个人可填写自己的 Key。</view>
+    <view class="meta">Key 保存在当前设备。提问时会经食光服务发送给 DeepSeek，首次提问可验证是否可用。请使用可信网络，并妥善保管 Key。</view>
     <button class="secondary" @click="go('ai-workbench')">去 AI 智能推荐</button>
   </view>
 </template>

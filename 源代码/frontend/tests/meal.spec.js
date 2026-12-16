@@ -27,8 +27,10 @@ async function openFeatured(page) {
 
 test('画像默认值、长期忌口与单餐调整分别生效', async ({ page }) => {
   await openProfile(page)
+  await exact(page, '厨房').click()
   await exact(page, '＋').click()
   await exact(page, '汤锅').click()
+  await exact(page, '饮食偏好').click()
   await page.getByLabel('展开或收起长期忌口').click()
   await exact(page, '胡萝卜').click()
   await exact(page, '番茄').click()

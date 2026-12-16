@@ -1,7 +1,7 @@
 <template>
   <view class="inventory"><view class="head"><view><text class="eyebrow">库存变更草案</text><view class="title">{{ title }}</view></view><text class="pending">待确认</text></view>
     <view v-if="rows.length" class="rows"><view v-for="(row, index) in rows" :key="row.key || index" class="row"><view class="row-main"><text class="name">{{ row.name }}</text><text class="mode">{{ row.mode }}</text></view><view class="amounts"><text>{{ row.current }}g</text><text class="arrow">→</text><text class="next">{{ row.next }}g</text></view></view></view>
-    <view v-else class="empty">暂未收到可核对的库存变更明细。</view><view v-if="summary" class="summary">{{ summary }}</view><view class="notice">这是变更预览；确认前不会自动修改冰箱库存。</view>
+    <view v-else class="empty">暂未收到可核对的库存变更明细。</view><view v-if="summary" class="summary">{{ summary }}</view>
   </view>
 </template>
 <script setup>

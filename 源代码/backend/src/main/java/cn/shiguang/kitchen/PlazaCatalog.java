@@ -51,10 +51,23 @@ class PlazaCatalog {
 
     Snapshot snapshot() {
         RecipeKnowledgeBase.Index index = knowledge.index();
+        List<Dish> dishes = db.dishes();
+        List<Integer> ids = dishes.stream().map(Dish::id).toList();
+        Map<Integer, List<RecipeLine>> linesByRecipe = new HashMap<>();
+        for (MenuMapper.RecipeLineRow row : ids.isEmpty() ? List.<MenuMapper.RecipeLineRow>of() : db.recipeLinesBatch(ids, 1))
+            linesByRecipe.computeIfAbsent(row.recipeId(), ignored -> new ArrayList<>())
+                    .add(new RecipeLine(row.id(), row.name(), row.grams(), row.role()));
+        Map<Integer, List<Label>> toolsByRecipe = new HashMap<>();
+        for (MenuMapper.ToolRow row : ids.isEmpty() ? List.<MenuMapper.ToolRow>of() : db.requiredToolsBatch(ids))
+            toolsByRecipe.computeIfAbsent(row.recipeId(), ignored -> new ArrayList<>())
+                    .add(new Label(row.id(), row.name()));
+        Map<Integer, List<String>> stepsByRecipe = new HashMap<>();
+        for (MenuMapper.StepRow row : ids.isEmpty() ? List.<MenuMapper.StepRow>of() : db.stepsBatch(ids))
+            stepsByRecipe.computeIfAbsent(row.recipeId(), ignored -> new ArrayList<>()).add(row.instruction());
         List<Card> cards = new ArrayList<>();
-        for (Dish dish : db.dishes()) {
+        for (Dish dish : dishes) {
             RecipeKnowledgeBase.Entry entry = index.entries().get(dish.id());
-            List<RecipeLine> lines = db.recipeLines(dish.id(), 1);
+            List<RecipeLine> lines = linesByRecipe.getOrDefault(dish.id(), List.of());
             List<String> ingredients = lines.stream()
                     .filter(line -> line.role() == IngredientRole.CORE || line.role() == IngredientRole.SUPPORT)
                     .map(RecipeLine::name).limit(4).toList();
@@ -65,9 +78,9 @@ class PlazaCatalog {
                     entry == null ? List.of() : Arrays.stream(entry.keywords().split(","))
                             .map(String::strip).filter(s -> !s.isBlank()).toList(),
                     flavors,
-                    db.requiredTools(dish.id()).stream().map(Label::name).toList(),
+                    toolsByRecipe.getOrDefault(dish.id(), List.of()).stream().map(Label::name).toList(),
                     ingredients,
-                    db.steps(dish.id()).size()));
+                    stepsByRecipe.getOrDefault(dish.id(), List.of()).size()));
         }
         Map<Integer, Card> byId = new LinkedHashMap<>();
         for (Card card : cards) byId.put(card.id(), card);
@@ -94,7 +107,7 @@ class PlazaCatalog {
         groups.add(new Group("rice", "米饭", filter(snapshot.cards(), null, "RICE", null, null, null, null, false).size()));
         groups.add(new Group("noodle", "面条", filter(snapshot.cards(), null, "NOODLE", null, null, null, null, false).size()));
         groups.add(new Group("porridge", "粥", filter(snapshot.cards(), null, "PORRIDGE", null, null, null, null, false).size()));
-        groups.add(new Group("protein", "高蛋白", filter(snapshot.cards(), null, null, null, null, null, "high-protein", false).size()));
+        groups.add(new Group("protein", "含蛋白质主料", filter(snapshot.cards(), null, null, null, null, null, "high-protein", false).size()));
         return groups.stream().filter(group -> group.count() > 0).toList();
     }
 
@@ -176,21 +189,23 @@ class PlazaCatalog {
                 if (other.flavors().contains(flavor)) score += weight;
             if (!other.kind().isEmpty() && other.kind().equals(source.kind())) score += weight;
             if (other.tools().equals(source.tools())) score += weight;
-            if (score > 0) scores.merge(other.id(), score, Integer::sum);
+            if (score != 0) scores.merge(other.id(), score, Integer::sum);
         }
     }
 
     List<Card> filter(List<Card> cards, String query, String kind, String flavor,
                       Integer maxMinutes, Integer toolId, String topic, boolean beginnerOnly) {
         String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        Map<Integer, String> toolNames = toolId == null ? Map.of() : db.tools().stream()
+                .collect(java.util.stream.Collectors.toMap(Label::id, Label::name));
         return cards.stream().filter(card -> {
             if (maxMinutes != null && card.minutes() > maxMinutes) return false;
             if (kind != null && !kind.isBlank() && !card.kind().equalsIgnoreCase(kind)) return false;
             if (flavor != null && !flavor.isBlank()
                     && card.flavors().stream().noneMatch(fl -> fl.equalsIgnoreCase(flavor))) return false;
             if (toolId != null) {
-                Label tool = db.tools().stream().filter(t -> t.id() == toolId).findFirst().orElse(null);
-                if (tool == null || !card.tools().contains(tool.name())) return false;
+                String tool = toolNames.get(toolId);
+                if (tool == null || !card.tools().contains(tool)) return false;
             }
             if (q.isEmpty()) {
                 // 无关键词时，专题只按规则命中。

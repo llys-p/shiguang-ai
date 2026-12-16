@@ -24,10 +24,12 @@ test('周报展示最近已保存的能量校准摘要且不会自动发起复�
 
   await page.goto('/index.html#/pages/dashboard')
   await expect(page.getByText('能量估算与目标调整建议', { exact: true })).toBeVisible()
-  await expect(page.getByText('原始预测 TDEE 2200 kcal／日', { exact: true })).toBeVisible()
-  await expect(page.getByText('趋势探索性区间 2050–2350 kcal／日', { exact: true })).toBeVisible()
+  await expect(page.getByText('初始预计消耗 2200 kcal／日', { exact: true })).toHaveCount(0)
+  await page.getByText('查看计算依据', { exact: true }).click()
+  await expect(page.getByText('初始预计消耗 2200 kcal／日', { exact: true })).toBeVisible()
+  await expect(page.getByText('趋势估算范围 2050–2350 kcal／日', { exact: true })).toBeVisible()
   await expect(page.getByText('已确认的当前目标 1950 kcal／日（+50）', { exact: true })).toBeVisible()
-  await expect(page.getByText('以上依据用户自报记录进行估算，非实测能量消耗。', { exact: true })).toBeVisible()
+  await expect(page.getByText('根据你记录的饮食、体重和活动估算。', { exact: true })).toBeVisible()
   await expect(page.getByText('查看趋势与饮食目标调整建议', { exact: true })).toBeVisible()
 
   await expect.poll(() => requests.length).toBe(2)

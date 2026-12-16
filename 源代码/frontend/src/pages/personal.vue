@@ -9,88 +9,85 @@
             <view class="avatar">{{ role.avatar }}</view>
             <view>
               <view class="title">{{ role.name }}</view>
-              <view class="meta">{{ goalLabel }}<text v-if="servings"> · 常用 {{ servings }} 人份</text></view>
+              <text class="goal">{{ goalLabel }}</text>
             </view>
           </view>
-          <button class="small" @click="go('roles')">管理角色</button>
+          <button class="small" @click="go('roles')">角色档案</button>
         </view>
-        <view class="chips switch">
-          <button
-            v-for="item in roles"
-            :key="item.id"
-            class="chip"
-            :class="{ picked: item.id === role.id }"
-            @click="pickRole(item.id)"
-          >
+        <view v-if="role.habits" class="meta">{{ role.habits }}</view>
+        <view v-if="roles.length > 1" class="chips switch">
+          <button v-for="item in roles" :key="item.id" class="chip" :class="{ picked: item.id === role.id }" @click="pickRole(item.id)">
             {{ item.avatar }} {{ item.name }}
           </button>
         </view>
-        <view class="meta">切换角色后，目标、忌口、身体数据、计划与记录都会换成该角色的；冰箱库存由全家共用。</view>
+        <button class="summary" @click="go('profile')">
+          <view class="row">
+            <text>{{ measurements || '完善基础档案' }}</text>
+            <text class="edit">{{ measurements ? '编辑 ›' : '查看能量目标 ›' }}</text>
+          </view>
+          <view v-if="energy?.status === 'READY'" class="targets">
+            <view>每日目标　<text class="kcal">{{ energy.targetKcal }}</text> kcal</view>
+            <view class="target-line">蛋白质 {{ energy.proteinGrams }} g · 碳水 {{ energy.carbGrams }} g · 脂肪 {{ energy.fatGrams }} g · 纤维 {{ energy.fiberGrams }} g</view>
+          </view>
+          <view v-else-if="energy?.status === 'UNSUPPORTED'" class="target-line">{{ energy.notes[0] }}</view>
+          <view v-else-if="energy?.status === 'RANGE_ONLY'" class="target-line">每日预计消耗 {{ energy.tdeeLowKcal }}–{{ energy.tdeeHighKcal }} kcal</view>
+          <view v-else-if="energyError" class="target-line">能量目标暂时无法加载</view>
+        </button>
       </view>
 
       <view class="rows">
-        <button class="link-row" @click="go('roles')">
-          <view class="link-main">
-            <view class="title">角色档案</view>
-            <view class="meta">{{ roleSummary }}</view>
-          </view>
-          <text aria-hidden="true">›</text>
+        <button class="link-row" :aria-expanded="expanded === 'goal'" @click="toggle('goal')">
+          <text>目标与计划</text><text class="hint">{{ goalSummary }}　{{ expanded === 'goal' ? '−' : '＋' }}</text>
         </button>
-        <button class="link-row" @click="go('goal')">
-          <view class="link-main">
-            <view class="title">饮食目标</view>
-            <view class="meta">{{ goalSummary }}</view>
-          </view>
-          <text aria-hidden="true">›</text>
+        <view v-if="expanded === 'goal'" class="subrows">
+          <button @click="go('goal')">饮食目标　›</button>
+          <button @click="go('plan')">饮食计划　›</button>
+        </view>
+        <button class="link-row" :aria-expanded="expanded === 'body'" @click="toggle('body')">
+          <text>身体数据</text><text class="hint">{{ bodySummary }}　{{ expanded === 'body' ? '−' : '＋' }}</text>
         </button>
-        <button class="link-row" @click="go('record?date=' + today + '&tab=body')">
-          <view class="link-main">
-            <view class="title">身体数据</view>
-            <view class="meta">{{ bodySummary }}</view>
-          </view>
-          <text aria-hidden="true">›</text>
+        <view v-if="expanded === 'body'" class="subrows">
+          <button @click="go('profile')">基础档案　›</button>
+          <button @click="go('record?date=' + today + '&tab=body')">体重与训练记录　›</button>
+          <button @click="go('profile?section=advanced')">高级身体与训练档案　›</button>
+        </view>
+        <button class="link-row" @click="go('profile?section=preferences')">
+          <text>饮食偏好与忌口</text><text class="hint">{{ profileSummary }}　›</text>
         </button>
-        <button class="link-row" @click="go('trends')"><view class="link-main"><view class="title">身体趋势</view><view class="meta">体重均值、日历与动态目标复核</view></view><text aria-hidden="true">›</text></button>
-        <button class="link-row" @click="go('record?date=' + today + '&tab=body')"><view class="link-main"><view class="title">训练记录</view><view class="meta">步数、运动、力量组数与训练表现</view></view><text aria-hidden="true">›</text></button>
-        <button class="link-row" @click="go('profile')">
-          <view class="link-main">
-            <view class="title">饮食偏好与忌口</view>
-            <view class="meta">{{ profileSummary }}</view>
-          </view>
-          <text aria-hidden="true">›</text>
-        </button>
-        <button class="link-row" @click="go('library')">
-          <view class="link-main"><view class="title">我的菜谱与收藏</view><view class="meta">查看收藏和自建菜谱</view></view>
-          <text aria-hidden="true">›</text>
-        </button>
-        <button class="link-row" @click="go('dashboard')">
-          <view class="link-main"><view class="title">饮食周报</view><view class="meta">回顾计划执行与实际记录</view></view>
-          <text aria-hidden="true">›</text>
-        </button>
-        <button class="link-row" @click="go('settings')">
-          <view class="link-main">
-            <view class="title">个人设置与数据管理</view>
-            <view class="meta">查看、导出或清除本机记录</view>
-          </view>
-          <text aria-hidden="true">›</text>
-        </button>
-        <button class="link-row" @click="go('api-settings')">
-          <view class="link-main">
-            <view class="title">API 设置</view>
-            <view class="meta">{{ apiKeyConfigured ? '本机已填写 DeepSeek Key' : '填写 DeepSeek Key，启用 AI 建议' }}</view>
-          </view>
-          <text aria-hidden="true">›</text>
+        <button class="link-row" @click="go('profile?section=kitchen')">
+          <text>厨房设备</text><text class="hint">{{ profile.tools.length }} 件厨具 · {{ profile.servings }} 人份　›</text>
         </button>
       </view>
 
-      <view class="meta foot">
-        身体与饮食原始记录按角色保存在本机；使用 AI 工作台时，当前身体状态、能量档案、近七天食物与趋势摘要会提交给服务端，并可能发送给所配置的模型。
-        添加其他家庭成员前，请先取得对方同意。
+      <view class="rows">
+        <button class="link-row" @click="go('record?date=' + today)"><text>饮食记录</text><text class="hint">›</text></button>
+        <button class="link-row" @click="go('trends')"><text>身体趋势</text><text class="hint">体重与目标调整　›</text></button>
+        <button class="link-row" @click="go('dashboard')"><text>每周报告</text><text class="hint">›</text></button>
+        <button class="link-row" @click="go('library')"><text>我的菜谱与收藏</text><text class="hint">›</text></button>
+      </view>
+      <view class="rows">
+        <button class="link-row" :aria-expanded="expanded === 'settings'" @click="toggle('settings')">
+          <text>更多设置</text><text class="hint">数据与隐私　{{ expanded === 'settings' ? '−' : '＋' }}</text>
+        </button>
+        <view v-if="expanded === 'settings'" class="subrows">
+          <button @click="go('settings')">个人设置与数据管理　›</button>
+          <view class="meta privacy">冰箱由家人共用，饮食和身体记录按角色保存。为他人建档前，请先取得同意。</view>
+          <view class="meta privacy">使用 AI 时，身体档案、饮食记录和趋势摘要会发给服务端，并可能发给已配置的模型。</view>
+        </view>
+        <button class="link-row" @click="go('api-settings')">
+          <text>API 设置</text><text class="hint">{{ apiKeyConfigured ? '已填写密钥' : '连接 AI' }}　›</text>
+        </button>
       </view>
     </template>
   </view>
+  <!-- #ifdef MP-WEIXIN -->
+  <MpPrimaryNav active="personal" />
+  <!-- #endif -->
 </template>
 <script setup>
+// #ifdef MP-WEIXIN
+import MpPrimaryNav from '../components/MpPrimaryNav.vue'
+// #endif
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getProfile, go } from '../kitchen'
@@ -99,54 +96,74 @@ import { effectiveGoal, readGoalPeriods } from '../goal-periods'
 import { todayDate } from '../meal-plan'
 import { currentRole, readRoles, switchRole } from '../roles'
 import { readWellness, wellnessGoals } from '../wellness'
+import { estimateCurrentEnergy } from '../energy'
 import { hasAiKey } from '../ai-settings'
 
-const today = todayDate()
+const today = ref(todayDate())
+const energy = ref(null)
+const energyError = ref(false)
+const expanded = ref('')
+const weight = ref(null)
+let loadVersion = 0
+
+function toggle(group) {
+  expanded.value = expanded.value === group ? '' : group
+}
 const error = ref('')
 const role = ref(currentRole())
 const roles = ref([])
-const profile = ref({ servings: 2, avoid: [], likes: [], dislikes: [] })
+const profile = ref({ servings: 2, tools: [], avoid: [], likes: [], dislikes: [] })
 const body = ref({})
 const periods = ref([])
 const goal = ref('BALANCE')
 const apiKeyConfigured = ref(false)
 const goalLabel = computed(() => wellnessGoals.find((item) => item.id === goal.value)?.label || '均衡饮食')
-const servings = computed(() => profile.value.servings)
-const roleSummary = computed(() => {
-  const budget = { '': '不记录预算', light: '简单省事', normal: '日常开销', free: '不太计较' }[role.value.budget] || '不记录预算'
-  return role.value.habits ? budget + ' · ' + role.value.habits : budget + ' · 还没填写就餐习惯'
-})
-const goalSummary = computed(() => periods.value.length
-  ? goalLabel.value + ' · 阶段目标 ' + periods.value.length + ' 个'
-  : goalLabel.value + ' · 尚未设定阶段目标')
-const bodySummary = computed(() => {
-  const weight = latestWeight(body.value, readWellness(), today)
+const goalSummary = computed(() => periods.value.length ? goalLabel.value + ' · ' + periods.value.length + ' 个阶段' : goalLabel.value)
+const measurements = computed(() => {
   const parts = []
-  if (body.value.age) parts.push(body.value.age + ' 岁')
   if (body.value.heightCm) parts.push(body.value.heightCm + ' 厘米')
-  if (weight) parts.push('体重 ' + weight.weightKg + ' 千克')
-  return parts.length ? parts.join(' · ') : '还没有填写身体数据（可选）'
-})
-const profileSummary = computed(() => {
-  const parts = ['常用 ' + profile.value.servings + ' 人份']
-  parts.push(profile.value.avoid.length ? '忌口 ' + profile.value.avoid.length + ' 种' : '暂无长期忌口')
-  if (profile.value.likes.length) parts.push('喜欢 ' + profile.value.likes.length + ' 种')
+  if (weight.value) parts.push(weight.value.weightKg + ' 千克')
   return parts.join(' · ')
 })
+const bodySummary = computed(() => weight.value
+  ? '体重 ' + weight.value.weightKg + ' 千克'
+  : body.value.heightCm || body.value.age ? '继续完善' : '还没有填写身体数据')
+const profileSummary = computed(() => {
+  const parts = []
+  if (profile.value.allergies?.length) parts.push('过敏 ' + profile.value.allergies.length + ' 种')
+  if (profile.value.exclusions?.length) parts.push('忌口 ' + profile.value.exclusions.length + ' 种')
+  return parts.join(' · ') || '口味与食材'
+})
 
-function load() {
+async function load() {
+  const version = ++loadVersion
   error.value = ''
+  energy.value = null
+  energyError.value = false
+  today.value = todayDate()
   try {
     const data = readRoles()
     roles.value = data.items
-    role.value = currentRole()
+    const activeRole = currentRole()
+    if (activeRole.id !== role.value.id) expanded.value = ''
+    role.value = activeRole
     profile.value = getProfile()
     body.value = readBodyProfile()
+    weight.value = latestWeight(body.value, readWellness(), today.value)
     periods.value = readGoalPeriods()
-    goal.value = effectiveGoal(today)
+    goal.value = effectiveGoal(today.value)
     apiKeyConfigured.value = hasAiKey()
   } catch (e) {
     error.value = e.message
+    return
+  }
+  if (!body.value.age || !body.value.heightCm || !weight.value) return
+  const roleId = role.value.id
+  try {
+    const estimate = await estimateCurrentEnergy(today.value)
+    if (version === loadVersion && roleId === currentRole().id) energy.value = estimate
+  } catch {
+    if (version === loadVersion) energyError.value = true
   }
 }
 function pickRole(id) {
@@ -161,14 +178,24 @@ function pickRole(id) {
 onShow(load)
 </script>
 <style scoped>
-.role-card { padding: 24rpx }
-.role-main { display: flex; align-items: center; gap: 16rpx; min-width: 0 }
-.avatar { width: 78rpx; height: 78rpx; border-radius: 50%; background: #f5e6d5; display: flex; align-items: center; justify-content: center; font-size: 40rpx; flex: none }
-.switch { margin: 18rpx 0 10rpx }
-.rows { margin-top: 20rpx }
-.link-row { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; background: #fffcf6; border: 1px solid #ead8c2; border-radius: 18rpx; padding: 22rpx 24rpx; margin: 12rpx 0; color: #4b3a32; font: inherit; line-height: 1.45 }
-.link-main { min-width: 0; flex: 1 }
-.link-row .title { font-size: 31rpx }
-.foot { margin-top: 26rpx }
+.heading { font-size: 48rpx }
+.role-card { padding: 24rpx; border-radius: 30rpx }
+.role-main { display: flex; align-items: center; gap: 20rpx; min-width: 0; flex: 1 }
+.title { overflow-wrap: anywhere; line-height: 1.3 }
+.avatar { width: 92rpx; height: 92rpx; border-radius: 50%; background: #e7efdc; display: flex; align-items: center; justify-content: center; font-size: 44rpx; flex: none }
+.goal, .edit { color: #44623d; font-size: 26rpx }
+.edit { flex: none }
+.switch { margin-top: 18rpx }
+.summary { width: 100%; margin: 22rpx 0 0; border-radius: 20rpx; padding: 22rpx; font-size: 28rpx; line-height: 1.5; background: #eef3e7; color: #394f34; text-align: left }
+.targets { margin-top: 14rpx; padding-top: 10rpx; border-top: 1px solid #d9e4cf }
+.kcal { font-size: 42rpx; font-weight: 650 }
+.target-line { font-size: 25rpx; line-height: 1.6; margin-top: 6rpx }
+.rows { margin-top: 22rpx; background: #fffcf6; border: 1px solid #ead8c2; border-radius: 26rpx; overflow: hidden }
+.link-row, .subrows button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12rpx; text-align: left; background: transparent; border-radius: 0; padding: 24rpx 26rpx; margin: 0; color: #4b3a32; font-size: 29rpx; line-height: 1.45; min-height: 92rpx }
+.link-row + .link-row { border-top: 1px solid #f1e8dc }
+.hint { color: #786755; font-size: 24rpx; text-align: right }
+.subrows { background: #f0f4ec; padding: 4rpx 0 }
+.subrows button { font-size: 28rpx; padding-left: 42rpx; color: #385732 }
+.privacy { padding: 0 26rpx 18rpx }
 .retry { margin-left: 12rpx }
 </style>

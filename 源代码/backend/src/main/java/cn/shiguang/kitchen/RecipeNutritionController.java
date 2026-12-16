@@ -8,7 +8,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/nutrition")
 class RecipeNutritionController {
-    record SummaryRequest(List<RecipeNutritionService.Food> foods) {}
+    record SummaryRequest(List<RecipeNutritionService.Food> foods, boolean includeItems) {}
     private final RecipeNutritionService service;
     RecipeNutritionController(RecipeNutritionService service) { this.service = service; }
 
@@ -26,7 +26,7 @@ class RecipeNutritionController {
 
     @PostMapping("/summary")
     RecipeNutritionService.Summary summary(@RequestBody SummaryRequest request) {
-        try { return service.summary(request.foods()); }
+        try { return service.summary(request.foods(), request.includeItems()); }
         catch (IllegalArgumentException invalid) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage());
         }

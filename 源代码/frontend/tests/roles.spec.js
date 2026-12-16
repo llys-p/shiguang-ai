@@ -8,6 +8,7 @@ async function openProfile(page) {
   await page.goto('/index.html#/pages/profile')
   await page.reload()
   await expect(exact(page, '保存画像')).toBeVisible()
+  await exact(page, '饮食偏好').click()
   if ((await page.getByLabel('展开或收起长期忌口').textContent()).includes('展开')) {
     await page.getByLabel('展开或收起长期忌口').click()
   }
@@ -27,7 +28,7 @@ async function switchTo(page, name) {
 test('新角色不继承默认角色的忌口与身体数据，切回后原数据完整', async ({ page }) => {
   await openProfile(page)
   await page.getByText('鸡蛋', { exact: true }).last().click()
-  await page.getByText('填写身体基础资料', { exact: true }).click()
+  await page.getByText('基础档案', { exact: true }).click()
   await page.locator('uni-input[aria-label="基础体重"] input').fill('62')
   await exact(page, '保存画像').click()
   await expect(page).not.toHaveURL(/\/pages\/profile(?:\?|$)/)
@@ -96,7 +97,7 @@ test('默认角色的旧计划与旧画像可直接使用，新角色计划为�
 test('删除普通角色会清掉它的本机数据，默认角色不可删除', async ({ page }) => {
   await createRole(page, '室友')
   await page.goto('/index.html#/pages/profile')
-  await page.getByText('填写身体基础资料', { exact: true }).click()
+  await page.getByText('基础档案', { exact: true }).click()
   await page.locator('uni-input[aria-label="基础体重"] input').fill('58')
   await page.getByText('保存画像', { exact: true }).click()
   await expect(page).not.toHaveURL(/\/pages\/profile(?:\?|$)/)

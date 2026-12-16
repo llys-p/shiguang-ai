@@ -1,0 +1,1 @@
+<view class="nav-space data-v-1b7af699"><view class="primary-nav data-v-1b7af699"><button wx:for="{{a}}" wx:for-item="item" wx:key="c" class="{{['nav-item', 'data-v-1b7af699', item.d && 'selected']}}" aria-label="{{item.e}}" bindtap="{{item.f}}"><image class="data-v-1b7af699" src="{{item.a}}"/><text class="data-v-1b7af699">{{item.b}}</text></button></view></view>

@@ -1,8 +1,7 @@
 <template>
   <view class="page banquet">
     <view class="lede">
-      按人数、场景和忌口，从菜谱库里配一桌凉菜、热菜、汤和主食，再把整桌食材合并成一份采购清单。
-      菜单由数据规则组合，不做营养或费用估算。
+      按人数、场景和忌口配一桌菜，顺手列好采购清单。
     </view>
 
     <view class="card form">
@@ -123,7 +122,7 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import RecipePlanPicker from '../components/ai-workbench/RecipePlanPicker.vue'
-import { api, toast } from '../kitchen'
+import { api, toast, go } from '../kitchen'
 import { readHousehold, stockForIngredient } from '../household'
 
 const scenes = [
@@ -297,7 +296,7 @@ function planAdded() {
 }
 
 function goPlaza() {
-  uni.switchTab({ url: '/pages/plaza' })
+  go('plaza')
 }
 
 onLoad(async () => {

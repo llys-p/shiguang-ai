@@ -19,11 +19,13 @@ test('个人画像、实际吃过、反馈与周报连贯工作', async ({ page 
   await exact(page, '设置喜欢和不喜欢的食材').click()
   const tomato = page.locator('.subline').filter({ hasText: '番茄' })
   await tomato.getByText('喜欢', { exact: true }).click()
-  await exact(page, '填写身体基础资料').click()
+  await exact(page, '基础档案').click()
   await page.locator('uni-input[aria-label="年龄"] input').fill('30')
   await page.locator('uni-input[aria-label="身高"] input').fill('170')
   await page.locator('uni-input[aria-label="基础体重"] input').fill('65')
-  await exact(page, '女性公式').click()
+  await exact(page, '女').click()
+  await exact(page, '低活动').click()
+  await exact(page, '无特殊情况').click()
   await exact(page, '保存画像').click()
   await expect(exact(page, '保存画像')).toHaveCount(0)
 
@@ -41,6 +43,7 @@ test('个人画像、实际吃过、反馈与周报连贯工作', async ({ page 
   await expect(page.getByText('1/1', { exact: true })).toBeVisible()
   await expect(page.getByText('开始记录饮食', { exact: false })).toBeVisible()
   await exact(page, '调整饮食画像').click()
+  await page.getByText(/已保存档案的计算依据/).click()
   await expect(page.getByText(/静息消耗估算/)).toBeVisible()
 
   await page.goto('/index.html#/pages/ai-meal')
@@ -54,11 +57,12 @@ test('个人画像、实际吃过、反馈与周报连贯工作', async ({ page 
 
 test('护理情况不显示通用能量估计', async ({ page }) => {
   await openProfile(page)
-  await exact(page, '填写身体基础资料').click()
+  await exact(page, '基础档案').click()
   await page.locator('uni-input[aria-label="年龄"] input').fill('30')
   await page.locator('uni-input[aria-label="身高"] input').fill('170')
   await page.locator('uni-input[aria-label="基础体重"] input').fill('65')
-  await exact(page, '女性公式').click()
+  await exact(page, '女').click()
+  await exact(page, '低活动').click()
   await exact(page, '病后护理').click()
   await exact(page, '保存画像').click()
   await expect(exact(page, '保存画像')).toHaveCount(0)

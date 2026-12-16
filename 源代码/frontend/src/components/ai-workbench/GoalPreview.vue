@@ -1,7 +1,7 @@
 <template>
   <view class="goal goal-preview"><view class="head"><view><text class="eyebrow">饮食目标草案</text><view class="title">{{ title }}</view></view><text class="pending">待确认</text></view>
     <view class="change"><view class="state"><text class="state-label">当前目标</text><text class="state-value">{{ goalLabel(currentGoal) }}</text></view><text class="arrow">→</text><view class="state"><text class="state-label">调整为</text><text class="state-value next">{{ goalLabel(nextGoal) }}</text></view></view>
-    <view v-if="period" class="period">{{ period }}</view><view class="notice">这是目标调整预览；确认前不会修改当前角色的饮食目标。</view>
+    <view v-if="period" class="period">{{ period }}</view>
   </view>
 </template>
 <script setup>

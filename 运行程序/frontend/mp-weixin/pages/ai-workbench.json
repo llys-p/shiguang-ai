@@ -2,6 +2,7 @@
   "navigationBarTitleText": "食光 AI 工作台",
   "navigationStyle": "custom",
   "usingComponents": {
+    "mp-primary-nav": "../components/MpPrimaryNav",
     "block-renderer": "../components/ai-workbench/BlockRenderer",
     "recipe-recommendations": "../components/ai-workbench/RecipeRecommendations",
     "recipe-plan-picker": "../components/ai-workbench/RecipePlanPicker"
