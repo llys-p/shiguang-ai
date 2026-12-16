@@ -55,7 +55,8 @@ test('新手教程按人数调整食材，并显示冰箱缺口与补救提示',
   await page.locator('.serving-control').getByText('＋', { exact: true }).click()
   await expect(page.getByText('3 人份', { exact: false }).first()).toBeVisible()
   await expect(page.getByText('白萝卜　300 克')).toBeVisible()
-  await expect(page.getByText(/尚无经过份量核算的热量/)).toBeVisible()
+  await expect(page.locator('.nutrition-card')).toContainText('营养核算（每份）')
+  await expect(page.getByText(/尚无经过份量核算的热量/)).toHaveCount(0)
 })
 
 test('部分菜谱提供独立视频入口，并提示做法与本页可能不同', async ({ page }) => {

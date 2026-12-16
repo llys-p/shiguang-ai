@@ -11,6 +11,7 @@
     <PreferencePreview v-else-if="block.type === 'preference_preview'" :block="block" />
     <GoalPreview v-else-if="block.type === 'goal_preview'" :block="block" />
     <ActionConfirmation v-else-if="block.type === 'action_confirmation'" :block="block" @confirm="emit('confirm', $event)" />
+    <RecipeDraftCard v-else-if="block.type === 'recipe_draft'" :draft="block.draft" @open="(draft, action) => emit('recipe-draft-open', draft, action)" @select="draft => emit('recipe-draft-select', draft)" />
     <view v-else-if="block.type === 'suggestion'" class="suggestion">{{ block.content }}</view>
     <UnsupportedBlock v-else class="unknown" />
   </template></view>
@@ -26,9 +27,10 @@ import InventoryPreview from './InventoryPreview.vue'
 import PreferencePreview from './PreferencePreview.vue'
 import GoalPreview from './GoalPreview.vue'
 import ActionConfirmation from './ActionConfirmation.vue'
+import RecipeDraftCard from './RecipeDraftCard.vue'
 import UnsupportedBlock from './UnsupportedBlock.vue'
-const props = defineProps({ blocks: { type: Array, default: () => [] } }); const emit = defineEmits(['confirm', 'recipe-select'])
-const allowed = new Set(['text', 'reasoning_summary', 'profile_snapshot', 'recipe_recommendation', 'single_recipe', 'nutrition_progress', 'nutrition_summary', 'meal_plan', 'meal_plan_preview', 'shopping_list', 'inventory_preview', 'preference_preview', 'goal_preview', 'weekly_report', 'action_confirmation', 'suggestion'])
+const props = defineProps({ blocks: { type: Array, default: () => [] } }); const emit = defineEmits(['confirm', 'recipe-select', 'recipe-draft-open', 'recipe-draft-select'])
+const allowed = new Set(['text', 'reasoning_summary', 'profile_snapshot', 'recipe_recommendation', 'single_recipe', 'recipe_draft', 'nutrition_progress', 'nutrition_summary', 'meal_plan', 'meal_plan_preview', 'shopping_list', 'inventory_preview', 'preference_preview', 'goal_preview', 'weekly_report', 'action_confirmation', 'suggestion'])
 const blocks = computed(() => props.blocks.filter(b => b && typeof b === 'object').map(b => allowed.has(b.type) ? b : { type: 'unsupported' }))
 </script>
 <style scoped>.text-block{white-space:pre-wrap;color:#2e4938;font-size:28rpx;line-height:1.76}.suggestion{margin:16rpx 0;padding:18rpx 20rpx;border-left:6rpx solid #8ab482;border-radius:0 16rpx 16rpx 0;background:#f0f5ec;color:#3f5a43;font-size:27rpx;line-height:1.65}</style>
