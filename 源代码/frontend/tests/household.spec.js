@@ -3,15 +3,17 @@ const { test, expect } = require('@playwright/test')
 async function stock(page, name, count) {
   const search = page.locator('.search input')
   await search.fill(name)
-  const add = page.getByText(new RegExp(`＋ ${name} · 1`)).first()
-  for (let i = 0; i < count; i++) await add.click()
+  const add = page.locator('.quick-list uni-button').filter({ hasText: new RegExp(`＋ ${name} · 1`) }).first()
+  for (let i = 0; i < count; i++) {
+    await add.click()
+    await page.waitForTimeout(350) // uni-app briefly suppresses repeated taps on one button
+  }
 }
 async function expand(page, label) {
   const head = page.locator('.group-head:visible').filter({ hasText: label })
-  if (await head.count()) {
-    const text = await head.first().innerText()
-    if (text.includes('展开')) await head.first().click()
-  }
+  await expect(head.first()).toBeVisible()
+  const text = await head.first().innerText()
+  if (text.includes('展开')) await head.first().click()
 }
 
 test('按个和根登记库存，计划采购与做饭后扣除同一份库存', async ({ page }) => {
@@ -43,7 +45,6 @@ test('按个和根登记库存，计划采购与做饭后扣除同一份库存',
   const household = await page.evaluate(() => JSON.parse(localStorage.getItem('sg.household')).data)
   expect(household.stock).toMatchObject({ 2: 0, 3: 0 })
   await page.getByText('冰箱', { exact: true }).last().click()
-  await expand(page, '蔬菜')
   await expect(page.locator('.stock-row').filter({ hasText: '西葫芦' })).toHaveCount(0)
 })
 

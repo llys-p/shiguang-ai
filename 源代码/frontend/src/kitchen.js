@@ -1,5 +1,5 @@
 import { isCustomIngredientId, readHousehold } from './household'
-import { roleStorageKey } from './roles'
+import { currentRole, updateRole, roleStorageKey } from './roles'
 import { aiRequestHeaders } from './ai-settings'
 
 let apiRoot = import.meta.env.VITE_API_BASE || '/api'
@@ -44,7 +44,12 @@ export function go(path) {
       const date = query.match(/(?:^|&)date=([^&]+)/)?.[1]
       if (date) uni.setStorageSync('sg.pendingPlanDate', decodeURIComponent(date))
     }
+    // #ifdef MP-WEIXIN
+    return uni.reLaunch({ url: '/pages/' + page })
+    // #endif
+    // #ifndef MP-WEIXIN
     return uni.switchTab({ url: '/pages/' + page })
+    // #endif
   }
   return uni.navigateTo({ url: '/pages/' + path })
 }
@@ -80,6 +85,7 @@ export function getProfile() {
     ? profile.tools.filter(isValidId)
     : []
   const avoid = Array.isArray(saved?.avoid) ? saved.avoid.filter(isValidId) : []
+  const allergies = Array.isArray(saved?.allergies) ? saved.allergies.filter(isValidId) : []
   const likes = Array.isArray(saved?.likes) ? saved.likes.filter(isValidId) : []
   const dislikes = Array.isArray(saved?.dislikes) ? saved.dislikes.filter(isValidId) : []
   return {
@@ -87,13 +93,24 @@ export function getProfile() {
       ? profile.servings
       : DEFAULT_PROFILE.servings,
     tools: uniqueIds(tools.length ? tools : DEFAULT_PROFILE.tools),
-    avoid: uniqueIds(avoid),
+    avoid: uniqueIds([...avoid, ...allergies]),
+    exclusions: uniqueIds(avoid),
+    allergies: uniqueIds(allergies),
     likes: uniqueIds(likes),
     dislikes: uniqueIds(dislikes),
+    flavors: saved?.flavors || [],
+    dislikedNames: saved?.dislikedNames || [],
+    diningStyle: saved?.diningStyle || '',
+    cookingLevel: saved?.cookingLevel || '',
+    budgetPreference: currentRole().budget === 'light' ? 'economy' : currentRole().budget,
   }
 }
 
-export function saveProfile({ servings, tools, avoid, likes = [], dislikes = [] }) {
+export function saveProfile(input) {
+  const { servings, tools, likes = [], dislikes = [], allergies = [], flavors = [],
+    dislikedNames = [], diningStyle = '', cookingLevel = '', budgetPreference } = input
+  const avoid = input.exclusions ?? input.avoid
+  if (!Array.isArray(allergies) || !allergies.every(isValidId)) throw new Error('请检查过敏食材。')
   if (!isValidServings(servings)) throw new Error('常用人数须为 1 至 12 人。')
   if (!Array.isArray(tools) || !tools.length || !tools.every(isValidId)) {
     throw new Error('请至少选择一件常用厨具。')
@@ -104,15 +121,27 @@ export function saveProfile({ servings, tools, avoid, likes = [], dislikes = [] 
   if (!Array.isArray(likes) || !likes.every(isValidId) ||
       !Array.isArray(dislikes) || !dislikes.every(isValidId))
     throw new Error('食物偏好保存失败，请检查选择后重试。')
-  if (likes.some(id => avoid.includes(id) || dislikes.includes(id)))
+  if (likes.some(id => avoid.includes(id) || allergies.includes(id) || dislikes.includes(id)))
     throw new Error('同一种食材不能同时设为喜欢和忌口或不喜欢。')
+  const budget = budgetPreference === 'economy' ? 'light' : budgetPreference
+  const role = currentRole()
+  const previous = readStorage(roleStorageKey('profile'))
   writeStorage(roleStorageKey('profile'), {
+    allergies: uniqueIds(allergies), flavors, dislikedNames, diningStyle, cookingLevel,
     servings,
     tools: uniqueIds(tools),
     avoid: uniqueIds(avoid),
     likes: uniqueIds(likes),
     dislikes: uniqueIds(dislikes),
   })
+  if (budget !== undefined && budget !== role.budget) {
+    try { updateRole(role.id, { budget }) }
+    catch (error) {
+      if (previous) writeStorage(roleStorageKey('profile'), previous)
+      else uni.removeStorageSync(roleStorageKey('profile'))
+      throw error
+    }
+  }
 }
 
 function mealDefaults(query, profile) {

@@ -10,7 +10,7 @@ test('阶段目标与当餐提问分开保存，并用于 AI 选菜与计划', a
   await page.getByText('保存阶段目标', { exact: true }).click()
   await expect(page.getByText(/至/).first()).toBeVisible()
   await page.getByText('按当前目标推荐菜谱', { exact: true }).click()
-  await expect(page.getByText('本次参考：体重管理', { exact: false })).toBeVisible()
+  await expect(page.getByText('本次参考：减脂', { exact: false })).toBeVisible()
   await page.locator('textarea').fill('想吃番茄炒蛋')
   await page.getByText('给我推荐', { exact: true }).click()
   await expect(page.locator('.suggestion').first()).toBeVisible({ timeout: 25000 })

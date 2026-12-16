@@ -38,7 +38,7 @@
       <input v-model="draft.habits" class="field" maxlength="60" placeholder="例如 工作日只在晚上在家吃" />
       <view class="meta field-label">备注（可选，保留在本机）</view>
       <textarea v-model="draft.note" class="field notes" maxlength="120" placeholder="例如 周末由家人做饭" />
-      <view class="meta">备注仅供查看，不参与推荐；过敏或忌口请到「我的 → 饮食偏好与忌口」设置。</view>
+      <view class="meta">过敏和忌口请在饮食偏好中单独设置。</view>
       <button class="primary" @click="saveEdit">保存角色资料</button>
       <button class="secondary" @click="editing = false">取消</button>
     </view>
@@ -51,10 +51,10 @@
         <button v-for="avatar in roleAvatars" :key="avatar" class="chip avatar-chip" :class="{ picked: newRole.avatar === avatar }" @click="newRole.avatar = avatar">{{ avatar }}</button>
       </view>
       <button class="primary" @click="create">创建并切换到新角色</button>
-      <view class="meta">新角色的目标、身体数据与记录是空的，不会沿用当前角色的内容。</view>
+      <view class="meta">每位成员都有自己的档案和记录。</view>
     </view>
 
-    <view class="meta foot">姓名、体重、身体备注与长期忌口清单不会直接发给选菜模型；当天训练与活动汇总会参与选菜。若在 AI 输入框填写敏感信息，文字会随请求发送。为其他真实人物建档前，请先取得对方同意。</view>
+    <view class="meta foot">为他人建档前，请先取得对方同意。</view>
   </view>
 </template>
 <script setup>

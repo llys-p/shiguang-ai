@@ -8,4 +8,3 @@ INSERT INTO ingredient (id, name) VALUES (105, '生姜');
 INSERT INTO ingredient (id, name) VALUES (106, '淀粉');
 INSERT INTO ingredient (id, name) VALUES (107, '清水');
 INSERT INTO ingredient (id, name) VALUES (108, '白砂糖');
-

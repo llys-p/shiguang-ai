@@ -62,12 +62,15 @@ test('临时需求不覆盖长期偏好，新的明确表达会替代旧记忆',
     contentType: 'application/json',
     body: JSON.stringify({ type: 'assistant_response', source: 'RULE_FALLBACK', blocks: [{ type: 'text', content: '好的。' }] }),
   }))
-  let replied = 0
   const send = async message => {
+    const replies = page.locator('.message-row.assistant')
+    const before = await replies.count()
     await page.locator('.input textarea:visible').fill(message)
+    await page.waitForTimeout(350)
     await page.getByText('发送', { exact: true }).click()
-    replied += 1
-    await expect(exact(page, '好的。')).toHaveCount(replied)
+    await expect(replies).toHaveCount(before + 1)
+    const confirmation = replies.last().locator('.confirm-btn')
+    if (await confirmation.count()) await confirmation.click()
   }
   await page.goto('/index.html#/pages/ai-workbench')
   await send('我不喜欢吃香菜')

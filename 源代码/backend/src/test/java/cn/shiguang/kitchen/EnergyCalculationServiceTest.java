@@ -55,6 +55,11 @@ class EnergyCalculationServiceTest {
         var missing = new EnergyCalculationService.Input(null, null, null, "male", null,
                 null, null, null, null, null, null, null, null, "none", "WEIGHT", null, null, null);
         assertEquals("NEEDS_INPUT", service.calculate(missing).status());
+        var unconfirmedSpecial = new EnergyCalculationService.Input(30, new BigDecimal("175"), new BigDecimal("70"),
+                "male", "INACTIVE", null, null, null, null, null, null, null, null, null, "WEIGHT", null, null, null);
+        var unconfirmedResult = service.calculate(unconfirmedSpecial);
+        assertEquals("NEEDS_INPUT", unconfirmedResult.status());
+        assertNull(unconfirmedResult.targetKcal());
         var care = new EnergyCalculationService.Input(30, new BigDecimal("175"), new BigDecimal("70"),
                 "male", "INACTIVE", null, null, null, null, null, null, null, null, "care", "FITNESS", null, null, null);
         assertEquals("UNSUPPORTED", service.calculate(care).status());

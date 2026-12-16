@@ -3,14 +3,12 @@
     <view class="heading">食光 AI 帮你选菜</view>
     <view class="card assistant-intro">
       <view class="row"><text class="title">食光助手</text><text class="status" :class="{ online: aiStatus.configured }">{{ statusLabel }}</text></view>
-      <view class="copy">说说想吃的口味，或直接点酸、辣口味；我会结合冰箱、忌口、目标和当天记录找菜。</view>
-      <view class="meta">本次参考：{{ goalLabel }} · 冰箱目录食材 {{ stockCount }} 种 · 自定义 {{ customCount }} 种 · 长期忌口 {{ profile.avoid.length }} 种</view>
-      <view v-if="customCount" class="meta">自定义食材已存入冰箱，AI 工作台能参考名称和估算重量；本页菜谱匹配仍以目录食材为准。</view>
-      <view class="meta">{{ trainingSummary }} · {{ activitySummary }}</view>
+      <view class="copy">今天想吃什么口味？</view>
+      <view class="meta">本次参考：{{ goalLabel }} · 冰箱 {{ stockCount + customCount }} 种食材<text v-if="profile.allergies?.length"> · 避开 {{ profile.allergies.length }} 种过敏食材</text></view>
+      <view v-if="customCount" class="meta">想用自定义食材？试试在 AI 工作台提问。</view>
+      <view v-if="trainingSummary || activitySummary" class="meta">{{ physicalSummary }}</view>
       <view v-if="foodSummary" class="meta">今天已记录：{{ foodSummary }}</view>
-      <view class="meta">菜谱尚无营养成分数据，不计算本餐热量或“可吃额度”。</view>
-      <view v-if="!aiStatus.configured" class="meta">当前没有启用云端模型，仍可使用规则推荐。</view>
-      <view v-else class="meta">点击推荐后，这餐输入、目标、当天训练与饮食汇总、候选菜谱会发送给 {{ aiStatus.provider }}；点击「AI 用冰箱搭配新做法」还会发送当前目录食材及数量。姓名、体重和详细备注不发送。</view>
+      <view v-if="aiStatus.configured" class="meta">推荐时会与 {{ aiStatus.provider }} 分享当餐需求、目标、训练和饮食摘要及候选菜谱。生成新做法还会用到冰箱食材和数量。</view>
     </view>
     <view v-if="error" class="message">{{ error }} <button class="small" @click="refresh">重试</button></view>
     <template v-else>
@@ -30,10 +28,10 @@
           <button class="chip" :class="{ picked: pantryFirst }" @click="pantryFirst = true">优先用冰箱</button>
           <button class="chip" :class="{ picked: !pantryFirst }" @click="pantryFirst = false">允许采购更多</button>
         </view>
-        <view class="meta">长期忌口 {{ profile.avoid.length }} 种 · 可用厨具 {{ profile.tools.length }} 件。临时目标可在个人面板修改。</view>
+        <view class="meta">可用厨具 {{ profile.tools.length }} 件</view>
         <button class="primary" :disabled="busy" @click="recommend">{{ busy ? '正在找合适的菜…' : '给我推荐' }}</button>
         <button class="secondary" :disabled="busy || !aiStatus.configured || stockCount < 2" @click="createPantryDraft">AI 用冰箱搭配新做法</button>
-        <view class="meta">新做法只用冰箱中已登记的目录食材，生成后先核对，再决定是否保存。至少需要两种目录食材。</view>
+        <view class="meta">{{ !aiStatus.configured ? '在“我的”中连接 AI，即可生成新做法。' : stockCount < 2 ? '再添些食材，至少需要两种。' : '生成后可编辑。' }}</view>
       </view>
       <view v-if="recommendError" class="message">{{ recommendError }}</view>
       <view v-if="draft" class="card suggestion" aria-live="polite">
@@ -97,27 +95,28 @@ const goalLabel = computed(() => wellnessGoals.find(item => item.id === goal.val
 const stockCount = computed(() => Object.values(stock.value).filter(grams => grams > 0).length)
 const trainingSummary = computed(() => {
   const kind = physical.value?.trainingKind || 'UNRECORDED'
-  return kind === 'UNRECORDED' ? '今天未记录训练安排' :
+  return kind === 'UNRECORDED' ? '' :
     '今天安排：' + (trainingKinds.find(item => item.id === kind)?.label || '未记录')
 })
 const activitySummary = computed(() => {
   const parts = []
   if (physical.value?.activityMinutes != null) parts.push('已活动 ' + physical.value.activityMinutes + ' 分钟')
   if (physical.value?.activityKcal != null) parts.push('手动记录运动消耗 ' + physical.value.activityKcal + ' 千卡')
-  return parts.join(' · ') || '今天未记录活动消耗'
+  return parts.join(' · ')
 })
+const physicalSummary = computed(() => [trainingSummary.value, activitySummary.value].filter(Boolean).join(' · '))
 const foodSummary = computed(() => foodGroups.filter(item => foodTotals.value[item.id] > 0)
   .map(item => item.label + ' ' + foodTotals.value[item.id] + ' 克').join(' · '))
 const noResultHint = computed(() => pantryFirst.value && stockCount.value
   ? '按当前冰箱、厨具、忌口和口味没有合适的菜。可以改选「允许采购更多」，或补录可用厨具。'
-  : '当前条件没有合适的菜。可以调整忌口、厨具或这餐的想法。')
+  : '换个口味或厨具试试。')
 const statusLabel = computed(() => !statusLoaded.value ? '正在检查 AI 状态' :
   aiStatus.value.configured ? `已配置 ${aiStatus.value.provider}` : '规则推荐模式')
 const resultExplanation = computed(() => matches.value.some(item => item.source === 'AI 建议')
-  ? '本次有 AI 结合当餐想法、冰箱和已记录的目标与训练背景选菜；食材缺口和调味做法由菜谱数据核对。'
+  ? 'AI 结合这餐的想法和你的记录挑选。'
   : aiStatus.value.configured
-    ? '本次展示的是自建菜谱或规则建议；请以每张卡片的来源为准。'
-    : '当前未启用 AI 模型，本次按冰箱、偏好和忌口规则推荐。')
+    ? '这次从本地菜谱中挑选。'
+    : '按冰箱、偏好和忌口挑选。')
 const categoryLabels = { READY_TO_COOK: '立即可做', EASY_SHOP: '简单补充', AI_FLEX: '灵活调整' }
 const categoryLabel = category => categoryLabels[category] || ''
 

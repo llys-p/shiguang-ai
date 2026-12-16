@@ -33,7 +33,7 @@
     {
       "path": "pages/profile",
       "style": {
-        "navigationBarTitleText": "饮食画像"
+        "navigationBarTitleText": "个人档案"
       }
     },
     {
@@ -63,7 +63,7 @@
     {
       "path": "pages/personal",
       "style": {
-        "navigationBarTitleText": "个人面板"
+        "navigationBarTitleText": "我的"
       }
     },
     {
@@ -71,6 +71,10 @@
       "style": {
         "navigationBarTitleText": "饮食管理周报"
       }
+    },
+    {
+      "path": "pages/trends",
+      "style": { "navigationBarTitleText": "身体趋势" }
     },
     {
       "path": "pages/pantry",
@@ -139,6 +143,7 @@
     "navigationBarTextStyle": "black",
     "backgroundColor": "#fff6e9"
   },
+  // #ifndef MP-WEIXIN
   "tabBar": {
     "color": "#7d6b5c",
     "selectedColor": "#aa5835",
@@ -153,4 +158,5 @@
       { "pagePath": "pages/personal", "text": "我的", "iconPath": "static/tab-icons/personal-normal.png", "selectedIconPath": "static/tab-icons/personal-selected.png" }
     ]
   }
+  // #endif
 }

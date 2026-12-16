@@ -1,7 +1,7 @@
 <template>
   <view class="page plaza">
     <view class="searchbar">
-      <input v-model="keyword" class="search-input" placeholder="搜菜名、食材或做法，例如番茄" confirm-type="search"
+      <input v-model="keyword" class="search-input" placeholder="搜菜名、食材或做法" confirm-type="search"
         @confirm="runSearch" />
       <button class="search-btn" @click="runSearch">搜索</button>
     </view>
@@ -11,7 +11,7 @@
       <button v-for="item in searchHistory" :key="item" class="chip" @click="pickKeyword(item)">{{ item }}</button>
     </view>
     <view class="chips hot">
-      <text class="meta">大家都在搜</text>
+      <text class="meta">试试这些</text>
       <button v-for="item in hotKeywords" :key="item" class="chip" @click="pickKeyword(item)">{{ item }}</button>
     </view>
 
@@ -78,7 +78,7 @@
 
       <view v-if="hero" class="hero card" >
         <view class="thumb-wrap" @click="openRecipe(hero)">
-          <image v-if="heroPhoto" class="hero-image" :src="heroPhoto.src" mode="aspectFill" />
+          <image v-if="heroPhoto" class="hero-image" :src="heroPhoto.src" mode="aspectFit" />
           <view v-else class="hero-image placeholder"><text class="placeholder-text">{{ hero.title.slice(0, 2) }}</text></view>
         </view>
         <view class="hero-body">
@@ -153,9 +153,15 @@
 
     <RecipePlanPicker v-if="picking" :recipe="picking" @close="picking = null" @added="planAdded" />
   </view>
+  <!-- #ifdef MP-WEIXIN -->
+  <MpPrimaryNav active="plaza" />
+  <!-- #endif -->
 </template>
 
 <script setup>
+// #ifdef MP-WEIXIN
+import MpPrimaryNav from '../components/MpPrimaryNav.vue'
+// #endif
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import PlazaRecipeCard from '../components/PlazaRecipeCard.vue'
@@ -406,7 +412,7 @@ onShow(() => {
 @media(min-width:760px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .hero{overflow:hidden;padding:0;margin:22rpx 0 0}
 .thumb-wrap{display:block}
-.hero-image{display:block;width:100%;height:320rpx}
+.hero-image{display:block;width:100%;height:320rpx;background:#f8f0e5}
 .placeholder{display:grid;place-items:center;background:linear-gradient(135deg,#fbf2e8,#f2e5d5)}
 .placeholder-text{font-family:Georgia,'Songti SC',serif;color:#8c6c58;font-size:64rpx;font-weight:700}
 .hero-body{padding:22rpx 24rpx 24rpx}

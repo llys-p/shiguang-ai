@@ -27,4 +27,3 @@ CREATE TABLE recipe_version (
     PRIMARY KEY (recipe_id, version_no),
     FOREIGN KEY (recipe_id) REFERENCES recipe(id)
 );
-

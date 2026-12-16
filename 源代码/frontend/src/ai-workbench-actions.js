@@ -1,3 +1,4 @@
+import { saveDiscoveredProfile } from './ai-workbench-profile'
 import { buildWorkbenchContext, contextHash } from './ai-workbench-context'
 import { roleStorageKey } from './roles'
 import { getProfile, saveProfile } from './kitchen'
@@ -65,6 +66,7 @@ export function executeAction(proposal, { confirm = false, allowStale = false } 
   let result
   const p = proposal.payload
   switch (proposal.type) {
+    case 'profile_update': result = saveDiscoveredProfile(p); break
     case 'add_plan_entry':
       if (!p.detail) throw new Error('计划菜谱尚未绑定本地已验证菜谱，无法写入。')
       result = savePlanEntry(p); break

@@ -20,7 +20,7 @@
         class="card"
         @click="go('detail?id=' + m.dish.id + '&servings=' + q.servings + (planDate ? '&planDate=' + planDate : ''))"
       >
-        <image v-if="recipePhoto(m.dish.id, m.dish.title)" class="recipe-photo" :src="recipePhoto(m.dish.id, m.dish.title).src" mode="aspectFill" lazy-load />
+        <image v-if="recipePhoto(m.dish.id, m.dish.title)" class="recipe-photo" :src="recipePhoto(m.dish.id, m.dish.title).src" mode="aspectFit" lazy-load />
         <view class="row">
           <text class="title">{{ m.dish.title }}</text>
           <text class="accent">{{ m.percent ? m.percent + '%' : '需补货' }}</text>
@@ -85,5 +85,5 @@ function back() {
 onLoad(params => { planDate = params?.planDate || ''; load() })
 </script>
 <style scoped>
-.recipe-photo { display: block; width: 100%; height: 250rpx; margin-bottom: 16rpx; border-radius: 14rpx }
+.recipe-photo { display: block; width: 100%; height: 250rpx; margin-bottom: 16rpx; border-radius: 14rpx; background: #f8f0e5 }
 </style>

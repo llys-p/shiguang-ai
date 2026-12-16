@@ -33,13 +33,24 @@ class RecipeNutritionService {
     record Estimate(boolean complete, Nutrients total, Nutrients perServing, Nutrients knownIngredients,
                     List<String> missing, int coveredIngredients, int listedIngredients,
                     String source, String note, List<Integer> fdcIds) {}
-    record Food(Integer recipeId, Integer servings, String name, Integer grams, BigDecimal portion) {
+    record IngredientAmount(int id, int grams) {}
+    record Food(Integer recipeId, Integer servings, String name, Integer grams, BigDecimal portion,
+                Boolean unquantified, List<IngredientAmount> ingredients) {
+        Food(Integer recipeId, Integer servings, String name, Integer grams, BigDecimal portion, Boolean unquantified) {
+            this(recipeId, servings, name, grams, portion, unquantified, null);
+        }
+        Food(Integer recipeId, Integer servings, String name, Integer grams, BigDecimal portion) {
+            this(recipeId, servings, name, grams, portion, false);
+        }
         Food(Integer recipeId, Integer servings, String name, Integer grams) {
-            this(recipeId, servings, name, grams, null);
+            this(recipeId, servings, name, grams, null, false);
         }
     }
+    record ItemEstimate(boolean complete, Nutrients total) {}
     record Summary(boolean complete, Nutrients total, Nutrients knownOnly, List<String> missing,
-                   int coveredItems, int listedItems, String source, String note) {}
+                   int coveredItems, int listedItems, String source, String note,
+                   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                   List<ItemEstimate> items) {}
     private record FoodData(int fdcId, Nutrients per100g) {}
 
     private final MenuMapper recipes;
@@ -53,12 +64,21 @@ class RecipeNutritionService {
     }
 
     Estimate recipe(int recipeId, int servings) {
+        return recipe(recipeId, servings, null);
+    }
+
+    private Estimate recipe(int recipeId, int servings, List<IngredientAmount> snapshot) {
         if (servings < 1 || servings > 12) throw new IllegalArgumentException("人数需为 1～12。");
         if (recipes.dish(recipeId) == null) throw new IllegalArgumentException("菜谱不存在。");
         List<Line> items = recipes.items(recipeId, servings);
         Nutrients known = Nutrients.zero();
         Set<String> missing = new LinkedHashSet<>();
         Set<Integer> fdcIds = new LinkedHashSet<>();
+        if (snapshot != null) {
+            var expected = items.stream().map(line -> new IngredientAmount(line.id(), line.grams())).toList();
+            if (snapshot.size() != expected.size() || !new java.util.HashSet<>(snapshot).containsAll(expected))
+                missing.add("食材或用量已变更，原菜谱营养不适用");
+        }
         int covered = 0;
         for (Line item : items) {
             FoodData data = byIngredientId(item.id());
@@ -75,35 +95,46 @@ class RecipeNutritionService {
     }
 
     Summary summary(List<Food> foods) {
+        return summary(foods, false);
+    }
+
+    Summary summary(List<Food> foods, boolean includeItems) {
         if (foods == null || foods.size() > 100) throw new IllegalArgumentException("一次最多核算 100 项。");
         Nutrients known = Nutrients.zero();
         Set<String> missing = new LinkedHashSet<>();
         int covered = 0;
+        List<ItemEstimate> items = includeItems ? new ArrayList<>() : null;
         for (Food food : foods) {
+            Nutrients amount = null;
             if (food == null || (food.recipeId() == null) == (food.name() == null))
                 throw new IllegalArgumentException("每项须填写菜谱 ID 或食材名称之一。");
             if (food.recipeId() != null) {
                 if (food.portion() != null && (food.portion().doubleValue() <= 0 || food.portion().doubleValue() > 12))
                     throw new IllegalArgumentException("实际食用份量需在 0～12 人份之间。");
-                Estimate estimate = recipe(food.recipeId(), food.servings() == null ? 1 : food.servings());
+                Estimate estimate = recipe(food.recipeId(), food.servings() == null ? 1 : food.servings(), food.ingredients());
                 if (estimate.complete()) {
-                    known = known.add(food.portion() == null ? estimate.total()
-                            : estimate.perServing().scale(food.portion().doubleValue()));
-                    covered++;
+                    amount = food.portion() == null ? estimate.total()
+                            : estimate.perServing().scale(food.portion().doubleValue());
                 }
                 else missing.add("菜谱 " + food.recipeId() + "：" + String.join("、", estimate.missing()));
+            } else if (Boolean.TRUE.equals(food.unquantified())) {
+                if (food.name().isBlank() || food.name().length() > 60)
+                    throw new IllegalArgumentException("未核算项目名称无效。");
+                missing.add(food.name() + "（自定义菜/成分未核算）");
             } else {
                 if (food.name().isBlank() || food.name().length() > 60 || food.grams() == null
                         || food.grams() < 1 || food.grams() > 5000)
                     throw new IllegalArgumentException("食材名称或重量无效。");
                 FoodData data = byIngredientName(food.name());
                 if (data == null) missing.add(food.name() + "（无精确成分匹配）");
-                else { known = known.add(data.per100g().scale(food.grams() / 100.0)); covered++; }
+                else amount = data.per100g().scale(food.grams() / 100.0);
             }
+            if (amount != null) { known = known.add(amount); covered++; }
+            if (items != null) items.add(new ItemEstimate(amount != null, amount == null ? null : amount.rounded()));
         }
         boolean complete = missing.isEmpty() && !foods.isEmpty();
         return new Summary(complete, complete ? known.rounded() : null, known.rounded(),
-                List.copyOf(missing), covered, foods.size(), SOURCE, NOTE);
+                List.copyOf(missing), covered, foods.size(), SOURCE, NOTE, items);
     }
 
     private FoodData byIngredientId(int id) {

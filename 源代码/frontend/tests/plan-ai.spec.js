@@ -57,7 +57,8 @@ test('今日页按计划与真实记录区分状态，切角色后不沿用上�
   await page.goto('/index.html#/pages/home')
   await expect(page.locator('.hero')).toContainText('当前角色：室友')
   await expect(page.locator('.meal-row:visible').filter({ hasText: '晚餐' }).locator('.meal-status')).toHaveText('待安排')
-  await expect(page.locator('.today-card .meta').first()).toHaveText('0/0 已吃')
+  await expect(page.locator('.today-card .meta').first()).toHaveText('还没安排')
+  await expect(page.locator('.today-card .meal-status').filter({ hasText: '待安排' })).toHaveCount(3)
 })
 
 test('一天自动排餐会为已有一道菜的晚餐补第二道，并保留原菜', async ({ page }) => {

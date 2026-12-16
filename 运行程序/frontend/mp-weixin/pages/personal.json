@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "个人面板",
-  "usingComponents": {}
+  "usingComponents": {
+    "mp-primary-nav": "../components/MpPrimaryNav"
+  }
 }

@@ -49,14 +49,17 @@ class GuestPlanController {
     }
 
     @GetMapping("/plans/entries")
-    List<Entry> list(@RequestHeader(value = "Authorization", required = false) String authorization) {
+    List<Entry> list(@RequestHeader(value = "Authorization", required = false) String authorization,
+                     @RequestParam(defaultValue = "1") @Min(1) @Max(1000) int page,
+                     @RequestParam(defaultValue = "100") @Min(1) @Max(500) int size) {
         String owner = owner(authorization);
         return jdbc.query("""
                 SELECT id, recipe_id, planned_date, meal, servings, recipe_version FROM plan_guest_entry
-                WHERE token_hash=? ORDER BY planned_date, meal, created_at LIMIT 500
+                WHERE token_hash=? ORDER BY planned_date, meal, created_at, id LIMIT ? OFFSET ?
                 """, (rs, row) -> new Entry(rs.getString("id"), rs.getInt("recipe_id"),
                 rs.getDate("planned_date").toLocalDate(), rs.getString("meal"), rs.getInt("servings"),
-                (Integer) rs.getObject("recipe_version", Integer.class)), owner);
+                (Integer) rs.getObject("recipe_version", Integer.class)),
+                owner, size, (page - 1) * size);
     }
 
     @PostMapping("/plans/entries")

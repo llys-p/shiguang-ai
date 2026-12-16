@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "食光 AI",
-  "usingComponents": {}
+  "usingComponents": {
+    "mp-primary-nav": "../components/MpPrimaryNav"
+  }
 }

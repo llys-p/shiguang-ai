@@ -4,7 +4,7 @@ export const DEFAULT_ROLE_ID = 'me'
 export const roleAvatars = ['🌿', '🍳', '🥗', '🍲', '🌾', '🍋', '🐟', '🍎']
 export const roleBudgets = [
   { id: '', label: '不记录' },
-  { id: 'light', label: '简单省事' },
+  { id: 'light', label: '经济实惠' },
   { id: 'normal', label: '日常开销' },
   { id: 'free', label: '不太计较' },
 ]
@@ -13,7 +13,11 @@ export const roleBudgets = [
 const privateBases = [
   'profile', 'query', 'library', 'mealPlan', 'wellness',
   'actualMeals', 'recipeFeedback', 'goalPeriods', 'bodyProfile',
-  'aiConversations', 'aiActionReceipts', 'aiMemories',
+  'aiConversations', 'aiActionReceipts',
+  'targetAdjustment',
+  'planGuestToken', 'plazaSearchHistory', 'plazaRecent',
+  'plazaFavorites', 'plazaFavoritesUnified',
+  'aiMemories',
 ]
 
 const defaultRole = () => ({

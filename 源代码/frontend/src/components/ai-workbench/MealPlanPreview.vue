@@ -5,7 +5,6 @@
     <view v-else-if="change" class="change"><view class="day-date">{{ dateLabel(change.date) }} · {{ mealLabel(change.meal) }}</view><view class="before-after"><text>{{ change.before }}</text><text class="arrow">→</text><text class="after">{{ change.after || '待安排' }}</text></view></view>
     <view v-else class="empty">这份计划尚未包含可展示的日期或餐次。</view>
     <view v-if="summary" class="summary">{{ summary }}</view>
-    <view class="notice">这是计划预览；确认操作前不会写入现有饮食计划。</view>
   </view>
 </template>
 <script setup>

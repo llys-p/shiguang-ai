@@ -82,6 +82,16 @@ function validDetail(detail) {
   )
 }
 
+// Validate stored amounts because a substituted recipe can retain its catalog ID.
+export function planNutritionFood(detail, portion = 1) {
+  if (detail.dish.id <= 0 || detail.customRecipe || detail.flavorExtras?.length ||
+      detail.ingredients.some(item => !Number.isInteger(item.id) || !Number.isInteger(item.grams))) {
+    return { name: detail.dish.title, unquantified: true }
+  }
+  return { recipeId: detail.dish.id, servings: detail.servings, portion,
+    ingredients: detail.ingredients.map(({ id, grams }) => ({ id, grams })) }
+}
+
 function validMeal(meal) {
   return planMeals.some(({ id }) => id === meal)
 }
@@ -169,7 +179,8 @@ export function savePlanEntry({ date, meal, detail, blocked = false, serverId = 
 export function mirrorGuestPlan({ id, date, meal, detail }) {
   const entries = getPlanEntries()
   const matching = entries.find(entry => entry.serverId === id || (
-    entry.date === date && entry.meal === meal && entry.detail.dish.id === detail.dish.id
+    !entry.serverId && entry.date === date && entry.meal === meal &&
+    entry.detail.dish.id === detail.dish.id && recipeIdentity(entry.detail) === recipeIdentity(detail)
   ))
   if (matching) {
     if (!matching.serverId) persist(entries.map(entry => entry.key === matching.key ? { ...entry, serverId: id } : entry))
@@ -195,7 +206,8 @@ export function savePlanBatch(proposals) {
     const snapshot = recipeIdentity(detail)
     const matching = next.find(entry => entry.date === date && entry.meal === meal && recipeIdentity(entry.detail) === snapshot)
     if (matching) { result.push({ entry: matching, added: false }); continue }
-    if (next.some(entry => entry.date === date && entry.meal === meal && entry.detail.dish.id === detail.dish.id)) {
+    if (next.some(entry => !entry.serverId && entry.date === date && entry.meal === meal &&
+    entry.detail.dish.id === detail.dish.id && recipeIdentity(entry.detail) === recipeIdentity(detail))) {
       throw new Error(`${date} ${planMeals.find(item => item.id === meal).label}已有这道菜，请重新生成预览。`)
     }
     if (next.filter(entry => entry.date === date && entry.meal === meal).length >= mealTarget(meal)) {

@@ -1,0 +1,60 @@
+name: MySQL integration
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '源代码/backend/**'
+      - '.github/workflows/mysql-integration.yml'
+permissions:
+  contents: read
+jobs:
+  migrate-and-exercise-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: kitchen_ci
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_USER: kitchen
+          MYSQL_PASSWORD: local-ci-only
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s --health-timeout=3s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Package backend
+        run: mvn -B -ntp -f 源代码/backend/pom.xml package
+      - name: Verify migrations, menu and role-owned plan
+        env:
+          DB_USER: kitchen
+          DB_PASSWORD: local-ci-only
+          DB_URL: jdbc:mysql://127.0.0.1:${{ job.services.mysql.ports[3306] }}/kitchen_ci?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+        run: |
+          set -euo pipefail
+          java -jar 源代码/backend/target/kitchen-0.1.0.jar --spring.profiles.active=mysql > "${RUNNER_TEMP}/kitchen.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          api=http://127.0.0.1:8080/api
+          for attempt in $(seq 1 60); do
+            if curl -fsS "$api/catalog" > /dev/null 2>&1; then break; fi
+            if ! kill -0 "$server"; then cat "${RUNNER_TEMP}/kitchen.log"; exit 1; fi
+            sleep 1
+          done
+          curl -fsS "$api/plaza/recipes?page=1&size=1" | jq -e '.total >= 35 and (.items | length == 1)'
+          curl -fsS "$api/nutrition/recipes/2?servings=2" | jq -e '.complete and .perServing.kcal > 0'
+          token=$(curl -fsS -X POST "$api/plan-sessions" | jq -er '.token')
+          date=$(date -u -d tomorrow +%F)
+          body=$(jq -n --arg date "$date" '{date:$date, recipeId:2, meal:"lunch", servings:2}')
+          curl -fsS -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "$body" "$api/plans/entries" | jq -e '.recipeId == 2'
+          curl -fsS -H "Authorization: Bearer $token" "$api/plans/entries?page=1&size=1" | jq -e 'length == 1 and .[0].servings == 2'

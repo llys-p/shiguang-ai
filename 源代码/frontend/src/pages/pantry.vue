@@ -11,13 +11,12 @@
           <view><text class="metric" :class="{ warn: shopping.length }">{{ shopping.length }}</text><view class="meta">待采购</view></view>
         </view>
         <view v-if="priorityRows.length" class="priority">
-          <view class="meta">优先消耗提醒 · 本周计划会用到，先用掉它们</view>
+          <view class="meta">优先消耗提醒 · 本周会用到</view>
           <view v-for="item in priorityRows" :key="item.id" class="subline row">
             <text>{{ item.name }}</text>
             <text class="meta">计划需 {{ item.grams }} 克 · 冰箱有 {{ item.stock }} 克</text>
           </view>
         </view>
-        <view v-else class="meta">本周计划里用到的食材，如果冰箱里还有，会在这里提醒先用掉。</view>
       </view>
 
       <view class="card quick-card">
@@ -35,7 +34,7 @@
         <view v-if="photoError" class="message">{{ photoError }}</view>
         <view v-if="photoDraft.length" class="card photo-draft">
           <view class="section first">识别到的食材</view>
-          <view class="meta">核对名称和克数后点「全部放进冰箱」；目录里没有的会按自定义食材保存，识别出来的名字不会丢。</view>
+          <view class="meta">请核对食材和重量。新食材会自动保存到自定义分类。</view>
           <view v-for="(item, index) in photoDraft" :key="index" class="photo-row">
             <input :value="item.name" class="field photo-name" maxlength="40" placeholder="食材名称"
               @input="updatePhotoRow(index, 'name', $event)" />
@@ -58,7 +57,7 @@
             <text class="meta">{{ unitLabels[unitIndex] }}</text>
           </view>
           <view class="chips unit-choices"><button v-for="(unit, index) in unitLabels" :key="unit" class="chip unit-chip" :class="{ picked: unitIndex === index }" @click="unitIndex = index">{{ unit }}</button></view>
-          <view class="meta">按把、个、盒等生活单位记录，重量用于菜谱和采购估算。</view>
+          <view class="meta">选个顺手的单位，重量会自动换算。</view>
           <button class="primary" @click="addCustom">放进冰箱</button>
         </view>
       </view>
@@ -106,7 +105,7 @@
           </view>
         </view>
       </view>
-      <view class="meta note">数量按常见重量估算，大小和包装不同会有差异；计划中的采购克数也只是参考。</view>
+      <view class="meta note">采购量按常见包装和份量估算。</view>
 
       <view class="section">采购清单</view>
       <view class="card shop-card">
@@ -127,8 +126,14 @@
       <button class="secondary" @click="go('select?pantry=1')">用冰箱食材找菜谱</button>
     </template>
   </view>
+  <!-- #ifdef MP-WEIXIN -->
+  <MpPrimaryNav active="pantry" />
+  <!-- #endif -->
 </template>
 <script setup>
+// #ifdef MP-WEIXIN
+import MpPrimaryNav from '../components/MpPrimaryNav.vue'
+// #endif
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api, go, toast } from '../kitchen'
@@ -189,7 +194,8 @@ function toggleGroup(id) {
 async function load() {
   ready.value = false; error.value = ''
   try {
-    const [items, stored] = await Promise.all([api('/catalog'), Promise.resolve(readHousehold())])
+    const items = await api('/catalog')
+    const stored = readHousehold()
     catalog.value = items.ingredients
     const matched = pantryForCatalog(stored, catalog.value)
     household.value = matched.custom.length !== stored.custom.length

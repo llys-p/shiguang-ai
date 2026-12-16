@@ -2,7 +2,7 @@
   <view class="shopping"><view class="shopping-head"><view><text class="eyebrow">缺料汇总</text><view class="title">{{ title }}</view></view><text v-if="items.length" class="count">{{ items.length }} 项</text></view>
   <view v-if="items.length" class="item-list"><view v-for="(item, index) in items" :key="item.key || index" class="item"><view class="checkbox" /><view class="item-name"><text>{{ item.name }}</text><text v-if="item.detail" class="detail">{{ item.detail }}</text></view><text v-if="item.buyGrams" class="amount">买 {{ item.buyGrams }}g</text></view></view>
     <view v-else class="empty">当前没有可核对的缺料明细。</view>
-    <view v-if="summary" class="summary">{{ summary }}</view><view class="notice">采购清单仅供核对，不会自动修改冰箱库存。</view>
+    <view v-if="summary" class="summary">{{ summary }}</view>
   </view>
 </template>
 <script setup>

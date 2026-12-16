@@ -1,7 +1,7 @@
 <template>
   <view class="preferences"><view class="head"><view><text class="eyebrow">饮食偏好草案</text><view class="title">{{ title }}</view></view><text class="pending">待确认</text></view>
     <view v-if="rows.length" class="rows"><view v-for="(row, index) in rows" :key="row.key || index" class="row"><text class="name">{{ row.name }}</text><view class="states"><text :class="{ muted: !row.current }">{{ stateLabel(row.current) }}</text><text class="arrow">→</text><text class="next">{{ stateLabel(row.next) }}</text></view></view></view>
-    <view v-else class="empty">暂未收到可核对的偏好变更明细。</view><view v-if="summary" class="summary">{{ summary }}</view><view class="notice">这是偏好预览；确认前不会修改当前角色的偏好设置。</view>
+    <view v-else class="empty">暂未收到可核对的偏好变更明细。</view><view v-if="summary" class="summary">{{ summary }}</view>
   </view>
 </template>
 <script setup>

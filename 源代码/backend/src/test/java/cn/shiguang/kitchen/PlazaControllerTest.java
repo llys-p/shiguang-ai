@@ -51,6 +51,14 @@ class PlazaControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test void proteinTopicExplainsItUsesIngredientCategoriesNotCalculatedProtein() throws Exception {
+        api.perform(get("/api/plaza/home"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.topics[?(@.slug == 'high-protein')].title", contains("含蛋白质主料")))
+                .andExpect(jsonPath("$.topics[?(@.slug == 'high-protein')].intro", hasItem(containsString("未计算每份蛋白质克数"))))
+                .andExpect(jsonPath("$.quickGroups[?(@.key == 'protein')].label", contains("含蛋白质主料")));
+    }
+
     @Test void favoritesStayInsideOneRole() throws Exception {
         String owner = session(), other = session();
         api.perform(put("/api/plaza/favorites/2")).andExpect(status().isUnauthorized());

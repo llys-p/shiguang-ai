@@ -15,6 +15,33 @@ async function moduleCall(page, modulePath, expression) {
 
 test.describe('AI workbench data layer', () => {
   test.skip(!process.env.TEST_SOURCE_MODULES, 'These module tests require the Vite dev server and TEST_SOURCE_MODULES=1.')
+  test('changed and homemade dishes stay unquantified after removal from the plan', async ({ page }) => {
+    await openDataPage(page)
+    const result = await page.evaluate(async () => {
+      const { api } = await import('/src/kitchen.js')
+      const { todayDate, planNutritionFood, savePlanEntry, removePlanEntry } = await import('/src/meal-plan.js')
+      const { recordEaten, readActualMeals } = await import('/src/progress.js')
+      const { actualFoods, nutritionSummary } = await import('/src/energy.js')
+      const date = todayDate()
+      const detail = await api('/recipes/2?servings=2')
+      const changed = JSON.parse(JSON.stringify(detail))
+      changed.ingredients[0].grams += 10
+      const { entry } = savePlanEntry({ date, meal: 'dinner', detail: changed })
+      recordEaten(entry, 0.5)
+      removePlanEntry(entry.key)
+      const legacy = { date, key: 'deleted-old-plan', title: detail.dish.title, dishId: detail.dish.id, servings: 1 }
+      const foods = actualFoods(date, [], [...readActualMeals(), legacy], { foods: [] })
+      const custom = { ...detail, dish: { ...detail.dish, id: -1, title: '番茄' } }
+      return nutritionSummary([...foods, planNutritionFood(custom), planNutritionFood(detail, 0.5)], true)
+    })
+    expect(result.listedItems).toBe(4)
+    expect(result.coveredItems).toBe(1)
+    expect(result.complete).toBe(false)
+    expect(result.total).toBeNull()
+    expect(result.knownOnly.kcal).toBe(48.2)
+    expect(result.items.map(item => item.complete)).toEqual([false, false, false, true])
+  })
+
   test('context snapshots remain immutable when body data changes', async ({ page }) => {
     await openDataPage(page)
     const before = await moduleCall(page, '/src/ai-workbench-context.js', `m => {
