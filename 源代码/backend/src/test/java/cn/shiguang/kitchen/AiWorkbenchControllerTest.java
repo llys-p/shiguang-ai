@@ -300,6 +300,24 @@ class AiWorkbenchControllerTest {
                 .anyMatch(c -> c.flavorOptions().stream().anyMatch(f -> "SPICY".equals(f.flavor()))));
     }
 
+    @Test void requestedDishIsRecognizedEvenWhenItIsNotInTheCatalog() {
+        var controller = new AiWorkbenchController(db, new PantryMatcher(db), json, "", "", "");
+        var missing = controller.workbench(new AiWorkbenchController.Message("我要吃薄荷炸排骨", List.of(), null));
+        org.junit.jupiter.api.Assertions.assertEquals("clarification", missing.responseType());
+        org.junit.jupiter.api.Assertions.assertTrue(missing.blocks().get(0).content().contains("薄荷炸排骨"));
+        org.junit.jupiter.api.Assertions.assertTrue(missing.blocks().get(0).content().contains("菜谱库里暂时没有"));
+        org.junit.jupiter.api.Assertions.assertTrue(missing.blocks().stream().noneMatch(b -> b.recipes() != null));
+        org.junit.jupiter.api.Assertions.assertTrue(missing.toolCalls().isEmpty());
+
+        var known = controller.workbench(new AiWorkbenchController.Message("我要吃番茄炒蛋", List.of(), null));
+        org.junit.jupiter.api.Assertions.assertEquals("single_recipe", known.responseType());
+        var card = known.blocks().stream().filter(b -> "single_recipe".equals(b.type())).findFirst().orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals("番茄炒蛋", card.recipes().get(0).title());
+
+        var ingredient = controller.workbench(new AiWorkbenchController.Message("我要吃豆腐", List.of(), null));
+        org.junit.jupiter.api.Assertions.assertEquals("recipe_recommendation", ingredient.responseType());
+    }
+
     @Test void recipeReasonUsesMealPreferenceGoalAndActualPantry() {
         var controller = new AiWorkbenchController(db, new PantryMatcher(db), json, "", "", "");
         var context = new AiWorkbenchController.Context(1, Set.of(1), Set.of(), Map.of(1, 300, 2, 200),

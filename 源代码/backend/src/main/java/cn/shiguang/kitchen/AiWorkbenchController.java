@@ -221,6 +221,8 @@ class AiWorkbenchController {
         RecipeNutritionService.Summary actual = verifiedActual(c);
         CalibrationSnapshot calibration = calibrationSnapshot(authorization, resolveIdentity);
         Presentation requested = presentation(request, c);
+        String namedDish = explicitlyRequestedDish(request.message());
+        boolean missingNamedDish = namedDish != null && db.dishes().stream().noneMatch(d -> d.title().equals(namedDish));
         int servings = c.servings() == null ? 1 : c.servings();
         Set<Integer> tools = c.tools() == null
                 ? db.tools().stream().map(Label::id).collect(java.util.stream.Collectors.toSet()) : c.tools();
@@ -239,6 +241,7 @@ class AiWorkbenchController {
         boolean currentNamesDish = db.dishes().stream().anyMatch(d -> request.message().contains(d.title()));
         List<ScoredRecipe> verified = ranked.stream()
                 .sorted(Comparator.comparingInt((ScoredRecipe r) -> intentScore(r, intent)
+                        + (namedDish != null && namedDish.equals(r.dish().title()) ? 100 : 0)
                         + preferenceScore(r, c.likedIngredients(), c.dislikedIngredients())
                         + goalScore(r, c.goal(), c.todayPhysical())
                         - ("light".equals(c.budget()) ? r.missing().size() * 2 : 0)
@@ -255,7 +258,7 @@ class AiWorkbenchController {
             trace.add(toolRunner.invoke(call.tool(), call.args(), c, servings));
         }
         boolean calibrationQuestion = calibrationIntent(request.message());
-        ModelReply modelReply = chat(request, c, calibration,
+        ModelReply modelReply = missingNamedDish ? null : chat(request, c, calibration,
                 requested.mayShowRecipes() || requested == Presentation.AMBIGUOUS ? verified : List.of(),
                 requested.mayShowRecipes() || requested == Presentation.AMBIGUOUS ? knowledgeMatches : List.of(), trace);
         if (calibrationQuestion && (calibration == null || calibration.history() == null || calibration.history().isEmpty()))
@@ -475,11 +478,26 @@ class AiWorkbenchController {
                     || db.dishes().stream().anyMatch(d -> s.contains(d.title()))
                     ? Presentation.SINGLE_RECIPE : Presentation.COOKING_GUIDANCE;
         }
-        if (s.matches("(?s).*(?:吃什么|推荐|想吃|想喝|做什么|能做什么|换一种|换一道|来几道|挑一餐|用冰箱食材|(?:重新)?调整.*(?:早|午|晚)餐).*"))
+        String namedDish = explicitlyRequestedDish(s);
+        if (namedDish != null)
+            return db.dishes().stream().anyMatch(d -> d.title().equals(namedDish))
+                    ? Presentation.SINGLE_RECIPE : Presentation.CLARIFICATION;
+        if (s.matches("(?s).*(?:吃什么|推荐|想吃|要吃|想喝|做什么|能做什么|换一种|换一道|来几道|挑一餐|用冰箱食材|(?:重新)?调整.*(?:早|午|晚)餐).*"))
             return Presentation.RECIPE_RECOMMENDATION;
         if (s.matches("(?s).*(?:预算|价格|多少钱).*")) return Presentation.CONVERSATION;
         if (s.length() < 5 && (request.history() == null || request.history().isEmpty())) return Presentation.CLARIFICATION;
         return Presentation.AMBIGUOUS;
+    }
+    /** Identify a specific requested dish without treating ingredients or taste descriptions as titles. */
+    private String explicitlyRequestedDish(String message) {
+        String normalized = message.strip().replaceAll("[!！。？?]+$", "");
+        Matcher match = java.util.regex.Pattern.compile("^(?:我)?(?:今天|今晚|这顿)?(?:想|要)吃([\\p{IsHan}]{3,16})$").matcher(normalized);
+        if (!match.matches()) return null;
+        String name = match.group(1);
+        if (name.endsWith("一点") || name.endsWith("一些") || name.contains("什么") || name.endsWith("口味")
+                || name.matches("^(?:高蛋白|低脂|低卡|减脂|增肌|清淡|酸辣|健康|营养)(?:菜|餐)?$")
+                || db.ingredients().stream().anyMatch(item -> item.name().equals(name))) return null;
+        return name;
     }
     private int intentScore(ScoredRecipe recipe, String intent) {
         int score = intent.contains(recipe.dish().title()) ? 8 : 0;
@@ -1176,7 +1194,12 @@ class AiWorkbenchController {
             return "你想学哪道菜？";
         if (display == Presentation.OPERATION_PREVIEW)
             return "请看看下面的安排。";
-        if (display == Presentation.CLARIFICATION) return "我还不确定你想了解什么。可以说出一道菜、一个餐次，或具体想调整的内容。";
+        if (display == Presentation.CLARIFICATION) {
+            String namedDish = explicitlyRequestedDish(request);
+            if (namedDish != null && db.dishes().stream().noneMatch(d -> d.title().equals(namedDish)))
+                return "我知道你想吃“" + namedDish + "”。菜谱库里暂时没有这道菜，先不拿其他菜冒充。你可以到美食广场的「开放式菜谱库」添加它，再让我结合冰箱和饮食目标分析。";
+            return "我还不确定你想了解什么。可以说出一道菜、一个餐次，或具体想调整的内容。";
+        }
         if (display == Presentation.MEAL_PLAN_DRAFT) return "看看这样安排合不合口味。";
         if (recipes.isEmpty()) return "暂未找到满足当前厨具和忌口条件的本地菜谱。";
         if (display == Presentation.SINGLE_RECIPE)
