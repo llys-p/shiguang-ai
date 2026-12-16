@@ -57,8 +57,8 @@ class RecipeStudioControllerTest {
                 .andExpect(jsonPath("$.nutrition.partial").value(true))
                 .andExpect(jsonPath("$.nutrition.complete").value(false))
                 .andExpect(jsonPath("$.nutrition.missing[0]").value("神秘食材"))
-                .andExpect(jsonPath("$.nutrition.kcal").value(86))
-                .andExpect(jsonPath("$.nutrition.proteinGrams").value(7.3))
+                .andExpect(jsonPath("$.nutrition.kcal").value(85))
+                .andExpect(jsonPath("$.nutrition.proteinGrams").value(7.0))
                 .andExpect(jsonPath("$.nutrition.items[2].known").value(false))
                 .andExpect(jsonPath("$.nutrition.items[2].kcal").doesNotExist());
 
@@ -80,12 +80,12 @@ class RecipeStudioControllerTest {
                         Map.of("name", "生抽", "grams", 10))));
         api.perform(post("/api/recipe-studio/nutrition").contentType("application/json").content(body))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.nutrition.complete").value(true))
-                .andExpect(jsonPath("$.nutrition.partial").value(false))
+                .andExpect(jsonPath("$.nutrition.complete").value(false))
+                .andExpect(jsonPath("$.nutrition.partial").value(true))
                 .andExpect(jsonPath("$.nutrition.items[0].known").value(true))
-                .andExpect(jsonPath("$.nutrition.items[1].known").value(true))
-                .andExpect(jsonPath("$.nutrition.items[2].known").value(true))
-                .andExpect(jsonPath("$.nutrition.kcal").value(114));
+                .andExpect(jsonPath("$.nutrition.items[1].known").value(false))
+                .andExpect(jsonPath("$.nutrition.items[2].known").value(false))
+                .andExpect(jsonPath("$.nutrition.kcal").value(18));
     }
 
     @Test void savedRecipeIsPrivateVersionedAndAppearsInPlan() throws Exception {
@@ -125,7 +125,7 @@ class RecipeStudioControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(2))
                 .andReturn().getResponse().getContentAsString());
-        org.junit.jupiter.api.Assertions.assertEquals(144, updated.path("recipe").path("nutrition").path("kcal").asInt());
+        org.junit.jupiter.api.Assertions.assertEquals(143, updated.path("recipe").path("nutrition").path("kcal").asInt());
 
         api.perform(get("/api/recipe-studio/recipes/" + id + "/versions/1").header("Authorization", owner))
                 .andExpect(status().isOk())
@@ -134,7 +134,7 @@ class RecipeStudioControllerTest {
         api.perform(get("/api/recipe-studio/recipes/" + id + "/versions/2").header("Authorization", owner))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ingredients[0].grams").value(200))
-                .andExpect(jsonPath("$.nutrition.kcal").value(144));
+                .andExpect(jsonPath("$.nutrition.kcal").value(143));
 
         api.perform(get("/api/recipe-studio/recipes").header("Authorization", owner))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));

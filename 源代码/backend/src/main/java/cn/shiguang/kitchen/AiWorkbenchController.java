@@ -109,10 +109,11 @@ class AiWorkbenchController {
                 String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
                 Set<Integer> priorityIngredients, Profile profile, Nutrition nutrition,
                 List<TodayFood> todayFoods, TodayPhysical todayPhysical, String roleName, String habits,
-                String budget, List<Integer> lastRecipeIds, String currentPlan, List<CustomStock> customStock) {
+                String budget, List<Integer> lastRecipeIds, String currentPlan,
+                List<CustomStock> customStock, List<Memory> memories) {
             this(servings, tools, avoid, stockGrams, goal, likedIngredients, dislikedIngredients,
                     priorityIngredients, profile, nutrition, todayFoods, todayPhysical, roleName, habits,
-                    budget, lastRecipeIds, currentPlan, customStock, null, null, null);
+                    budget, lastRecipeIds, currentPlan, customStock, null, null, memories);
         }
     }
     /** 用户长期记忆的精简视图：只携带 AI 决策需要的类型、内容和来源，不携带内部标识。 */

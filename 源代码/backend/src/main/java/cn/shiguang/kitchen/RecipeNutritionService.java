@@ -167,7 +167,7 @@ class RecipeNutritionService {
         int safeServings = Math.max(1, servings);
         Map<String, Reference> references = new LinkedHashMap<>();
         jdbc.query("""
-                SELECT i.name, n.kcal, n.protein_g, n.fat_g, n.carbs_g
+                SELECT i.name, n.kcal_per_100g AS kcal, n.protein_per_100g AS protein_g, n.fat_per_100g AS fat_g, n.carbs_per_100g AS carbs_g
                 FROM ingredient i JOIN ingredient_nutrition n ON n.ingredient_id = i.id
                 ORDER BY i.id
                 """, rs -> {
