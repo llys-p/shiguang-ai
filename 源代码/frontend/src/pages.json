@@ -43,6 +43,12 @@
       }
     },
     {
+      "path": "pages/recipe-studio",
+      "style": {
+        "navigationBarTitleText": "菜谱共创"
+      }
+    },
+    {
       "path": "pages/banquet",
       "style": {
         "navigationBarTitleText": "多人聚餐菜单"
@@ -119,6 +125,12 @@
       "path": "pages/api-settings",
       "style": {
         "navigationBarTitleText": "API 设置"
+      }
+    },
+    {
+      "path": "pages/ai-memory",
+      "style": {
+        "navigationBarTitleText": "AI 记忆"
       }
     }
   ],

@@ -13,7 +13,7 @@ export const roleBudgets = [
 const privateBases = [
   'profile', 'query', 'library', 'mealPlan', 'wellness',
   'actualMeals', 'recipeFeedback', 'goalPeriods', 'bodyProfile',
-  'aiConversations', 'aiActionReceipts',
+  'aiConversations', 'aiActionReceipts', 'aiMemories',
 ]
 
 const defaultRole = () => ({

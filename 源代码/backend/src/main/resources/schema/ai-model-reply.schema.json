@@ -9,6 +9,23 @@
       "enum": ["conversation", "clarification", "recipe_recommendation", "single_recipe", "meal_plan_draft", "nutrition_analysis", "cooking_guidance", "operation_preview"]
     },
     "text": { "type": "string", "minLength": 1, "maxLength": 600 },
-    "recipeIds": { "type": "array", "maxItems": 3, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } }
+    "recipeIds": { "type": "array", "maxItems": 3, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } },
+    "toolCalls": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool"],
+        "properties": {
+          "tool": {
+            "type": "string",
+            "enum": ["get_user_profile", "get_fridge_inventory", "get_daily_nutrition", "get_meal_plan",
+                     "search_recipes", "get_recipe_details", "recommend_substitutions", "create_shopping_list"]
+          },
+          "args": { "type": "object" }
+        }
+      }
+    }
   }
 }
