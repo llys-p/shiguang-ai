@@ -55,6 +55,7 @@ import { listConversations, getConversation, createConversation, saveConversatio
 import { normalizeBackendProposal, executeAction } from '../ai-workbench-actions'
 import { getPlanEntries } from '../meal-plan'
 import { removeGuestPlan, persistLocalBuiltinPlan } from '../guest-plan'
+import { rememberFromText } from '../ai-memory'
 
 const role = ref({ name: '我', avatar: '🌿' }), messages = ref([]), conversations = ref([]), conversationId = ref('')
 const draft = ref(''), sending = ref(false), historyOpen = ref(false), loadError = ref(''), bottomId = ref('conversation-end'), conversationScrollTop = ref(0), editingId = ref(''), editingText = ref(''), loadedRoleId = ref('')
@@ -117,7 +118,7 @@ async function send(message, { appendUser = true } = {}) {
   if (appendUser) { const userMessage = { id: makeId('user'), role: 'user', content: text, createdAt: new Date().toISOString() }; messages.value = [...messages.value, userMessage] }
   draft.value = ''; updateConversation(); sending.value = true; scrollEnd()
   const stillActive = () => conversationId.value === requestConversationId && role.value.id === requestRoleId
-  try { const context = requestContext(); const response = await api('/ai/workbench', { message: text, history: historyForApi().slice(0, -1), context }); if (!stillActive()) return; const blocks = bindActionProposals(normalizeBlocks(response)); if (!blocks.length) throw new Error('食光助手没有返回可展示的建议。'); messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: response?.responseType, source: response?.source === 'AI' ? 'AI' : 'RULE_FALLBACK', blocks }]; updateConversation() }
+  try { const context = requestContext(); const response = await api('/ai/workbench', { message: text, history: historyForApi().slice(0, -1), context }); if (!stillActive()) return; const blocks = bindActionProposals(normalizeBlocks(response)); if (!blocks.length) throw new Error('食光助手没有返回可展示的建议。'); try { const learned = rememberFromText(text).created; if (learned.length) blocks.push({ type: 'memory_update', title: '已记住这些信息', data: learned }) } catch { /* 记忆写入失败不影响本轮回复展示 */ } messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: response?.responseType, source: response?.source === 'AI' ? 'AI' : 'RULE_FALLBACK', blocks }]; updateConversation() }
   catch (e) { if (!stillActive()) return; const blocks = [{ type: 'text', content: '这次没有生成建议。请检查食光服务后再试。' }]; messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), source: '', blocks, error: safeText(e?.message, 180) || '请求未完成' }]; updateConversation() }
   finally { sending.value = false; scrollEnd() }
 }

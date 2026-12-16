@@ -61,6 +61,13 @@
           <view class="link-main"><view class="title">我的菜谱与收藏</view><view class="meta">查看收藏和自建菜谱</view></view>
           <text aria-hidden="true">›</text>
         </button>
+        <button class="link-row" @click="go('ai-memory')">
+          <view class="link-main">
+            <view class="title">AI 记忆</view>
+            <view class="meta">{{ memorySummary }}</view>
+          </view>
+          <text aria-hidden="true">›</text>
+        </button>
         <button class="link-row" @click="go('dashboard')">
           <view class="link-main"><view class="title">饮食周报</view><view class="meta">回顾计划执行与实际记录</view></view>
           <text aria-hidden="true">›</text>
@@ -98,6 +105,7 @@ import { todayDate } from '../meal-plan'
 import { currentRole, readRoles, switchRole } from '../roles'
 import { readWellness, wellnessGoals } from '../wellness'
 import { hasAiKey } from '../ai-settings'
+import { memoryCount } from '../ai-memory'
 
 const today = todayDate()
 const error = ref('')
@@ -108,6 +116,7 @@ const body = ref({})
 const periods = ref([])
 const goal = ref('BALANCE')
 const apiKeyConfigured = ref(false)
+const memorySummary = ref('查看、停用或删除 AI 记住的偏好')
 const goalLabel = computed(() => wellnessGoals.find((item) => item.id === goal.value)?.label || '均衡饮食')
 const servings = computed(() => profile.value.servings)
 const roleSummary = computed(() => {
@@ -143,6 +152,10 @@ function load() {
     periods.value = readGoalPeriods()
     goal.value = effectiveGoal(today)
     apiKeyConfigured.value = hasAiKey()
+    try {
+      const memories = memoryCount()
+      memorySummary.value = memories.active ? '生效中 ' + memories.active + ' 条 · 点击查看或管理' : '还没有 AI 记忆，可在对话中直接告诉我偏好'
+    } catch { memorySummary.value = '查看、停用或删除 AI 记住的偏好' }
   } catch (e) {
     error.value = e.message
   }
