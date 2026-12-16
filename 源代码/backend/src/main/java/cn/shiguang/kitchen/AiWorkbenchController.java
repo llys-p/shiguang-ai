@@ -44,6 +44,7 @@ class AiWorkbenchController {
     @Autowired(required = false) private RecipeNutritionService nutritionService;
     private final PantryMatcher matcher;
     private final RecipeKnowledgeBase knowledge;
+    private final AssistantTools toolRunner;
     private final ObjectMapper json;
     private final Schema modelSchema;
     private final String url, model, key;
@@ -53,6 +54,7 @@ class AiWorkbenchController {
                           @Value("${kitchen.ai.url}") String url, @Value("${kitchen.ai.model}") String model,
                           @Value("${kitchen.ai.key}") String key) {
         this.db = db; this.matcher = matcher; this.knowledge = new RecipeKnowledgeBase(db);
+        this.toolRunner = new AssistantTools(db);
         this.json = json; this.url = url; this.model = model; this.key = key;
         try (var stream = getClass().getResourceAsStream("/schema/ai-model-reply.schema.json")) {
             if (stream == null) throw new IllegalStateException("AI reply schema missing");
@@ -82,7 +84,8 @@ class AiWorkbenchController {
                    @Size(max = 1000) String currentPlan,
                    @Size(max = 100) List<@Valid CustomStock> customStock,
                    EnergyCalculationService.Input energyInput,
-                   @Size(max = 100) List<RecipeNutritionService.Food> actualFoods) {
+                   @Size(max = 100) List<RecipeNutritionService.Food> actualFoods,
+                   @Size(max = 20) List<@Valid Memory> memories) {
         Context(Integer servings, Set<Integer> tools, Set<Integer> avoid, Map<Integer, Integer> stockGrams,
                 String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
                 Set<Integer> priorityIngredients, Profile profile, Nutrition nutrition,
@@ -91,7 +94,7 @@ class AiWorkbenchController {
                 List<CustomStock> customStock) {
             this(servings, tools, avoid, stockGrams, goal, likedIngredients, dislikedIngredients,
                     priorityIngredients, profile, nutrition, todayFoods, todayPhysical, roleName, habits,
-                    budget, lastRecipeIds, currentPlan, customStock, null, null);
+                    budget, lastRecipeIds, currentPlan, customStock, null, null, null);
         }
         Context(Integer servings, Set<Integer> tools, Set<Integer> avoid, Map<Integer, Integer> stockGrams,
                 String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
@@ -100,9 +103,24 @@ class AiWorkbenchController {
                 String budget, List<Integer> lastRecipeIds, String currentPlan) {
             this(servings, tools, avoid, stockGrams, goal, likedIngredients, dislikedIngredients,
                     priorityIngredients, profile, nutrition, todayFoods, todayPhysical, roleName, habits,
-                    budget, lastRecipeIds, currentPlan, null);
+                    budget, lastRecipeIds, currentPlan, null, null, null, null);
+        }
+        Context(Integer servings, Set<Integer> tools, Set<Integer> avoid, Map<Integer, Integer> stockGrams,
+                String goal, Set<Integer> likedIngredients, Set<Integer> dislikedIngredients,
+                Set<Integer> priorityIngredients, Profile profile, Nutrition nutrition,
+                List<TodayFood> todayFoods, TodayPhysical todayPhysical, String roleName, String habits,
+                String budget, List<Integer> lastRecipeIds, String currentPlan, List<CustomStock> customStock) {
+            this(servings, tools, avoid, stockGrams, goal, likedIngredients, dislikedIngredients,
+                    priorityIngredients, profile, nutrition, todayFoods, todayPhysical, roleName, habits,
+                    budget, lastRecipeIds, currentPlan, customStock, null, null, null);
         }
     }
+    /** 用户长期记忆的精简视图：只携带 AI 决策需要的类型、内容和来源，不携带内部标识。 */
+    record Memory(@NotBlank @Pattern(regexp = "GOAL|PREFERENCE|ALLERGEN|DINING_HABIT|COOKING_HABIT|BUDGET|TEMPORARY|CORRECTION|INFERRED") String type,
+                  @NotBlank @Size(max = 120) String content,
+                  @Size(max = 20) String source,
+                  @DecimalMin("0.0") @DecimalMax("1.0") BigDecimal confidence,
+                  @Size(max = 10) String expiresAt) {}
     record CustomStock(@NotBlank @Size(max = 40) String name,
                        @Min(0) @Max(50000) Integer grams) {}
     record Profile(@Min(80) @Max(260) Integer heightCm, @DecimalMin("15.0") @DecimalMax("350.0") BigDecimal weightKg,
@@ -120,7 +138,8 @@ class AiWorkbenchController {
                          @Min(0) @Max(1440) Integer activityMinutes, @Min(0) @Max(10000) Integer activityKcal,
                          @Pattern(regexp = "USUAL|TIRED|RESTRICTED|UNRECORDED") String condition) {}
 
-    record Reply(String type, String responseType, String source, List<Block> blocks) {}
+    record Reply(String type, String responseType, String source, List<Block> blocks,
+                 List<AssistantTools.Step> toolCalls) {}
     record Block(String type, String content, String title, List<String> reasoning,
                  Boolean collapsible, Object data, List<RecipeCard> recipes, Proposal proposal) {}
     record RecipeCard(int id, String title, int minutes, String intro, String reason, List<Line> ingredients,
@@ -165,9 +184,15 @@ class AiWorkbenchController {
         List<RecipeKnowledgeBase.Document> knowledgeMatches = knowledge.documents(request.message(),
                 verified.stream().map(ScoredRecipe::dish).toList(), 6, knowledgeIndex);
 
+        var trace = new ArrayList<AssistantTools.Step>();
+        for (ToolCall call : autoTools(request.message(), requested, verified)) {
+            if (trace.size() >= 6) break;
+            trace.add(toolRunner.invoke(call.tool(), call.args(), c, servings));
+        }
         ModelReply modelReply = chat(request, c,
                 requested.mayShowRecipes() || requested == Presentation.AMBIGUOUS ? verified : List.of(),
-                requested.mayShowRecipes() || requested == Presentation.AMBIGUOUS ? knowledgeMatches : List.of());
+                requested.mayShowRecipes() || requested == Presentation.AMBIGUOUS ? knowledgeMatches : List.of(),
+                trace);
         boolean aiUsed = modelReply != null && (!requested.mayShowRecipes() || !modelReply.recipeIds().isEmpty());
         Presentation display = requested == Presentation.AMBIGUOUS && modelReply != null
                 ? Presentation.fromModel(modelReply.responseType()) : requested;
@@ -241,10 +266,58 @@ class AiWorkbenchController {
         else if (looksLikeAction(request.message())) blocks.add(text("我可以先生成操作预览；请补充日期、餐次和必要份量后再确认。"));
         String responseType = proposal == null ? display.wireName()
                 : ("PLAN_DAY".equals(proposal.type()) || "PLAN_WEEK".equals(proposal.type())) ? "meal_plan_draft" : "operation_preview";
-        return new Reply("assistant_response", responseType, aiUsed ? "AI" : "RULE_FALLBACK", blocks);
+        if (!trace.isEmpty()) {
+            blocks.add(new Block("tool_activity", null, "已完成的查询", null, null,
+                    trace.stream().map(step -> {
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("tool", step.tool()); row.put("label", step.label());
+                        row.put("ok", step.ok()); row.put("durationMs", step.durationMs());
+                        if (step.error() != null) row.put("error", step.error());
+                        return row;
+                    }).toList(), null, null));
+            if (asksInventory(request.message())) stepData(trace, "get_fridge_inventory").ifPresent(data ->
+                    blocks.add(new Block("fridge_inventory", null, null, null, null, data, null, null)));
+            if (asksNutrition(request.message())) stepData(trace, "get_daily_nutrition").ifPresent(data ->
+                    blocks.add(new Block("nutrition_summary", null, null, null, null, data, null, null)));
+        }
+        return new Reply("assistant_response", responseType, aiUsed ? "AI" : "RULE_FALLBACK", blocks, trace);
     }
 
-    private record ModelReply(String text, List<Integer> recipeIds, String responseType) {}
+    private record ModelReply(String text, List<Integer> recipeIds, String responseType,
+                              List<ToolCall> toolCalls) {
+        ModelReply(String text, List<Integer> recipeIds, String responseType) {
+            this(text, recipeIds, responseType, List.of());
+        }
+    }
+    private record ToolCall(String tool, Map<String, Object> args) {}
+
+    /** 只按本轮意图挑选需要的只读工具，避免把全部资料一次性塞给模型。 */
+    private List<ToolCall> autoTools(String message, Presentation requested, List<ScoredRecipe> verified) {
+        List<ToolCall> calls = new ArrayList<>();
+        boolean recommend = requested.mayShowRecipes() || requested == Presentation.AMBIGUOUS;
+        if (recommend || message.matches("(?s).*(?:冰箱|库存|食材).*"))
+            calls.add(new ToolCall("get_fridge_inventory", Map.of()));
+        if (recommend || message.matches("(?s).*(?:吃得|吃过|营养|摄入|记录|怎么样|如何).*"))
+            calls.add(new ToolCall("get_daily_nutrition", Map.of()));
+        if (recommend || message.matches("(?s).*(?:计划|安排|三餐|一周|七天|明天|早餐|午餐|晚餐|吃什么).*"))
+            calls.add(new ToolCall("get_meal_plan", Map.of()));
+        if (recommend || message.matches("(?s).*(?:我是|我的|目标|减脂|增肌|预算|习惯|偏好).*"))
+            calls.add(new ToolCall("get_user_profile", Map.of()));
+        if (message.matches("(?s).*(?:缺|买|采购|清单).*") && !verified.isEmpty())
+            calls.add(new ToolCall("create_shopping_list",
+                    Map.of("recipeIds", verified.stream().limit(3).map(r -> r.dish().id()).toList())));
+        return calls;
+    }
+    private static boolean asksInventory(String message) {
+        return message.matches("(?s).*(?:冰箱里|冰箱有|冰箱还有|库存|有什么食材|清理冰箱).*");
+    }
+    private static boolean asksNutrition(String message) {
+        return message.matches("(?s).*(?:今天吃得|今天吃了|吃得如何|吃得怎么样|今日营养|今天营养|摄入).*");
+    }
+    private static Optional<Object> stepData(List<AssistantTools.Step> trace, String tool) {
+        return trace.stream().filter(step -> step.ok() && tool.equals(step.tool()))
+                .map(AssistantTools.Step::data).findFirst();
+    }
 
     private enum Presentation {
         AMBIGUOUS, CONVERSATION, CLARIFICATION, RECIPE_RECOMMENDATION, SINGLE_RECIPE,
@@ -308,16 +381,37 @@ class AiWorkbenchController {
     }
     /** Model may write a short user-facing sentence and select only supplied IDs. */
     private ModelReply chat(Message request, Context context, List<ScoredRecipe> allowed,
-                            List<RecipeKnowledgeBase.Document> knowledgeMatches) {
+                            List<RecipeKnowledgeBase.Document> knowledgeMatches,
+                            List<AssistantTools.Step> trace) {
         if (!AiConnection.current(url, model, key).available()) return null;
-        ModelReply first = chatOnce(request, context, allowed, knowledgeMatches);
-        if (first != null) return first;
-        LOG.info("Retrying AI workbench provider once after an unusable response");
-        return chatOnce(request, context, allowed, knowledgeMatches);
+        ModelReply first = chatOnce(request, context, allowed, knowledgeMatches, List.of());
+        if (first == null) {
+            LOG.info("Retrying AI workbench provider once after an unusable response");
+            first = chatOnce(request, context, allowed, knowledgeMatches, List.of());
+            return first != null && first.toolCalls().isEmpty() ? first : null;
+        }
+        if (first.toolCalls().isEmpty()) return first;
+        if (trace == null || first.toolCalls().size() > 2) return new ModelReply(first.text(), first.recipeIds(), first.responseType());
+        List<AssistantTools.Step> extra = new ArrayList<>();
+        int servings = context.servings() == null ? 1 : context.servings();
+        for (ToolCall call : first.toolCalls()) {
+            if (!AssistantTools.READ_ONLY_TOOLS.contains(call.tool())) {
+                LOG.warn("AI workbench requested a tool outside the read-only whitelist");
+                continue;
+            }
+            AssistantTools.Step step = toolRunner.invoke(call.tool(), call.args(), context, servings);
+            trace.add(step);
+            extra.add(step);
+        }
+        if (extra.isEmpty()) return new ModelReply(first.text(), first.recipeIds(), first.responseType());
+        ModelReply second = chatOnce(request, context, allowed, knowledgeMatches, extra);
+        if (second != null && second.toolCalls().isEmpty()) return second;
+        return new ModelReply(first.text(), first.recipeIds(), first.responseType());
     }
 
     private ModelReply chatOnce(Message request, Context context, List<ScoredRecipe> allowed,
-                                List<RecipeKnowledgeBase.Document> knowledgeMatches) {
+                                List<RecipeKnowledgeBase.Document> knowledgeMatches,
+                                List<AssistantTools.Step> toolResults) {
         AiConnection connection = AiConnection.current(url, model, key);
         try {
             List<Map<String, String>> messages = new ArrayList<>();
@@ -327,7 +421,9 @@ class AiWorkbenchController {
                     + "text 结合近期对话和真实数据自然回应，不重复固定开头；不得包含思维过程、医疗结论、未经核算的价格、热量、营养数值或高蛋白/低脂等结论；"
                     + "recipeIds 只能选给定候选 id，最多3个；不展示菜谱时必须为空；优先贴合用户明确指定的食材、口味、已有库存、目标和近期对话。"
                     + "自定义库存中的名称和估算重量可用于理解用户需求，但不代表数据库菜谱包含该食材；不可把未收录食材说成某张候选菜谱已匹配。"
-                    + "不能把未核算的营养或价格当作事实，不得编造数据或声称已经写入计划、记录、库存。"));
+                    + "不能把未核算的营养或价格当作事实，不得编造数据或声称已经写入计划、记录、库存。"
+                    + "suppliedContext.toolResults 是程序已经执行的只读查询结果，请直接采信，不要再猜测其中的数据；"
+                    + "如确实缺少关键信息，可在 JSON 中附加 toolCalls:[{\"tool\":\"search_recipes|get_recipe_details|recommend_substitutions|create_shopping_list|get_fridge_inventory|get_daily_nutrition|get_meal_plan|get_user_profile\",\"args\":{}}]，最多2个只读工具，程序执行后会再次请你作答；最终答复不要再带 toolCalls。"));
             for (History h : request.history() == null ? List.<History>of() : request.history())
                 messages.add(Map.of("role", h.role(), "content", h.content()));
             Map<String, Object> facts = new LinkedHashMap<>();
@@ -340,6 +436,12 @@ class AiWorkbenchController {
             facts.put("lastShownRecipes", context.lastRecipeIds() == null ? List.of() : context.lastRecipeIds().stream()
                     .map(db::dish).filter(Objects::nonNull).map(d -> Map.of("id", d.id(), "title", d.title(), "intro", d.intro())).toList());
             facts.put("retrievedKnowledge", knowledgeMatches);
+            facts.put("toolResults", toolResults.stream().map(step -> {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("tool", step.tool()); row.put("ok", step.ok());
+                row.put("data", step.data()); row.put("error", step.error());
+                return row;
+            }).toList());
             facts.put("verifiedCandidates", allowed.stream().map(r -> Map.of("id", r.dish().id(), "title", r.dish().title(),
                     "intro", r.dish().intro(), "minutes", r.dish().minutes(), "matchPercent", r.percent(),
                     "ingredients", db.recipeLines(r.dish().id(), 1).stream().map(RecipeLine::name).toList(),
@@ -383,17 +485,42 @@ class AiWorkbenchController {
                 return null;
             }
             JsonNode result = json.readTree(raw);
-            if (!result.isObject() || result.size() < 2 || result.size() > 3
+            if (!result.isObject() || result.size() < 2 || result.size() > 4
                     || !result.path("text").isTextual() || !result.path("recipeIds").isArray()
                     || (result.has("responseType") && !result.path("responseType").isTextual())) {
                 LOG.warn("AI workbench provider reply had an invalid shape");
                 return null;
             }
             for (Iterator<String> fields = result.fieldNames(); fields.hasNext(); )
-                if (!Set.of("text", "recipeIds", "responseType").contains(fields.next())) {
+                if (!Set.of("text", "recipeIds", "responseType", "toolCalls").contains(fields.next())) {
                     LOG.warn("AI workbench provider reply had an unexpected field");
                     return null;
                 }
+            List<ToolCall> requestedTools = new ArrayList<>();
+            if (result.has("toolCalls")) {
+                JsonNode calls = result.path("toolCalls");
+                if (!calls.isArray() || calls.size() > 2) {
+                    LOG.warn("AI workbench provider requested too many tool calls");
+                    return null;
+                }
+                for (JsonNode call : calls) {
+                    if (!call.isObject() || !call.path("tool").isTextual()
+                            || call.path("tool").asText().length() > 40
+                            || (call.has("args") && !call.path("args").isObject())) {
+                        LOG.warn("AI workbench provider had an invalid tool call");
+                        return null;
+                    }
+                    Map<String, Object> args = new LinkedHashMap<>();
+                    if (call.path("args").isObject()) {
+                        for (Iterator<Map.Entry<String, JsonNode>> fields = call.path("args").fields(); fields.hasNext(); ) {
+                            Map.Entry<String, JsonNode> field = fields.next();
+                            if (field.getKey().length() > 40 || field.getValue().isContainerNode() && field.getValue().size() > 10) continue;
+                            args.put(field.getKey(), json.convertValue(field.getValue(), Object.class));
+                        }
+                    }
+                    requestedTools.add(new ToolCall(call.path("tool").asText(), args));
+                }
+            }
             String responseType = result.path("responseType").asText("");
             if (!responseType.isEmpty() && Presentation.fromModel(responseType) == Presentation.AMBIGUOUS) {
                 LOG.warn("AI workbench provider reply had an unknown response type");
@@ -416,7 +543,7 @@ class AiWorkbenchController {
             }
             if (unsafeModelText(text) || contradictsSelectedRecipes(text, selected))
                 text = "我结合你的提问筛选了本地菜谱。食材、库存缺口和匹配度请以核对后的卡片为准；营养与价格目前缺少可靠数据。";
-            return new ModelReply(text, ids, responseType);
+            return new ModelReply(text, ids, responseType, requestedTools);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt(); return null;
         } catch (Exception e) {
