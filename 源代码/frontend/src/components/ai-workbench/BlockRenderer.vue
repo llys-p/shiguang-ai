@@ -16,6 +16,7 @@
     <ToolActivity v-else-if="block.type === 'tool_activity'" :block="block" />
     <FridgeInventoryBlock v-else-if="block.type === 'fridge_inventory'" :block="block" />
     <MemoryUpdate v-else-if="block.type === 'memory_update'" :block="block" />
+    <RecipeDraftCard v-else-if="block.type === 'recipe_draft'" :draft="block.draft" @open="(draft, action) => emit('recipe-draft-open', draft, action)" @select="draft => emit('recipe-draft-select', draft)" />
     <view v-else-if="block.type === 'suggestion'" class="suggestion">{{ block.content }}</view>
     <UnsupportedBlock v-else class="unknown" />
   </template></view>
@@ -36,9 +37,10 @@ import ToolActivity from './ToolActivity.vue'
 import FridgeInventoryBlock from './FridgeInventoryBlock.vue'
 import NutritionSummaryBlock from './NutritionSummaryBlock.vue'
 import MemoryUpdate from './MemoryUpdate.vue'
+import RecipeDraftCard from './RecipeDraftCard.vue'
 import UnsupportedBlock from './UnsupportedBlock.vue'
-const props = defineProps({ blocks: { type: Array, default: () => [] } }); const emit = defineEmits(['confirm', 'recipe-select'])
-const allowed = new Set(['text', 'reasoning_summary', 'profile_snapshot', 'recipe_recommendation', 'single_recipe', 'nutrition_progress', 'nutrition_summary', 'meal_plan', 'meal_plan_preview', 'shopping_list', 'inventory_preview', 'preference_preview', 'goal_preview', 'weekly_report', 'action_confirmation', 'suggestion', 'tool_activity', 'fridge_inventory', 'memory_update'])
+const props = defineProps({ blocks: { type: Array, default: () => [] } }); const emit = defineEmits(['confirm', 'recipe-select', 'recipe-draft-open', 'recipe-draft-select'])
+const allowed = new Set(['text', 'reasoning_summary', 'profile_snapshot', 'recipe_recommendation', 'single_recipe', 'recipe_draft', 'nutrition_progress', 'nutrition_summary', 'meal_plan', 'meal_plan_preview', 'shopping_list', 'inventory_preview', 'preference_preview', 'goal_preview', 'weekly_report', 'action_confirmation', 'suggestion', 'tool_activity', 'fridge_inventory', 'memory_update'])
 const blocks = computed(() => props.blocks.filter(b => b && typeof b === 'object').map(b => allowed.has(b.type) ? b : { type: 'unsupported' }))
 </script>
 <style scoped>.text-block{white-space:pre-wrap;color:#4b3a32;font-size:28rpx;line-height:1.76}.suggestion{margin:16rpx 0;padding:18rpx 20rpx;border-left:6rpx solid #dcc7b3;border-radius:0 16rpx 16rpx 0;background:#fbf2e8;color:#785d4e;font-size:27rpx;line-height:1.65}</style>

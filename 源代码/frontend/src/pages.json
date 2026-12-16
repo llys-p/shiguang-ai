@@ -43,6 +43,12 @@
       }
     },
     {
+      "path": "pages/recipe-studio",
+      "style": {
+        "navigationBarTitleText": "菜谱共创"
+      }
+    },
+    {
       "path": "pages/banquet",
       "style": {
         "navigationBarTitleText": "多人聚餐菜单"
