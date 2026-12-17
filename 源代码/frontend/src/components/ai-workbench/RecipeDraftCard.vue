@@ -5,6 +5,7 @@
       <text class="draft-badge">AI 共创草案</text>
     </view>
     <view v-if="draft.intro" class="draft-intro">{{ draft.intro }}</view>
+    <button v-if="draft.sourceUrl" class="draft-source" @click="openSource">参考教程：{{ draft.sourceCredit || '查看原网页' }}　↗</button>
     <view class="draft-meta">
       <text v-if="draft.cuisine">{{ draft.cuisine }} · </text>
       <text v-if="draft.flavor">{{ draft.flavor }} · </text>
@@ -34,14 +35,26 @@
 </template>
 <script setup>
 import { computed } from 'vue'
+import { toast } from '../../kitchen'
 const props = defineProps({ draft: { type: Object, required: true }, busy: { type: Boolean, default: false } })
 const emit = defineEmits(['open', 'select'])
 const totalMinutes = computed(() => (Number(props.draft.prepMinutes) || 0) + (Number(props.draft.cookMinutes) || 0))
+function openSource() {
+  const url = props.draft.sourceUrl
+  if (!/^https?:\/\//.test(url || '')) return
+  // #ifdef H5
+  window.open(url, '_blank', 'noopener,noreferrer')
+  // #endif
+  // #ifdef MP-WEIXIN
+  uni.setClipboardData({ data: url, success: () => toast('已复制教程链接，可在浏览器打开') })
+  // #endif
+}
 </script>
 <style scoped>
 .draft-card{margin:10rpx 0;padding:22rpx;border:1px solid #dbe5d5;border-radius:20rpx;background:#f8fbf5}
 .draft-head{display:flex;align-items:center;justify-content:space-between;gap:10rpx}.draft-title{color:#254c38;font-size:32rpx;font-weight:700;line-height:1.35}.draft-badge{flex:none;padding:4rpx 12rpx;border-radius:99rpx;background:#e0eee0;color:#3c7348;font-size:20rpx}
 .draft-intro{margin:10rpx 0 6rpx;color:#5e715f;font-size:24rpx;line-height:1.6}.draft-meta{color:#748271;font-size:22rpx;line-height:1.5}.draft-nutrition{margin-top:10rpx;padding:10rpx 14rpx;border-radius:12rpx;background:#fff;color:#315c44;font-size:22rpx;line-height:1.55}.draft-nutrition.muted{color:#8a9787}
+.draft-source{margin:8rpx 0;padding:0;border:0;background:transparent;color:#315c44;font-size:21rpx;text-align:left;line-height:1.5;white-space:normal;word-break:break-all}
 .draft-missing{margin-top:6rpx;color:#946338;font-size:21rpx;line-height:1.5}.draft-sub{margin:14rpx 0 8rpx;color:#36533e;font-size:23rpx;font-weight:650}.draft-ingredients{display:flex;flex-wrap:wrap;gap:8rpx}.draft-chip{padding:6rpx 12rpx;border-radius:99rpx;background:#edf4e8;color:#466847;font-size:21rpx}.draft-step{margin:6rpx 0;color:#3d5644;font-size:23rpx;line-height:1.6}.draft-more{margin:6rpx 0;color:#82907e;font-size:21rpx}
 .draft-actions{display:flex;gap:8rpx;margin-top:16rpx}.draft-btn{min-width:0;flex:1;margin:0;padding:14rpx 4rpx;border-radius:14rpx;font-size:23rpx;line-height:1.3}.draft-btn.ghost{border:1px solid #cfdccb;background:#fff;color:#315c44}.draft-btn.solid{border:0;background:#315c44;color:#fff}.draft-btn[disabled]{opacity:.5}.draft-tip{margin-top:10rpx;color:#82907e;font-size:20rpx;line-height:1.5}
 </style>

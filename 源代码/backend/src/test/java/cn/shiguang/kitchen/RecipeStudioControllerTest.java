@@ -2,12 +2,16 @@ package cn.shiguang.kitchen;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
@@ -21,6 +25,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RecipeStudioControllerTest {
     @Autowired MockMvc api;
     @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired RecipeNutritionService nutrition;
+    @Autowired GuestIdentity identity;
 
     private String session() throws Exception {
         String body = api.perform(post("/api/plan-sessions")).andExpect(status().isOk())
@@ -217,5 +224,45 @@ class RecipeStudioControllerTest {
                 .andExpect(status().isServiceUnavailable());
         api.perform(post("/api/recipe-studio/import").contentType("application/json").content("{}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test void webRecipeSearchSuppliesSourceAndFactsToGeneratedDraft() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var seenKey = new java.util.concurrent.atomic.AtomicReference<String>();
+        var seenPrompt = new java.util.concurrent.atomic.AtomicReference<String>();
+        server.createContext("/search", exchange -> {
+            seenKey.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            byte[] bytes = json.writeValueAsBytes(Map.of("results", List.of(Map.of(
+                    "title", "薄荷炸排骨的做法", "url", "https://example.com/mint-ribs",
+                    "summary", "薄荷炸排骨以排骨和薄荷为主料，先腌制再炸。", "content", "排骨500克，薄荷一把；炸熟后放薄荷。",
+                    "site_name", "示例食谱"))));
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.createContext("/chat", exchange -> {
+            seenPrompt.set(json.readTree(exchange.getRequestBody()).path("messages").get(1)
+                    .path("content").get(0).path("text").asText());
+            String recipe = json.writeValueAsString(Map.of("title", "薄荷炸排骨", "servings", 2,
+                    "ingredients", List.of(Map.of("name", "排骨", "grams", 500), Map.of("name", "薄荷", "grams", 40)),
+                    "steps", List.of("排骨洗净沥干并腌制。", "锅中炸熟排骨，加入薄荷叶短炸后捞出。")));
+            byte[] bytes = json.writeValueAsBytes(Map.of("choices", List.of(Map.of("message", Map.of("content", recipe)))));
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+            var controller = new RecipeStudioController(jdbc, json, nutrition, identity,
+                    base + "/chat", "test-model", "sk-test-key", base + "/search");
+            var draft = controller.generate(new RecipeStudioController.GenerateRequest("薄荷炸排骨", 2, Map.of()));
+            org.junit.jupiter.api.Assertions.assertEquals("https://example.com/mint-ribs", draft.sourceUrl());
+            org.junit.jupiter.api.Assertions.assertTrue(draft.sourceCredit().contains("示例食谱"));
+            org.junit.jupiter.api.Assertions.assertEquals("Bearer sk-test-key", seenKey.get());
+            org.junit.jupiter.api.Assertions.assertTrue(seenPrompt.get().contains("排骨500克"));
+        } finally { server.stop(0); }
     }
 }

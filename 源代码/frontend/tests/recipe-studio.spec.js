@@ -54,6 +54,39 @@ test('广场搜不到菜时给出 AI 共创和自建入口，并把菜名带进 
   expect(errors).toEqual([])
 })
 
+test('聊天指定未收录菜名时使用本机 Key 搜索并直接展示带来源的菜谱草案', async ({ page }) => {
+  const key = 'sk-test12345'
+  await page.goto('/index.html#/pages/api-settings')
+  await page.locator('.key-input input').fill(key)
+  await page.getByText('保存到本机', { exact: true }).click()
+  await expect(page.getByText('已在本机填写 Key')).toBeVisible()
+  await page.route('**/api/ai/workbench', async route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      type: 'assistant_response', responseType: 'clarification', source: 'RULE_FALLBACK', blocks: [
+        { type: 'text', content: '菜谱库里暂时没有这道菜。' },
+        { type: 'recipe_discovery', data: { query: '薄荷炸排骨' } },
+      ],
+    }),
+  }))
+  let calls = 0
+  await page.route('**/api/recipe-studio/generate', async route => {
+    calls++
+    expect(route.request().headers()['x-shiguang-ai-key']).toBe(key)
+    expect(route.request().postDataJSON().query).toBe('薄荷炸排骨')
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      ...mockDraft(), title: '薄荷炸排骨', sourceUrl: 'https://example.com/mint-ribs',
+      sourceCredit: '示例食谱 · 薄荷炸排骨',
+    }) })
+  })
+  await page.goto('/index.html#/pages/ai-workbench')
+  await page.locator('.input textarea:visible').fill('我要吃薄荷炸排骨')
+  await page.getByText('发送', { exact: true }).click()
+  await expect(page.locator('.draft-card')).toContainText('薄荷炸排骨')
+  await expect(page.locator('.draft-source')).toContainText('示例食谱')
+  await expect(page.locator('.message-row.assistant').last()).toContainText('网络教程')
+  expect(calls).toBe(1)
+})
+
 test('AI 草案可编辑、食材变化自动重算营养，保存为私人菜谱并加入计划', async ({ page }) => {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
