@@ -60,14 +60,17 @@ test('聊天指定未收录菜名时使用本机 Key 搜索并直接展示带来
   await page.locator('.key-input input').fill(key)
   await page.getByText('保存到本机', { exact: true }).click()
   await expect(page.getByText('已在本机填写 Key')).toBeVisible()
-  await page.route('**/api/ai/workbench', async route => route.fulfill({
+  await page.route('**/api/ai/workbench', async route => {
+    expect(route.request().headers()['x-shiguang-features']).toBe('recipe-discovery')
+    await route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify({
       type: 'assistant_response', responseType: 'clarification', source: 'RULE_FALLBACK', blocks: [
         { type: 'text', content: '菜谱库里暂时没有这道菜。' },
         { type: 'recipe_discovery', data: { query: '薄荷炸排骨' } },
       ],
     }),
-  }))
+    })
+  })
   let calls = 0
   await page.route('**/api/recipe-studio/generate', async route => {
     calls++
@@ -83,6 +86,7 @@ test('聊天指定未收录菜名时使用本机 Key 搜索并直接展示带来
   await page.getByText('发送', { exact: true }).click()
   await expect(page.locator('.draft-card')).toContainText('薄荷炸排骨')
   await expect(page.locator('.draft-source')).toContainText('示例食谱')
+  await expect(page.locator('.unsupported')).toHaveCount(0)
   await expect(page.locator('.message-row.assistant').last()).toContainText('网络教程')
   expect(calls).toBe(1)
 })

@@ -190,7 +190,7 @@ async function send(message, { appendUser = true } = {}) {
     const context = requestContext()
     const { result: response } = await withGuestCredential(true, credential => api('/ai/workbench',
       { message: text, history: historyForApi().slice(0, -1), context },
-      { headers: { Authorization: `Bearer ${credential}` } }))
+      { headers: { Authorization: `Bearer ${credential}`, 'X-Shiguang-Features': 'recipe-discovery' } }))
     if (!stillActive()) return
     const discovery = response?.blocks?.find(block => block?.type === 'recipe_discovery')?.data?.query
     let blocks = bindActionProposals(normalizeBlocks(response)).filter(block => block.type !== 'recipe_discovery')
