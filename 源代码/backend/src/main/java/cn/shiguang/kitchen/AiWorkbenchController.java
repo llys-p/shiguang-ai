@@ -209,13 +209,15 @@ class AiWorkbenchController {
 
     @PostMapping("/workbench")
     Reply workbench(@Valid @RequestBody Message request,
-                    @RequestHeader(value = "Authorization", required = false) String authorization) {
-        return workbench(request, authorization, true);
+                    @RequestHeader(value = "Authorization", required = false) String authorization,
+                    @RequestHeader(value = "X-Shiguang-Features", required = false) String features) {
+        return workbench(request, authorization, true, "recipe-discovery".equals(features));
     }
 
-    Reply workbench(Message request) { return workbench(request, null, false); }
+    Reply workbench(Message request) { return workbench(request, null, false, true); }
 
-    private Reply workbench(Message request, String authorization, boolean resolveIdentity) {
+    private Reply workbench(Message request, String authorization, boolean resolveIdentity,
+                            boolean discoverySupported) {
         Context c = request.context() == null ? new Context(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null) : request.context();
         EnergyCalculationService.Result energy = verifiedEnergy(c);
         RecipeNutritionService.Summary actual = verifiedActual(c);
@@ -290,10 +292,12 @@ class AiWorkbenchController {
         if (reasons.isEmpty()) reasons.add("先按你这次想吃的口味挑选。");
 
         var blocks = new ArrayList<Block>();
-        String fallback = calibrationQuestion ? calibrationFallback(calibration)
+        String fallback = missingNamedDish && !discoverySupported
+                ? "我知道你想吃“" + namedDish + "”。菜谱生成功能已经更新，请刷新页面后重新发送。"
+                : calibrationQuestion ? calibrationFallback(calibration)
                 : answerText(chosen, request.message(), display, c);
         blocks.add(text(aiUsed ? modelReply.text() : fallback));
-        if (missingNamedDish)
+        if (missingNamedDish && discoverySupported)
             blocks.add(new Block("recipe_discovery", null, null, null, null,
                     Map.of("query", namedDish), null, null));
         if (calibration != null && calibrationQuestion)

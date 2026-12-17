@@ -320,6 +320,19 @@ class AiWorkbenchControllerTest {
         org.junit.jupiter.api.Assertions.assertEquals("recipe_recommendation", ingredient.responseType());
     }
 
+    @Test void olderWorkbenchPageGetsRefreshTextInsteadOfUnknownDiscoveryBlock() throws Exception {
+        String body = "{\"message\":\"我要吃炸排骨\",\"history\":[],\"context\":{}}";
+        api.perform(post("/api/ai/workbench").contentType("application/json").content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocks[0].content").value(org.hamcrest.Matchers.containsString("请刷新页面")))
+                .andExpect(jsonPath("$.blocks[1]").doesNotExist());
+        api.perform(post("/api/ai/workbench").header("X-Shiguang-Features", "recipe-discovery")
+                .contentType("application/json").content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocks[1].type").value("recipe_discovery"))
+                .andExpect(jsonPath("$.blocks[1].data.query").value("炸排骨"));
+    }
+
     @Test void recipeReasonUsesMealPreferenceGoalAndActualPantry() {
         var controller = new AiWorkbenchController(db, new PantryMatcher(db), json, "", "", "");
         var context = new AiWorkbenchController.Context(1, Set.of(1), Set.of(), Map.of(1, 300, 2, 200),
