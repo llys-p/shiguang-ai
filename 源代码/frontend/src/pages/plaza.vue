@@ -76,25 +76,17 @@
     <template v-else>
       <view v-if="loading && !home" class="message">正在准备今天的美食广场…</view>
 
-      <view v-if="hero" class="hero card" >
-        <view class="thumb-wrap" @click="openRecipe(hero)">
-          <image v-if="heroPhoto" class="hero-image" :src="heroPhoto.src" mode="aspectFit" />
-          <view v-else class="hero-image placeholder"><text class="placeholder-text">{{ hero.title.slice(0, 2) }}</text></view>
-        </view>
-        <view class="hero-body">
-          <view class="hero-tag">今日推荐</view>
-          <view class="hero-title" @click="openRecipe(hero)">{{ hero.title }}</view>
-          <view class="meta">{{ hero.minutes }} 分钟 · {{ hero.kindLabel }}{{ hero.tools.length ? ' · ' + hero.tools[0] : '' }}</view>
-          <view class="intro">{{ hero.intro }}</view>
-          <view class="chips tags">
-            <text v-for="tag in hero.keywords.slice(0, 3)" :key="tag" class="chip tag">{{ tag }}</text>
-          </view>
-          <view class="actions">
-            <button class="small ghost" @click="openRecipe(hero)">看做法</button>
-            <button class="small solid" @click="offerPlan(hero)">选这道</button>
-            <button class="small ghost" @click="toggleFavorite(hero)">{{ favoriteIds.has(hero.id) ? '★ 已收藏' : '☆ 收藏' }}</button>
-          </view>
-        </view>
+      <view v-if="featured.length" class="featured">
+        <view class="row"><text class="section first">今日精选</text><text class="meta">来自真实菜谱库</text></view>
+        <swiper class="featured-swiper" circular :autoplay="carouselPlaying && featured.length > 1" :interval="5000" :duration="260" indicator-dots indicator-color="#d5dccd" indicator-active-color="#668c6a" @touchstart="pauseCarousel" @change="featuredIndex = $event.detail.current">
+          <swiper-item v-for="card in featured" :key="card.id">
+            <view class="featured-card" @click="openRecipe(card)">
+              <image v-if="recipePhoto(card.id, card.title) && !failedPhotos.has(card.id)" class="featured-image" :src="recipePhoto(card.id, card.title).src" mode="aspectFit" @error="photoFailed(card.id)" />
+              <view v-else class="featured-image featured-fallback">{{ card.title.slice(0, 2) }}</view>
+              <view class="featured-copy"><text class="featured-theme">{{ card.kindLabel || '家常好味' }}</text><view class="featured-name">{{ card.title }}</view><view class="meta">{{ card.minutes }} 分钟 · {{ card.intro }}</view></view>
+            </view>
+          </swiper-item>
+        </swiper>
       </view>
 
       <view class="section">快捷分类</view>
@@ -156,19 +148,21 @@
   <!-- #ifdef MP-WEIXIN -->
   <MpPrimaryNav active="plaza" />
   <!-- #endif -->
+  <GlobalAiAssistant page="plaza" :search="keyword" :category="query.kind" :disabled="!!picking" />
 </template>
 
 <script setup>
 // #ifdef MP-WEIXIN
 import MpPrimaryNav from '../components/MpPrimaryNav.vue'
 // #endif
-import { computed, reactive, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import GlobalAiAssistant from '../components/GlobalAiAssistant.vue'
+import { computed, onUnmounted, reactive, ref } from 'vue'
+import { onHide, onShow } from '@dcloudio/uni-app'
 import PlazaRecipeCard from '../components/PlazaRecipeCard.vue'
 import RecipePlanPicker from '../components/ai-workbench/RecipePlanPicker.vue'
 import { recipePhoto } from '../recipe-photos'
 import { roleStorageKey } from '../roles'
-import { toast } from '../kitchen'
+import { go, toast } from '../kitchen'
 import { cachedFavorites, loadFavorites, loadFilters, loadHome, rememberView, searchRecipes, toggleFavorite as saveFavorite } from '../plaza'
 
 const hotKeywords = ['番茄', '快手菜', '汤', '鸡胸肉', '豆腐']
@@ -189,11 +183,13 @@ const filterOpen = ref(false)
 const favoriteIds = ref(new Set(cachedFavorites()))
 const picking = ref(null)
 
-const hero = computed(() => {
-  const picks = home.value?.todayPicks || []
-  return picks.find((card) => recipePhoto(card.id, card.title)) || picks[0] || null
-})
-const heroPhoto = computed(() => hero.value ? recipePhoto(hero.value.id, hero.value.title) : null)
+const featured = computed(() => (home.value?.todayPicks || []).slice(0, 5))
+const failedPhotos = ref(new Set())
+const featuredIndex = ref(0), carouselPlaying = ref(true)
+let resumeTimer = null
+function photoFailed(id) { failedPhotos.value = new Set([...failedPhotos.value, id]) }
+function pauseCarousel() { carouselPlaying.value = false; if (resumeTimer) clearTimeout(resumeTimer); resumeTimer = setTimeout(() => { carouselPlaying.value = !reducedMotion() }, 10000) }
+function reducedMotion() { return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches }
 const filterSummary = computed(() => {
   const parts = []
   if (query.kind) parts.push('做法')
@@ -349,7 +345,7 @@ function aiCreate() {
     uni.setStorageSync('sg.aiHandoff', '我想做「' + term + '」，菜谱库里没有找到，请帮我设计一份菜谱。')
     uni.setStorageSync('sg.aiRecipeQuery', term)
   } catch { /* 存储失败时仍可跳转，在工作台里重新输入 */ }
-  uni.switchTab({ url: '/pages/ai-workbench' })
+  go('ai-workbench')
 }
 
 function createOwn() {
@@ -380,12 +376,15 @@ async function toggleFavorite(card) {
 }
 
 onShow(() => {
+  carouselPlaying.value = !reducedMotion()
   try {
     const saved = uni.getStorageSync(roleStorageKey('plazaSearchHistory'))
     if (Array.isArray(saved)) searchHistory.value = saved.filter((item) => typeof item === 'string').slice(0, 6)
   } catch { /* 忽略历史读取失败 */ }
   reload()
 })
+onHide(() => { carouselPlaying.value = false; if (resumeTimer) clearTimeout(resumeTimer) })
+onUnmounted(() => { if (resumeTimer) clearTimeout(resumeTimer) })
 </script>
 
 <style scoped>
@@ -410,6 +409,7 @@ onShow(() => {
 .result-head{margin-top:26rpx;align-items:baseline}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16rpx;margin-top:16rpx}
 @media(min-width:760px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.featured{margin-top:19rpx}.featured .section{margin:10rpx 0}.featured-swiper{height:510rpx;margin-top:10rpx}.featured-card{height:440rpx;overflow:hidden;border-radius:22rpx;background:#fffcf6;border:1px solid #e3e6d8;box-shadow:0 8rpx 22rpx rgba(48,76,50,.08)}.featured-image{display:block;width:100%;height:280rpx;background:#f2f0e6}.featured-fallback{display:flex;align-items:center;justify-content:center;color:#69836b;font-size:55rpx}.featured-copy{padding:13rpx 21rpx}.featured-theme{color:#6b8d6d;font-size:21rpx;font-weight:700}.featured-name{font-size:34rpx;font-weight:700;color:#3d513d}.featured-copy .meta{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hero{overflow:hidden;padding:0;margin:22rpx 0 0}
 .thumb-wrap{display:block}
 .hero-image{display:block;width:100%;height:320rpx;background:#f8f0e5}

@@ -17,12 +17,16 @@ class PlazaController {
     private final MenuMapper db;
     private final JdbcTemplate jdbc;
     private final GuestIdentity identity;
+    private final RecommendationPreferences preferences;
+    private final PantryMatcher matcher;
 
-    PlazaController(PlazaCatalog plaza, MenuMapper db, JdbcTemplate jdbc, GuestIdentity identity) {
+    PlazaController(PlazaCatalog plaza, MenuMapper db, JdbcTemplate jdbc, GuestIdentity identity,
+                    RecommendationPreferences preferences, PantryMatcher matcher) {
         this.plaza = plaza;
         this.db = db;
         this.jdbc = jdbc;
         this.identity = identity;
+        this.preferences = preferences; this.matcher = matcher;
     }
 
     record FavoriteIds(List<Integer> ids) {}
@@ -31,14 +35,36 @@ class PlazaController {
     Home home(@RequestHeader(value = "Authorization", required = false) String authorization,
               @RequestParam(required = false) String recent,
               @RequestParam(required = false) String liked,
-              @RequestParam(required = false) String disliked) {
+              @RequestParam(required = false) String disliked,
+              @RequestParam(required = false) String stock,
+              @RequestParam(required = false) String avoid,
+              @RequestParam(required = false) String tools,
+              @RequestParam(required = false) String ingredientLikes,
+              @RequestParam(required = false) String ingredientDislikes,
+              @RequestParam(required = false) String goal) {
         Snapshot snapshot = plaza.snapshot();
         Set<Integer> favorites = favoritesOf(authorization);
         List<Card> latest = snapshot.cards().stream()
                 .sorted(Comparator.comparingInt(Card::id))
                 .limit(12).toList();
+        List<Card> guesses = plaza.guesses(snapshot, favorites, ids(recent), ids(liked), ids(disliked), 6);
+        String owner = identity.optionalOwner(authorization);
+        if (owner != null && !guesses.isEmpty()) {
+            Set<Integer> available = ids(stock), excluded = ids(avoid);
+            Set<Integer> equipment = ids(tools).isEmpty() ? db.tools().stream().map(Models.Label::id)
+                    .collect(java.util.stream.Collectors.toSet()) : ids(tools);
+            var allowed = matcher.match(new PantryMatcher.Request(1, available, equipment, excluded,
+                    available.stream().collect(java.util.stream.Collectors.toMap(i -> i, i -> 5000)), Set.of(), true));
+            var scores = new HashMap<Integer, Double>();
+            preferences.rank(allowed, preferences.load(owner), new RecommendationPreferences.Signals(
+                    ids(ingredientLikes), ids(ingredientDislikes), ids(recent), goal))
+                    .forEach(item -> scores.put(item.recipe().dish().id(), item.score()));
+            guesses = guesses.stream().filter(card -> scores.containsKey(card.id()))
+                    .sorted(Comparator.comparingDouble((Card card) -> scores.get(card.id())).reversed())
+                    .toList();
+        }
         return new Home(plaza.todayPicks(snapshot), plaza.topics(snapshot), plaza.quickGroups(snapshot),
-                plaza.guesses(snapshot, favorites, ids(recent), ids(liked), ids(disliked), 6), latest,
+                guesses, latest,
                 snapshot.cards().size());
     }
 

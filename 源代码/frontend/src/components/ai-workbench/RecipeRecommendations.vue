@@ -1,9 +1,22 @@
 <template>
   <view class="recipes">
     <view class="section-label">{{ block.type === 'single_recipe' ? '这道菜的做法' : '为你挑了这些' }}</view>
-    <view class="recipe-list" :class="{ 'recipe-grid': compact }">
+    <scroll-view v-if="compact" class="recipe-scroll" scroll-x :show-scrollbar="false">
+    <view class="recipe-list recipe-carousel">
+      <view v-for="(recipe, index) in recipes" :key="recipe.id || index" class="recipe compact">
+        <image v-if="recipePhoto(recipe.id, recipe.title) && !failedPhotos.has(recipe.id)" class="recipe-cover" :src="recipePhoto(recipe.id, recipe.title).src" mode="aspectFit" lazy-load @error="photoFailed(recipe.id)" />
+        <view v-else class="dish-mark">{{ marks[index % marks.length] }}</view>
+        <view class="recipe-title">{{ recipe.title || '未命名菜谱' }}</view>
+        <view class="recipe-meta"><text>{{ recipe.minutes }} 分钟</text><text v-if="recipe.matchPercent != null">{{ recipe.matchPercent }}% 食材匹配</text></view>
+        <view v-if="recipe.reason" class="recipe-reason" :class="{ collapsed: !expanded[recipe.id || index] }"><text class="reason-label">推荐理由</text>{{ recipe.reason }}</view>
+        <button v-if="recipe.reason?.length > 30" class="reason-toggle" @click="toggleReason(recipe.id || index)">{{ expanded[recipe.id || index] ? '收起理由' : '展开理由' }}</button>
+        <view class="recipe-actions"><button class="action" @click="viewRecipe(recipe)">查看做法</button><button class="action gentle" @click="emit('select', recipe)">选择这道</button></view>
+        <button class="favorite" :disabled="favoriteBusy === recipe.id" @click="favorite(recipe)">{{ favorites.has(recipe.id) ? '♥ 已收藏' : '♡ 收藏' }}</button>
+      </view>
+    </view></scroll-view>
+    <view v-else class="recipe-list">
       <view v-for="(recipe, index) in recipes" :key="recipe.id || index" class="recipe" :class="{ compact }">
-        <image v-if="recipePhoto(recipe.id, recipe.title)" class="recipe-cover" :src="recipePhoto(recipe.id, recipe.title).src" mode="widthFix" lazy-load />
+        <image v-if="recipePhoto(recipe.id, recipe.title) && !failedPhotos.has(recipe.id)" class="recipe-cover" :src="recipePhoto(recipe.id, recipe.title).src" mode="aspectFit" lazy-load @error="photoFailed(recipe.id)" />
         <view class="recipe-hero">
           <view v-if="!compact || !recipePhoto(recipe.id, recipe.title)" class="dish-mark">{{ marks[index % marks.length] }}</view>
           <view class="recipe-main"><view class="recipe-title">{{ recipe.title || '未命名菜谱' }}</view><view v-if="!compact" class="recipe-intro">{{ recipe.intro || '菜谱信息待补充' }}</view></view>
@@ -17,20 +30,30 @@
         <view v-if="!compact && recipe.ingredients?.length" class="ingredients"><text v-for="(item, i) in recipe.ingredients.slice(0, 5)" :key="item.id || i" class="ingredient">{{ item.name }} {{ item.grams ? item.grams + 'g' : '' }}</text></view>
         <view v-if="recipe.missingIngredients?.length" class="missing">缺：{{ missingLabel(recipe.missingIngredients, compact ? 2 : 6) }}</view>
         <view class="recipe-actions"><button class="action" @click="viewRecipe(recipe)">查看做法</button><button class="action gentle" @click="emit('select', recipe)">选择这道</button></view>
+        <button class="favorite" :disabled="favoriteBusy === recipe.id" @click="favorite(recipe)">{{ favorites.has(recipe.id) ? '♥ 已收藏' : '♡ 收藏' }}</button>
       </view>
     </view>
   </view>
 </template>
 <script setup>
-import { computed, reactive } from 'vue'
-import { go } from '../../kitchen'
+import { computed, reactive, ref } from 'vue'
+import { go, toast } from '../../kitchen'
 import { recipePhoto } from '../../recipe-photos'
+import { cachedFavorites, toggleFavorite } from '../../plaza'
 const props = defineProps({ block: { type: Object, required: true } })
 const emit = defineEmits(['select'])
 const marks = ['🥬', '🍲', '🥗', '🍳']
 const recipes = computed(() => Array.isArray(props.block.recipes) ? props.block.recipes.filter(x => x && typeof x === 'object').slice(0, 6) : [])
 const compact = computed(() => props.block.type !== 'single_recipe' && recipes.value.length > 1)
 const expanded = reactive({})
+const failedPhotos = ref(new Set()), favorites = ref(new Set(cachedFavorites())), favoriteBusy = ref(null)
+function photoFailed(id) { failedPhotos.value = new Set([...failedPhotos.value, id]) }
+async function favorite(recipe) {
+  favoriteBusy.value = recipe.id
+  try { const saved = await toggleFavorite(recipe.id); const next = new Set(favorites.value); if (saved) next.add(recipe.id); else next.delete(recipe.id); favorites.value = next; toast(saved ? '已收藏' : '已取消收藏') }
+  catch (error) { toast(error.message || '收藏未能保存') }
+  finally { favoriteBusy.value = null }
+}
 function toggleReason(id) { expanded[id] = !expanded[id] }
 function viewRecipe(recipe) { if (Number.isInteger(recipe.id) && recipe.id > 0) go('detail?id=' + recipe.id) }
 function missingLabel(items, limit) { return items.slice(0, limit).map(item => item?.name + (Number.isFinite(Number(item?.grams)) && Number(item.grams) > 0 ? ' ' + Number(item.grams) + 'g' : '')).filter(Boolean).join('、') + (items.length > limit ? '等' : '') }
@@ -39,9 +62,10 @@ function missingLabel(items, limit) { return items.slice(0, limit).map(item => i
 .recipes { margin: 18rpx 0; min-width: 0 }
 .section-label { color: #785d4e; font-size: 27rpx; font-weight: 700; margin: 0 0 10rpx 4rpx }
 .recipe-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12rpx }
+.recipe-scroll{width:100%;white-space:nowrap}.recipe-carousel{display:flex;gap:14rpx;width:max-content;padding-right:54rpx}.recipe-carousel .recipe{width:295rpx;white-space:normal;flex:none}.favorite{margin:8rpx 0 0;padding:5rpx 0;background:transparent;color:#b56558;font-size:21rpx;text-align:left}
 .recipe { box-sizing: border-box; min-width: 0; padding: 20rpx; margin-top: 13rpx; border-radius: 22rpx; background: #fffcf6; border: 1px solid #e1e2d5; box-shadow: 0 8rpx 22rpx rgba(65, 85, 61, .06) }
 .recipe-grid .recipe { display: flex; flex-direction: column; margin: 0; padding: 11rpx; border-radius: 16rpx }
-.recipe-cover { display: block; width: 100%; height: auto; margin-bottom: 14rpx; border-radius: 14rpx }
+.recipe-cover { display: block; width: 100%; height: 260rpx; margin-bottom: 14rpx; border-radius: 14rpx }
 .compact .recipe-cover { margin-bottom: 9rpx; border-radius: 10rpx }
 .recipe-hero { display: flex; align-items: center; gap: 16rpx }
 .dish-mark { display: grid; place-items: center; height: 76rpx; width: 76rpx; flex: none; border-radius: 20rpx; background: #fbf2e8; font-size: 41rpx }

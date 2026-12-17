@@ -2,9 +2,9 @@ const { test, expect } = require('@playwright/test')
 
 test('五个底部入口切换时页面与选中图标都有短暂动效', async ({ page }) => {
   await page.goto('/index.html')
-  for (const label of ['计划', 'AI智能推荐', '冰箱', '我的', '今日']) {
+  for (const label of ['计划', '美食广场', '冰箱', '我的', '今日']) {
     await page.getByText(label, { exact: true }).last().click()
-    const screen = label === 'AI智能推荐' ? page.locator('.workbench:visible') : page.locator('.page:visible')
+    const screen = page.locator('.page:visible')
     await expect(screen).toBeVisible()
     await expect.poll(() => screen.evaluate(node => node.getAnimations().some(animation =>
       animation.animationName === 'screen-arrive' && animation.playState === 'running'))).toBe(true)

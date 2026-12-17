@@ -2,7 +2,7 @@
   <view class="workbench">
     <view class="topbar">
       <view class="top-identity"><view><view class="brand"><text class="brand-spark">✦</text> 食光 AI</view><button class="role-line" @click="go('roles')">正在陪伴 {{ role.avatar }} {{ role.name }} · 切换角色</button></view></view>
-      <view class="top-actions"><button class="round" aria-label="新建对话" @click="newConversation">＋</button><button class="history-trigger" @click="historyOpen = true">历史</button></view>
+      <view class="top-actions"><button class="history-trigger" @click="go('recommendation-preferences')">推荐偏好</button><button class="round" aria-label="新建对话" @click="newConversation">＋</button><button class="history-trigger" @click="historyOpen = true">历史</button></view>
     </view>
 
     <view class="privacy">
@@ -27,7 +27,7 @@
       <view v-for="message in messages" :id="message.id" :key="message.id" class="message-row" :class="[message.role, { 'with-recipes': hasRecipeGrid(message) }]">
         <view v-if="message.role === 'assistant'" class="avatar assistant-avatar">✦</view>
         <view class="bubble-wrap"><view v-if="message.role === 'assistant'" class="assistant-byline"><text>食光助手</text><text v-if="message.source" class="source" :class="message.source === 'AI' ? 'ai' : 'rule'">{{ message.source === 'AI' ? 'AI 建议' : '规则建议' }}</text></view>
-          <view class="bubble" :class="message.role"><textarea v-if="message.role === 'user' && editingId === message.id" v-model="editingText" class="edit-input" :maxlength="500" :auto-height="true" /><text v-else-if="message.role === 'user'">{{ message.content }}</text><BlockRenderer v-else :blocks="message.blocks" @confirm="confirmAction" @cancel="dismissProfileChange" @recipe-select="selectRecipe" @recipe-draft-open="openRecipeDraft" @recipe-draft-select="selectRecipeDraft" /></view>
+          <view class="bubble" :class="message.role"><textarea v-if="message.role === 'user' && editingId === message.id" v-model="editingText" class="edit-input" :maxlength="500" :auto-height="true" /><text v-else-if="message.role === 'user'">{{ message.content }}</text><BlockRenderer v-else :blocks="message.blocks" @confirm="confirmAction" @cancel="dismissProfileChange" @recipe-select="selectRecipe" @recipe-combo-select="selectCombo" @recipe-draft-open="openRecipeDraft" @recipe-draft-select="selectRecipeDraft" /></view>
           <view class="message-tools"><template v-if="message.role === 'user'"><button v-if="editingId === message.id" class="message-tool" :disabled="sending" @click="saveEdit(message)">重新生成</button><button v-if="editingId === message.id" class="message-tool" @click="cancelEdit">取消</button><button v-else class="message-tool" :disabled="sending" @click="beginEdit(message)">编辑</button></template><template v-else><button class="message-tool" :disabled="sending" @click="regenerate(message)">重新生成</button><button class="message-tool" :disabled="sending" @click="branchFrom(message)">分支</button></template></view>
           <view v-if="message.error" class="message-error">{{ message.error }}</view>
         </view>
@@ -42,15 +42,9 @@
     <view v-if="!localMode && historyOpen" class="history-mask" @click.self="historyOpen = false"><view class="history-panel"><view class="history-head"><view><text class="history-title">对话历史</text><text class="history-sub">仅保存在当前角色的设备上</text></view><button class="close" @click="historyOpen = false">×</button></view><view v-if="conversations.length" class="history-list"><view v-for="item in conversations" :key="item.id" class="history-item" :class="{ active: item.id === conversationId }"><button class="history-open" @click="openConversation(item.id)"><view class="history-name">{{ item.title }}</view><view class="history-date">{{ formatTime(item.updatedAt) }}</view></button><button class="history-delete" @click="removeConversation(item.id)">删除</button></view></view><view v-else class="no-history">还没有历史对话。</view><button class="new-history" @click="newConversation">开始新对话</button></view></view>
     <RecipePlanPicker v-if="selectedRecipe" :recipe="selectedRecipe" @close="selectedRecipe = null" @added="recipeAdded" />
   </view>
-  <!-- #ifdef MP-WEIXIN -->
-  <MpPrimaryNav active="ai-workbench" />
-  <!-- #endif -->
 </template>
 
 <script setup>
-// #ifdef MP-WEIXIN
-import MpPrimaryNav from '../components/MpPrimaryNav.vue'
-// #endif
 import { computed, nextTick, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import BlockRenderer from '../components/ai-workbench/BlockRenderer.vue'
@@ -66,6 +60,7 @@ import { energyInput, actualFoods } from '../energy'
 import { selfReportedTrend } from '../health-trends'
 import { readTargetAdjustment } from '../target-adjustment'
 import { todayDate, getPlanEntries, shiftPlanDate } from '../meal-plan'
+import { effectiveGoal } from '../goal-periods'
 import { readActualMeals } from '../progress'
 import { readWellness } from '../wellness'
 import { listConversations, getConversation, createConversation, saveConversation, editMessage, regenerateAssistant, branchConversation, deleteConversation } from '../ai-workbench-sessions'
@@ -73,9 +68,11 @@ import { discoverProfileChange } from '../ai-workbench-profile'
 import { createActionProposal, normalizeBackendProposal, executeAction } from '../ai-workbench-actions'
 import { removeGuestPlan, persistLocalBuiltinPlan, withGuestCredential } from '../guest-plan'
 import { rememberFromText } from '../ai-memory'
+import { temporaryRecommendation, previewRecommendationPreference } from '../recommendation-preferences'
+import { recentViews } from '../plaza'
 
 
-function hasRecipeGrid(message) { return message.role === 'assistant' && message.blocks?.some(block => block.type === 'recipe_recommendation' && block.recipes?.length > 1) }
+function hasRecipeGrid(message) { return message.role === 'assistant' && message.blocks?.some(block => ['recipe_recommendation', 'meal_combo', 'recipe_comparison'].includes(block.type) && block.recipes?.length > 1) }
 const role = ref({ name: '我', avatar: '🌿' }), messages = ref([]), conversations = ref([]), conversationId = ref('')
 const draft = ref(''), sending = ref(false), historyOpen = ref(false), loadError = ref(''), bottomId = ref('conversation-end'), conversationScrollTop = ref(0), editingId = ref(''), editingText = ref(''), loadedRoleId = ref('')
 const localMode = ref(false), localRecipes = ref([]), localLoading = ref(false), localError = ref(''), selectedRecipe = ref(null)
@@ -139,8 +136,8 @@ function requestContext() {
       foods: actualFoods(dayDate, plan, eaten, day).slice(0, 100) }
   })
   const last = [...messages.value].reverse().find(message => message.role === 'assistant' &&
-    message.blocks?.some(block => block.type === 'recipe_recommendation' || block.type === 'single_recipe'))
-  const ids = last?.blocks?.filter(block => block.type === 'recipe_recommendation' || block.type === 'single_recipe').flatMap(block => block.recipes || [])
+    message.blocks?.some(block => ['recipe_recommendation', 'single_recipe', 'meal_combo', 'recipe_comparison'].includes(block.type)))
+  const ids = last?.blocks?.filter(block => ['recipe_recommendation', 'single_recipe', 'meal_combo', 'recipe_comparison'].includes(block.type)).flatMap(block => block.recipes || [])
     .map(recipe => recipe?.id).filter(id => Number.isInteger(id) && id > 0).slice(0, 3) || []
   if (ids.length) context.lastRecipeIds = ids
   return context
@@ -189,7 +186,7 @@ async function send(message, { appendUser = true } = {}) {
     }
     const context = requestContext()
     const { result: response } = await withGuestCredential(true, credential => api('/ai/workbench',
-      { message: text, history: historyForApi().slice(0, -1), context },
+      { message: text, history: historyForApi().slice(0, -1), context, temporaryRecommendation: temporaryRecommendation() },
       { headers: { Authorization: `Bearer ${credential}`, 'X-Shiguang-Features': 'recipe-discovery' } }))
     if (!stillActive()) return
     const discovery = response?.blocks?.find(block => block?.type === 'recipe_discovery')?.data?.query
@@ -327,6 +324,7 @@ async function selectRecipeDraft(draft) {
   toast('已存入我的原创菜谱，请选择日期和餐次')
 }
 function selectRecipe(recipe) { if (Number.isInteger(recipe?.id) && recipe.id > 0) selectedRecipe.value = recipe }
+function selectCombo(recipes) { if (Array.isArray(recipes) && recipes.length > 1) selectedRecipe.value = { title: '整餐搭配', recipes, servings: getProfile().servings } }
 function recipeAdded() { selectedRecipe.value = null; toast('已加入饮食计划；可到计划页查看') }
 function showLocal() { localMode.value = true; loadLocal() }
 async function loadLocal() {
@@ -336,12 +334,14 @@ async function loadLocal() {
     const profile = getProfile(), stock = readHousehold().stock || {}
     const ingredients = Object.keys(stock).map(Number).filter(id => Number.isInteger(id) && id > 0 && stock[id] > 0)
     if (!ingredients.length) return
-    const results = await api('/recommendations', { servings: profile.servings, ingredients,
-      tools: profile.tools, avoid: profile.avoid, stockGrams: stock, priorityIngredients: [] })
-    localRecipes.value = results.slice(0, 6).map(item => ({ id: item.dish.id, title: item.dish.title,
+    const results = await previewRecommendationPreference({
+      query: { servings: profile.servings, ingredients, tools: profile.tools, avoid: profile.avoid, stockGrams: stock, priorityIngredients: [] },
+      temporary: temporaryRecommendation(), likedIngredients: profile.likes || [],
+      dislikedIngredients: profile.dislikes || [], recentRecipeIds: recentViews(), goal: effectiveGoal(todayDate()) })
+    localRecipes.value = results.slice(0, 6).map(({ recipe: item }) => ({ id: item.dish.id, title: item.dish.title,
       intro: item.dish.intro, minutes: item.dish.minutes, servings: profile.servings,
       matchPercent: item.percent, reason: item.missing.length
-        ? `现有食材匹配约${item.percent}%，还缺${item.missing.length}项食材`
+        ? `会用到冰箱里的食材，还缺${item.missing.length}项；已按当前推荐偏好排序`
         : '主要食材已齐，可以直接做',
       missingIngredients: item.missing.map(line => ({ id: line.id, name: line.name, grams: line.deficitGrams })) }))
   } catch (e) { localError.value = e.message || '本地推荐未完成。' }

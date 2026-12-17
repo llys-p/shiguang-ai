@@ -113,12 +113,14 @@
   <!-- #ifdef MP-WEIXIN -->
   <MpPrimaryNav active="plan" />
   <!-- #endif -->
+  <GlobalAiAssistant page="plan" :selected-date="selectedDate" />
 </template>
 
 <script setup>
 // #ifdef MP-WEIXIN
 import MpPrimaryNav from '../components/MpPrimaryNav.vue'
 // #endif
+import GlobalAiAssistant from '../components/GlobalAiAssistant.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api, getProfile, go } from '../kitchen'

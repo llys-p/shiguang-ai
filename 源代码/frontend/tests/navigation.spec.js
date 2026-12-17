@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test')
 const exact = (page, label) =>
   page.getByText(label, { exact: true }).filter({ visible: true })
 
-test('底部六个入口可进入各自页面，且不出现横向溢出', async ({ page }) => {
+test('底部五个入口和全局 AI 可进入各自页面，且不出现横向溢出', async ({ page }) => {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/index.html')
@@ -15,16 +15,17 @@ test('底部六个入口可进入各自页面，且不出现横向溢出', async
   await expect(page.locator('.day-chip:visible')).toHaveCount(7)
 
   await page.getByText('美食广场', { exact: true }).last().click()
-  await expect(page.getByText('今日推荐', { exact: true })).toBeVisible()
+  await expect(page.getByText('今日精选', { exact: true })).toBeVisible()
   await expect(page.getByText('美食专题', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
 
-  await page.getByText('AI智能推荐', { exact: true }).last().click()
+  await page.locator('.ai-float').click()
+  await page.locator('.expand').click()
   await expect(page.locator('.brand:visible')).toContainText('食光 AI')
   await expect(page.getByText('本地推荐', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
 
-  await page.getByText('冰箱', { exact: true }).last().click()
+  await page.goto('/index.html#/pages/pantry')
   await expect(page.locator('.heading:visible')).toHaveText('我的冰箱')
   await expect(page.getByText('库存概览', { exact: true })).toBeVisible()
   await expect(page.getByText('采购清单', { exact: true })).toBeVisible()

@@ -54,6 +54,9 @@
         <button class="link-row" @click="go('profile?section=preferences')">
           <text>饮食偏好与忌口</text><text class="hint">{{ profileSummary }}　›</text>
         </button>
+        <button class="link-row" @click="go('recommendation-preferences')">
+          <text>推荐策略</text><text class="hint">按你的喜好选菜　›</text>
+        </button>
         <button class="link-row" @click="go('profile?section=kitchen')">
           <text>厨房设备</text><text class="hint">{{ profile.tools.length }} 件厨具 · {{ profile.servings }} 人份　›</text>
 
@@ -87,11 +90,13 @@
   <!-- #ifdef MP-WEIXIN -->
   <MpPrimaryNav active="personal" />
   <!-- #endif -->
+  <GlobalAiAssistant page="personal" />
 </template>
 <script setup>
 // #ifdef MP-WEIXIN
 import MpPrimaryNav from '../components/MpPrimaryNav.vue'
 // #endif
+import GlobalAiAssistant from '../components/GlobalAiAssistant.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getProfile, go } from '../kitchen'

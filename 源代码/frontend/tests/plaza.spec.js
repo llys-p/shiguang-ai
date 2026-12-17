@@ -7,18 +7,20 @@ test('美食广场是独立的一级入口，与 AI 智能推荐互不拥挤', a
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/index.html#/pages/plaza')
-  await expect(page.getByText('今日推荐', { exact: true })).toBeVisible()
+  await expect(page.getByText('今日精选', { exact: true })).toBeVisible()
   await expect(page.getByText('猜你喜欢', { exact: true })).toBeVisible()
   await expect(page.getByText('美食专题', { exact: true })).toBeVisible()
   await expect(page.getByText('快捷分类', { exact: true })).toBeVisible()
   await expect(page.locator('.recipe-card:visible').first()).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(1)
 
-  for (const tab of ['今日', '计划', '美食广场', 'AI智能推荐', '冰箱', '我的']) {
+  for (const tab of ['今日', '计划', '美食广场', '冰箱', '我的']) {
     await expect(page.getByText(tab, { exact: true }).last()).toBeVisible()
   }
 
-  await page.getByText('AI智能推荐', { exact: true }).last().click()
+  await page.locator('.ai-float').click()
+  await expect(page.getByText('食光助手', { exact: true })).toBeVisible()
+  await page.locator('.expand').click()
   await expect(page.locator('.brand:visible')).toContainText('食光 AI')
   await expect(page.getByText('本地推荐', { exact: true })).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(1)
@@ -52,7 +54,7 @@ test('搜索与筛选命中真实菜谱库，而不是固定演示数据', async
 
 test('选择这道 → 日期餐次 → 确认，直接写入饮食计划且不覆盖原有菜品', async ({ page }) => {
   await page.goto('/index.html#/pages/plaza')
-  await page.locator('.hero .solid').click()
+  await page.locator('.grid .recipe-card .solid').first().click()
   await expect(page.getByText('将这道菜加入饮食计划', { exact: true })).toBeVisible()
   await expect(page.locator('.date-field')).toContainText(/\d{4}-\d{2}-\d{2}/)
   await page.getByText('午餐', { exact: true }).click()
@@ -70,11 +72,12 @@ test('选择这道 → 日期餐次 → 确认，直接写入饮食计划且不�
 
 test('广场与详情页、我的菜谱共用当前角色的收藏', async ({ page }) => {
   await page.goto('/index.html#/pages/plaza')
-  const title = await page.locator('.hero-title').innerText()
-  await page.locator('.hero').getByText('☆ 收藏', { exact: true }).click()
-  await expect(page.locator('.hero').getByText('★ 已收藏', { exact: true })).toBeVisible()
+  const firstCard = page.locator('.grid .recipe-card').first()
+  const title = await firstCard.locator('.title').innerText()
+  await firstCard.getByLabel('收藏这道菜').click()
+  await expect(firstCard.getByLabel('取消收藏')).toBeVisible()
 
-  await page.locator('.hero').getByText('看做法', { exact: true }).click()
+  await firstCard.getByText('看做法', { exact: true }).click()
   await expect(page.getByText('取消收藏', { exact: true })).toBeVisible()
   await page.goto('/index.html#/pages/library')
   await expect(page.locator('.card').filter({ hasText: title })).toBeVisible()
@@ -83,7 +86,11 @@ test('广场与详情页、我的菜谱共用当前角色的收藏', async ({ pa
   await page.getByText('取消收藏', { exact: true }).click()
   await expect(page.getByText('收藏菜谱', { exact: true })).toBeVisible()
   await page.goto('/index.html#/pages/plaza')
-  await expect(page.locator('.hero').getByText('☆ 收藏', { exact: true })).toBeVisible()
+  await expect.poll(() => page.evaluate(async () => {
+    const token = localStorage.getItem('sg.planGuestToken')
+    const response = await fetch('/api/plaza/favorites', { headers: { Authorization: `Bearer ${token}` } })
+    return (await response.json()).ids.length
+  })).toBe(0)
   await page.goto('/index.html#/pages/library')
   await expect(page.locator('.card').filter({ hasText: title })).toHaveCount(0)
 })
@@ -95,7 +102,7 @@ test('升级前在本机收藏的菜谱会进入角色收藏列表', async ({ pa
     type: 'object', data: { favorites: [value], custom: [] },
   })), detail)
   await page.goto('/index.html#/pages/plaza')
-  await expect(page.getByText('今日推荐', { exact: true })).toBeVisible()
+  await expect(page.getByText('今日精选', { exact: true })).toBeVisible()
   await expect.poll(() => page.evaluate(async () => {
     const token = localStorage.getItem('sg.planGuestToken')
     if (!token) return []
@@ -117,7 +124,7 @@ test('本机数据库更换后，旧角色凭证会自动恢复广场并保留�
     localStorage.setItem('sg.plazaFavoritesUnified', stored(true))
   }, detail)
   await page.goto('/index.html#/pages/plaza')
-  await expect(page.getByText('今日推荐', { exact: true })).toBeVisible()
+  await expect(page.getByText('今日精选', { exact: true })).toBeVisible()
   await expect(page.locator('.recipe-card:visible').first()).toBeVisible()
   await expect(page.getByText('计划身份已失效，请重新打开当前角色。')).toHaveCount(0)
   await expect.poll(() => page.evaluate(async () => {
@@ -127,7 +134,7 @@ test('本机数据库更换后，旧角色凭证会自动恢复广场并保留�
     return (await response.json()).ids.includes(1)
   })).toBe(true)
 
-  await page.locator('.hero .solid').click()
+  await page.locator('.grid .recipe-card .solid').first().click()
   await page.evaluate(() => localStorage.setItem('sg.planGuestToken', 'y'.repeat(43)))
   await page.locator('.confirm').click()
   await expect(page.getByText('已加入饮食计划', { exact: true })).toBeVisible()
@@ -137,7 +144,7 @@ test('旧角色凭证且没有收藏时，广场仍可作为匿名页面打开',
   await page.goto('/index.html#/pages/home')
   await page.evaluate(() => localStorage.setItem('sg.planGuestToken', 'x'.repeat(43)))
   await page.goto('/index.html#/pages/plaza')
-  await expect(page.getByText('今日推荐', { exact: true })).toBeVisible()
+  await expect(page.getByText('今日精选', { exact: true })).toBeVisible()
   await expect(page.locator('.recipe-card:visible').first()).toBeVisible()
   await expect(page.getByText('计划身份已失效，请重新打开当前角色。')).toHaveCount(0)
 })

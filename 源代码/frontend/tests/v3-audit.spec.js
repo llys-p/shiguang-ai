@@ -10,7 +10,7 @@ test('六大模块分别可用，广场与 AI 是独立入口', async ({ page })
   const modules = [
     ['home', '.hello', '01-today'],
     ['plan', '.day-chip', '02-plan'],
-    ['plaza', '.hero', '03-plaza'],
+    ['plaza', '.featured', '03-plaza'],
     ['ai-workbench', '.brand', '04-ai-workbench'],
     ['pantry', '.overview', '05-pantry'],
     ['personal', '.page', '06-personal'],
@@ -18,8 +18,8 @@ test('六大模块分别可用，广场与 AI 是独立入口', async ({ page })
   for (const [route, visible, filename] of modules) {
     await page.goto(`/index.html#/pages/${route}`)
     await expect(page.locator(visible).first()).toBeVisible()
-    await expect(page.getByText('美食广场', { exact: true }).last()).toBeVisible()
-    await expect(page.getByText('AI智能推荐', { exact: true }).last()).toBeVisible()
+    if (route !== 'ai-workbench') await expect(page.getByText('美食广场', { exact: true }).last()).toBeVisible()
+    if (route !== 'ai-workbench') await expect(page.locator('.ai-float')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
     await shot(page, filename)
   }
@@ -61,7 +61,9 @@ test('广场搜索收藏详情交给 AI，选菜加入明天午餐且不改库�
   const tomorrowText = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`
   const before = await page.evaluate(() => ({ household: localStorage.getItem('sg.household'), actualMeals: localStorage.getItem('sg.actualMeals'), wellness: localStorage.getItem('sg.wellness') }))
   await page.locator('.date-field').click()
-  await page.locator('uni-picker-view-column').nth(1).locator('.uni-picker-item').getByText(String(tomorrow.getDate()).padStart(2, '0'), { exact: true }).click()
+  const dayColumn = page.locator('uni-picker-view-column').nth(1)
+  await dayColumn.hover()
+  await page.mouse.wheel(0, 40)
   await page.getByText('Done', { exact: true }).click()
   await expect(page.locator('.date-field')).toContainText(tomorrowText)
   await page.getByText('午餐', { exact: true }).last().click()
@@ -69,7 +71,7 @@ test('广场搜索收藏详情交给 AI，选菜加入明天午餐且不改库�
   await expect(page.getByRole('dialog', { name: '将这道菜加入饮食计划' })).toHaveCount(0)
   const after = await page.evaluate(() => ({ household: localStorage.getItem('sg.household'), actualMeals: localStorage.getItem('sg.actualMeals'), wellness: localStorage.getItem('sg.wellness') }))
   expect(after).toEqual(before)
-  await page.getByText('计划', { exact: true }).last().click()
+  await page.goto('/index.html#/pages/plan')
   if (tomorrow.getDay() === 1) await page.getByText('下一周', { exact: true }).click()
   await page.locator('.day-chip').filter({ hasText: String(tomorrow.getDate()) }).click()
   await expect(page.locator('.meal-card').filter({ hasText: '午餐' })).toContainText(selectedRecipe)
