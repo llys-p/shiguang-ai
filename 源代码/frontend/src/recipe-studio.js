@@ -22,7 +22,9 @@ function studioRequest(path, data, { method, token, timeout = 65000 } = {}) {
     success: (r) => {
       if (r.statusCode >= 200 && r.statusCode < 300) return resolve(r.data)
       const message = typeof r.data?.message === 'string' && r.data.message ? r.data.message : ''
-      const fallback = r.statusCode === 401 ? '请先打开当前角色后再试。'
+      const aiOperation = /^\/(generate|refine|import)$/.test(path)
+      const fallback = r.statusCode === 401 ? aiOperation ? 'API Key 无效，请到「我的 → API 设置」检查。' : '请先打开当前角色后再试。'
+        : r.statusCode === 402 ? 'AI 账户余额不足，请检查 DeepSeek 账户。'
         : r.statusCode === 404 ? '没有找到这道菜谱。'
           : r.statusCode === 409 ? '已有同名内容，请检查后重试。'
             : r.statusCode === 503 ? '还没有可用的 AI 设置，可以先用自定义菜谱手动填写。'
@@ -37,7 +39,7 @@ function studioRequest(path, data, { method, token, timeout = 65000 } = {}) {
 }
 
 export function generateRecipe(query, servings, context) {
-  return studioRequest('/generate', { query, servings, context })
+  return studioRequest('/generate', { query, servings, context }, { timeout: 90000 })
 }
 export function refineRecipe(recipe, instruction, servings) {
   return studioRequest('/refine', { recipe, instruction, servings })

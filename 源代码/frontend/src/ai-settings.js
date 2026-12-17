@@ -15,7 +15,8 @@ export function clearAiKey() {
 }
 
 export function aiRequestHeaders(path) {
-  if (!(path.startsWith('/ai/') || path === '/food-recognition' || path === '/wellness/advice' || /\/substitutions$/.test(path))) return {}
+  if (!(path.startsWith('/ai/') || /^\/recipe-studio\/(generate|refine|import)$/.test(path)
+    || path === '/food-recognition' || path === '/wellness/advice' || /\/substitutions$/.test(path))) return {}
   try {
     const key = uni.getStorageSync(KEY)
     return typeof key === 'string' && /^sk-[A-Za-z0-9_-]{5,197}$/.test(key)

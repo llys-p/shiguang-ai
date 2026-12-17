@@ -306,6 +306,8 @@ class AiWorkbenchControllerTest {
         org.junit.jupiter.api.Assertions.assertEquals("clarification", missing.responseType());
         org.junit.jupiter.api.Assertions.assertTrue(missing.blocks().get(0).content().contains("薄荷炸排骨"));
         org.junit.jupiter.api.Assertions.assertTrue(missing.blocks().get(0).content().contains("菜谱库里暂时没有"));
+        org.junit.jupiter.api.Assertions.assertTrue(missing.blocks().stream().anyMatch(b ->
+                "recipe_discovery".equals(b.type()) && "薄荷炸排骨".equals(((Map<?, ?>) b.data()).get("query"))));
         org.junit.jupiter.api.Assertions.assertTrue(missing.blocks().stream().noneMatch(b -> b.recipes() != null));
         org.junit.jupiter.api.Assertions.assertTrue(missing.toolCalls().isEmpty());
 

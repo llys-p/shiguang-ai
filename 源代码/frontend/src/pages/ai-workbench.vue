@@ -60,6 +60,7 @@ import { api, toast, go, getProfile } from '../kitchen'
 import { readHousehold } from '../household'
 import { currentRole, roleStorageKey } from '../roles'
 import { generateRecipe, saveRecipe } from '../recipe-studio'
+import { hasAiKey } from '../ai-settings'
 import { buildAiContext, buildWorkbenchContext, contextHash } from '../ai-workbench-context'
 import { energyInput, actualFoods } from '../energy'
 import { selfReportedTrend } from '../health-trends'
@@ -144,6 +145,12 @@ function requestContext() {
   if (ids.length) context.lastRecipeIds = ids
   return context
 }
+function recipeDraftBlocks(query, draft) {
+  const note = draft.sourceUrl
+    ? `我找到「${query}」的网络教程，并结合你的冰箱和饮食目标整理了这份菜谱。来源可在卡片中查看，做法和份量可以继续调整。`
+    : `我为「${query}」生成了菜谱草案；这次未取得可核查的网络教程。请先核对食材和做法，再决定是否保存。`
+  return [{ type: 'text', content: note }, { type: 'recipe_draft', draft }]
+}
 async function send(message, { appendUser = true } = {}) {
   const text = safeText(message, 500); if (!text || sending.value) return
   if (appendUser && messages.value.length >= 79) { const notice = '当前对话接近 80 条消息上限。请新建或分支对话后继续，以保留已有历史。'; loadError.value = notice; toast(notice); return }
@@ -158,10 +165,7 @@ async function send(message, { appendUser = true } = {}) {
       const context = requestContext()
       const draft = await generateRecipe(dishQuery, context.servings || 2, context)
       if (!stillActive()) return
-      const blocks = [
-        { type: 'text', content: `菜谱库里还没有找到「${dishQuery}」，我按你的条件和已经确认的要求设计了一份菜谱草案。营养由后端统一核算，食材和步骤都可以再调整。` },
-        { type: 'recipe_draft', draft },
-      ]
+      const blocks = recipeDraftBlocks(dishQuery, draft)
       messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: 'AI_RECIPE_DRAFT', source: 'AI', blocks }]
       updateConversation(); return
     }
@@ -184,9 +188,35 @@ async function send(message, { appendUser = true } = {}) {
       return
     }
     const context = requestContext()
-    const { result: response } = await withGuestCredential(true, credential => api('/ai/workbench', { message: text, history: historyForApi().slice(0, -1), context }, { headers: { Authorization: `Bearer ${credential}` } })); if (!stillActive()) return; const blocks = bindActionProposals(normalizeBlocks(response)); if (!blocks.length) throw new Error('食光助手没有返回可展示的建议。'); try { const learned = rememberFromText(text).created; if (learned.length) blocks.push({ type: 'memory_update', title: '已记住这些信息', data: learned }) } catch { /* 记忆写入失败不影响本轮回复 */ } messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: response?.responseType, source: response?.source === 'AI' ? 'AI' : 'RULE_FALLBACK', blocks }]; updateConversation() }
+    const { result: response } = await withGuestCredential(true, credential => api('/ai/workbench',
+      { message: text, history: historyForApi().slice(0, -1), context },
+      { headers: { Authorization: `Bearer ${credential}` } }))
+    if (!stillActive()) return
+    const discovery = response?.blocks?.find(block => block?.type === 'recipe_discovery')?.data?.query
+    let blocks = bindActionProposals(normalizeBlocks(response)).filter(block => block.type !== 'recipe_discovery')
+    let source = response?.source === 'AI' ? 'AI' : 'RULE_FALLBACK'
+    let responseType = response?.responseType
+    if (typeof discovery === 'string' && discovery.trim()) {
+      if (hasAiKey()) {
+        try {
+          const generated = await generateRecipe(discovery, context.servings || 2, context)
+          if (!stillActive()) return
+          blocks = recipeDraftBlocks(discovery, generated)
+          source = 'AI'
+          responseType = 'AI_RECIPE_DRAFT'
+        } catch (error) {
+          blocks = [{ type: 'text', content: `我找到了你想吃的菜名，但菜谱生成失败：${safeText(error?.message, 120) || '请稍后重试'}。` }]
+        }
+      } else {
+        blocks = [{ type: 'text', content: `我知道你想吃「${discovery}」。到「我的 → API 设置」填写 DeepSeek Key 后，我就能搜索网络教程并生成菜谱。` }]
+      }
+    }
+    if (!blocks.length) throw new Error('食光助手没有返回可展示的建议。')
+    try { const learned = rememberFromText(text).created; if (learned.length) blocks.push({ type: 'memory_update', title: '已记住这些信息', data: learned }) } catch { /* 记忆写入失败不影响本轮回复 */ }
+    messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType, source, blocks }]
+    updateConversation() }
 
-  catch (e) { if (!stillActive()) return; const blocks = [{ type: 'text', content: '这次没有生成建议。请检查食光服务后再试。' }]; messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), source: '', blocks, error: safeText(e?.message, 180) || '请求未完成' }]; updateConversation() }
+  catch (e) { if (!stillActive()) return; const reason = safeText(e?.message, 180) || '请稍后重试'; const blocks = [{ type: 'text', content: `这次没有完成：${reason}` }]; messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), source: '', blocks }]; updateConversation() }
   finally { sending.value = false; scrollEnd() }
 }
 function sendDraft() { send(draft.value) }

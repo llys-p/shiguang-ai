@@ -293,6 +293,9 @@ class AiWorkbenchController {
         String fallback = calibrationQuestion ? calibrationFallback(calibration)
                 : answerText(chosen, request.message(), display, c);
         blocks.add(text(aiUsed ? modelReply.text() : fallback));
+        if (missingNamedDish)
+            blocks.add(new Block("recipe_discovery", null, null, null, null,
+                    Map.of("query", namedDish), null, null));
         if (calibration != null && calibrationQuestion)
             blocks.add(new Block("energy_calibration_summary", null, "周期能量校准", null, true,
                     calibration.asData(), null, null));
