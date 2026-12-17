@@ -96,6 +96,22 @@ class GuestPlanController {
         return entry;
     }
 
+    /** A meal's dishes are committed together; any invalid dish rolls back the whole meal. */
+    @PostMapping("/plans/entries/batch")
+    @Transactional
+    List<Entry> addBatch(@RequestHeader(value = "Authorization", required = false) String authorization,
+                         @Valid @RequestBody List<@Valid Add> requests) {
+        if (requests == null || requests.size() < 2 || requests.size() > 6)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "一餐请选择 2～6 道菜");
+        Add first = requests.get(0);
+        if (requests.stream().anyMatch(item -> item == null || !item.date().equals(first.date())
+                || !item.meal().equals(first.meal()) || item.servings() != first.servings()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "整餐菜谱须使用相同日期、餐次和人数");
+        if (requests.stream().map(Add::recipeId).distinct().count() != requests.size())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "整餐不能包含重复菜谱");
+        return requests.stream().map(item -> add(authorization, item)).toList();
+    }
+
     @DeleteMapping("/plans/entries/{id}")
     @Transactional
     void remove(@RequestHeader(value = "Authorization", required = false) String authorization,

@@ -2,6 +2,7 @@
 export default {}
 </script>
 <style>
+:root { --sg-cream:#fff6e9;--sg-card:#fffcf6;--sg-green:#5e8967;--sg-green-soft:#eaf1e5;--sg-text:#4b3a32;--sg-muted:#7d6b5c;--sg-radius:20rpx;--sg-fast:180ms;--sg-normal:260ms }
 page {
   background: #fff6e9;
   color: #4b3a32;

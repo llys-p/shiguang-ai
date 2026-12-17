@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(properties = {
     "spring.datasource.url=jdbc:h2:mem:guestplan;MODE=MySQL;DATABASE_TO_LOWER=TRUE",
@@ -17,6 +18,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class GuestPlanControllerTest {
     @Autowired MockMvc api;
     @Autowired ObjectMapper json;
+
+    @Test void wholeMealIsAtomicAndKeepsTheRoleBoundary() throws Exception {
+        String owner = session(), other = session(), date = LocalDate.now().plusDays(33).toString();
+        String first = "{\"recipeId\":1,\"date\":\"" + date + "\",\"meal\":\"dinner\",\"servings\":2}";
+        String second = "{\"recipeId\":4,\"date\":\"" + date + "\",\"meal\":\"dinner\",\"servings\":2}";
+        String invalid = "{\"recipeId\":999,\"date\":\"" + date + "\",\"meal\":\"dinner\",\"servings\":2}";
+        api.perform(post("/api/plans/entries/batch").header("Authorization", owner)
+                .contentType("application/json").content("[" + first + "," + invalid + "]"))
+                .andExpect(status().isNotFound());
+        String afterRollback = api.perform(get("/api/plans/entries").header("Authorization", owner))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertFalse(afterRollback.contains(date));
+        api.perform(post("/api/plans/entries/batch").header("Authorization", owner)
+                .contentType("application/json").content("[" + first + "," + second + "]"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        api.perform(get("/api/plans/entries").header("Authorization", other))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
 
     private String session() throws Exception {
         String body = api.perform(post("/api/plan-sessions")).andExpect(status().isOk())

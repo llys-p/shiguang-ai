@@ -100,11 +100,13 @@
   <!-- #ifdef MP-WEIXIN -->
   <MpPrimaryNav active="home" />
   <!-- #endif -->
+  <GlobalAiAssistant page="home" />
 </template>
 <script setup>
 // #ifdef MP-WEIXIN
 import MpPrimaryNav from '../components/MpPrimaryNav.vue'
 // #endif
+import GlobalAiAssistant from '../components/GlobalAiAssistant.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { go } from '../kitchen'

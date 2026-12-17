@@ -2,6 +2,9 @@ import { api, getProfile, library, setFavorite } from './kitchen'
 import { roleStorageKey } from './roles'
 import { guestCredential, withGuestCredential } from './guest-plan'
 import { readRecipeFeedback } from './progress'
+import { readHousehold } from './household'
+import { effectiveGoal } from './goal-periods'
+import { todayDate } from './meal-plan'
 
 const recentKey = () => roleStorageKey('plazaRecent')
 const favoriteKey = () => roleStorageKey('plazaFavorites')
@@ -53,6 +56,14 @@ export async function loadHome() {
   if (recent) query.push('recent=' + recent)
   if (liked) query.push('liked=' + liked)
   if (disliked) query.push('disliked=' + disliked)
+  const profile = getProfile(), stock = readHousehold().stock || {}
+  const csv = values => (Array.isArray(values) ? values : []).filter(value => Number.isInteger(value) && value > 0).slice(0, 30).join(',')
+  const stockIds = Object.keys(stock).map(Number).filter(id => Number.isInteger(id) && stock[id] > 0).slice(0, 30).join(',')
+  if (stockIds) query.push('stock=' + stockIds)
+  for (const [key, values] of [['avoid', profile.avoid], ['tools', profile.tools], ['ingredientLikes', profile.likes], ['ingredientDislikes', profile.dislikes]]) {
+    const value = csv(values); if (value) query.push(key + '=' + value)
+  }
+  const goal = effectiveGoal(todayDate()); if (goal) query.push('goal=' + encodeURIComponent(goal))
   const { result } = await withGuestCredential(false, token =>
     api(`/plaza/home${query.length ? `?${query.join('&')}` : ''}`,
       undefined, { headers: header(token) }))

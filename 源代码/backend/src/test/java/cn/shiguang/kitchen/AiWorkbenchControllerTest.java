@@ -28,6 +28,18 @@ class AiWorkbenchControllerTest {
     @Autowired MenuMapper db;
     @Autowired ObjectMapper json;
 
+    @Test void mealCombinationAndComparisonUseDifferentStructuredBlocks() throws Exception {
+        String context = "{\"servings\":2,\"tools\":[1,2,3],\"avoid\":[],\"stockGrams\":{\"1\":500,\"2\":500,\"3\":500}}";
+        String combo = "{\"message\":\"帮我推荐一顿饭搭配\",\"history\":[],\"context\":" + context + "}";
+        api.perform(post("/api/ai/workbench").contentType("application/json").content(combo))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.responseType").value("meal_combo"))
+                .andExpect(jsonPath("$.blocks[?(@.type=='meal_combo')]").exists());
+        String compare = "{\"message\":\"比较番茄炒蛋和香菇豆腐汤哪个好\",\"history\":[],\"context\":" + context + "}";
+        api.perform(post("/api/ai/workbench").contentType("application/json").content(compare))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.responseType").value("recipe_comparison"))
+                .andExpect(jsonPath("$.blocks[?(@.type=='recipe_comparison')]").exists());
+    }
+
     @Test void deviceKeyAppliesOnlyToCurrentRequest() throws Exception {
         api.perform(get("/api/ai/status").header("X-Shiguang-AI-Key", "sk-example-device-key-12345"))
                 .andExpect(status().isOk())

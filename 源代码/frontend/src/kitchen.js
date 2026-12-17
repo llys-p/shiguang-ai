@@ -36,7 +36,7 @@ export function api(path, data, options = {}) {
     }),
   )
 }
-const tabPages = new Set(['home', 'plan', 'plaza', 'ai-workbench', 'pantry', 'personal'])
+const tabPages = new Set(['home', 'plan', 'plaza', 'pantry', 'personal'])
 export function go(path) {
   const [page, query = ''] = path.split('?')
   if (tabPages.has(page)) {

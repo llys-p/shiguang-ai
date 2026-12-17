@@ -1,11 +1,11 @@
 const { test, expect } = require('@playwright/test')
 const path = require('path')
 
-test('暖杏主题在六个主页面和底栏保持一致', async ({ page }) => {
+test('暖杏主题在五个主页面和底栏保持一致', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const routes = [
-    ['home', '.hello'], ['plan', '.day-chip'], ['plaza', '.hero'],
-    ['ai-workbench', '.brand'], ['pantry', '.overview'], ['personal', '.page'],
+    ['home', '.hello'], ['plan', '.day-chip'], ['plaza', '.featured'],
+    ['pantry', '.overview'], ['personal', '.page'],
   ]
   for (const [index, [route, marker]] of routes.entries()) {
     await page.goto(`/index.html#/pages/${route}`)

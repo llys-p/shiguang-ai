@@ -75,6 +75,26 @@ export async function addBuiltinPlan({ recipeId, date, meal, servings }) {
   return saved
 }
 
+export async function addBuiltinMeal({ recipes, date, meal, servings }) {
+  const activeTokenKey = tokenKey()
+  const ids = Array.isArray(recipes) ? recipes.map(recipe => recipe?.id) : []
+  if (ids.length < 2 || ids.length > 6 || ids.some(id => !Number.isInteger(id) || id < 1) ||
+      new Set(ids).size !== ids.length || !isPlanDate(date) || date < todayDate() ||
+      !planMeals.some(item => item.id === meal) || !Number.isInteger(servings) || servings < 1 || servings > 12)
+    throw new Error('请选择有效的整餐菜谱、日期、餐次和人数。')
+  if (getPlanEntries().some(entry => entry.date === date && entry.meal === meal && ids.includes(entry.detail.dish.id)))
+    throw new Error('整餐中有菜谱已安排在该餐次。')
+  const details = await Promise.all(ids.map(id => api(`/recipes/${id}?servings=${servings}`)))
+  if (tokenKey() !== activeTokenKey) throw new Error('角色已切换，请重新选择菜谱。')
+  if (details.some(detail => detail.ingredients.some(item => getProfile().avoid.includes(item.id))))
+    throw new Error('整餐中有菜谱含当前忌口食材，无法加入计划。')
+  const { result: saved } = await withGuestCredential(true, credential => api('/plans/entries/batch',
+    ids.map(recipeId => ({ recipeId, date, meal, servings })), { headers: header(credential) }))
+  if (tokenKey() !== activeTokenKey) throw new Error('角色已切换；原角色的计划会在下次打开时同步。')
+  saved.forEach((entry, index) => mirrorGuestPlan({ ...entry, detail: details[index] }))
+  return saved
+}
+
 export async function syncGuestPlans() {
   const activeTokenKey = tokenKey()
   const credential = await token(false)

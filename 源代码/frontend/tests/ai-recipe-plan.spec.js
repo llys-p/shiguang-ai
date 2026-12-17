@@ -43,7 +43,7 @@ test('AI 菜谱卡片确认后直接写入当前角色的计划，重复菜谱�
   expect(aiCalls).toBe(1)
   expect(planPosts).toBe(2)
 
-  await page.getByText('计划', { exact: true }).last().click()
+  await page.goto('/index.html#/pages/plan')
   await expect(page.locator('.meal-card').filter({ hasText: '晚餐' }).locator('.entry-recipe')).toHaveCount(2)
 })
 
@@ -70,7 +70,7 @@ test('AI 确认取消后，已写入后端的卡片计划不会被同步恢复',
   await expect(page.locator('.confirm-btn')).toHaveCount(1)
   await page.locator('.confirm-btn').click()
   await expect(page.locator('.confirm-label')).toHaveText('已执行')
-  await page.getByText('计划', { exact: true }).last().click()
+  await page.goto('/index.html#/pages/plan')
   await expect(page.locator('.meal-card').filter({ hasText: '晚餐' })).toContainText('待安排')
   await page.reload()
   await expect(page.locator('.meal-card').filter({ hasText: '晚餐' })).toContainText('待安排')

@@ -40,7 +40,7 @@ test('AI 工作台在移动宽度可发送结构化回复且历史面板不横�
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
 })
 
-test('两道 AI 推荐在手机上一行两列，理由可展开', async ({ page }) => {
+test('两道 AI 推荐在手机上横向滑动，理由可展开且图片完整', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.route('**/api/ai/workbench', route => route.fulfill({
     contentType: 'application/json',
@@ -57,11 +57,16 @@ test('两道 AI 推荐在手机上一行两列，理由可展开', async ({ page
   await page.getByText('发送', { exact: true }).click()
   const cards = page.locator('.conversation .recipe')
   await expect(cards).toHaveCount(2)
+  await expect.poll(async () => {
+    const left = await cards.nth(0).boundingBox(), right = await cards.nth(1).boundingBox()
+    return Math.abs(left.y - right.y)
+  }).toBeLessThan(2)
   const left = await cards.nth(0).boundingBox(), right = await cards.nth(1).boundingBox()
-  expect(Math.abs(left.y - right.y)).toBeLessThan(2)
   expect(right.x).toBeGreaterThan(left.x + left.width - 2)
   const photo = await cards.first().locator('.recipe-cover').boundingBox()
-  expect(Math.abs(photo.width - photo.height)).toBeLessThan(2)
+  expect(photo.width).toBeGreaterThan(100)
+  expect(photo.height).toBeGreaterThan(100)
+  await expect(page.locator('.recipe-scroll')).toBeVisible()
   await cards.first().getByText('展开理由').click()
   await expect(cards.first().getByText('收起理由')).toBeVisible()
   await expect(cards.first().getByText('选择这道')).toBeVisible()

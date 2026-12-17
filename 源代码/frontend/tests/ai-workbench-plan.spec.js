@@ -26,7 +26,8 @@ test('未来七天的 35 道菜先预览，再一次确认写入', async ({ page
   await page.goto('/index.html#/pages/ai-workbench')
   await page.locator('.input textarea:visible').fill('帮我安排未来七天饮食计划')
   await page.getByText('发送', { exact: true }).click()
-  await expect(page.locator('.plan-preview .meal')).toHaveCount(35, { timeout: 30000 })
+  await expect(page.locator('.plan-preview .date-chip')).toHaveCount(7, { timeout: 30000 })
+  await expect(page.locator('.plan-preview .meal')).toHaveCount(5)
   await page.locator('.confirm-btn').click()
   await expect(page.locator('.confirm-label')).toHaveText('已执行', { timeout: 30000 })
   const count = await page.evaluate(() => {

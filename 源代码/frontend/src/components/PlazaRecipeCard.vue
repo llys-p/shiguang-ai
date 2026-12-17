@@ -1,11 +1,11 @@
 <template>
   <view class="recipe-card" :class="{ wide }">
     <view class="thumb-wrap" @click="emit('open', card)">
-      <image v-if="photo" class="thumb" :src="photo.src" mode="aspectFit" lazy-load />
+      <image v-if="photo && !photoFailed" class="thumb" :src="photo.src" mode="aspectFit" lazy-load @error="photoFailed = true" />
       <view v-else class="thumb placeholder">
         <text class="placeholder-text">{{ card.title.slice(0, 2) }}</text>
       </view>
-      <button class="fav" :class="{ saved: favorite }" :aria-label="favorite ? '取消收藏' : '收藏这道菜'"
+      <button class="fav" :class="{ saved: favorite, pop: justSaved }" :aria-label="favorite ? '取消收藏' : '收藏这道菜'"
         @click.stop="emit('favorite', card)">{{ favorite ? '★' : '☆' }}</button>
     </view>
     <view class="body">
@@ -21,7 +21,7 @@
   </view>
 </template>
 <script setup>
-import { computed } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { recipePhoto } from '../recipe-photos'
 
 const props = defineProps({
@@ -31,9 +31,13 @@ const props = defineProps({
 })
 const emit = defineEmits(['open', 'favorite', 'add'])
 const photo = computed(() => recipePhoto(props.card.id, props.card.title))
+const photoFailed = ref(false), justSaved = ref(false)
+let popTimer = null
+watch(() => props.favorite, (next, previous) => { if (next && !previous) { justSaved.value = true; if (popTimer) clearTimeout(popTimer); popTimer = setTimeout(() => { justSaved.value = false }, 320) } })
+onUnmounted(() => { if (popTimer) clearTimeout(popTimer) })
 </script>
 <style scoped>
-.recipe-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:#fffcf6;border:1px solid #e3e2d3;border-radius:20rpx;break-inside:avoid}
+.recipe-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:#fffcf6;border:1px solid #e3e2d3;border-radius:20rpx;break-inside:avoid;animation:card-enter 240ms ease-out;transition:transform 180ms ease,box-shadow 180ms ease}.recipe-card:active{transform:scale(.985)}
 .recipe-card.wide{flex-direction:row}
 .thumb-wrap{position:relative;flex:none}
 .thumb{display:block;width:100%;height:280rpx;background:#f8f0e5}
@@ -42,6 +46,8 @@ const photo = computed(() => recipePhoto(props.card.id, props.card.title))
 .placeholder-text{font-family:Georgia,'Songti SC',serif;color:#8c6c58;font-size:44rpx;font-weight:700}
 .fav{position:absolute;top:10rpx;right:10rpx;margin:0;padding:0;width:56rpx;height:56rpx;line-height:52rpx;border:0;border-radius:50%;background:rgba(255,253,246,.88);color:#8c6c58;font-size:30rpx}
 .fav.saved{color:#c98a2e}
+.fav.pop{animation:fav-pop 320ms ease-out}@keyframes fav-pop{45%{transform:scale(1.25)}100%{transform:scale(1)}}@keyframes card-enter{from{opacity:.7;transform:translateY(8rpx)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.recipe-card,.fav.pop{animation:none;transition:none}}
 .body{display:flex;flex:1;flex-direction:column;min-width:0;padding:16rpx 18rpx 18rpx}
 .title{font-size:30rpx;font-weight:650;color:#4b3a32;line-height:1.35}
 .meta{margin-top:6rpx;color:#785d4e;font-size:22rpx}

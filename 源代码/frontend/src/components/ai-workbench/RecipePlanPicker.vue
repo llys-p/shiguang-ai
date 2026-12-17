@@ -2,7 +2,7 @@
   <view class="mask" @click.self="emit('close')">
     <view class="dialog" role="dialog" aria-label="将这道菜加入饮食计划">
       <view class="heading">将这道菜加入饮食计划</view>
-      <view class="recipe">菜谱：{{ recipe.title }}</view>
+    <view class="recipe">{{ recipe.recipes?.length ? '整餐：' + recipe.recipes.map(item => item.title).join('、') : '菜谱：' + recipe.title }}</view>
       <view class="field-label">选择日期</view>
       <picker mode="date" :value="date" :start="today" @change="chooseDate">
         <view class="date-field">{{ date }}　›</view>
@@ -23,7 +23,7 @@
 </template>
 <script setup>
 import { ref } from 'vue'
-import { addBuiltinPlan } from '../../guest-plan'
+import { addBuiltinMeal, addBuiltinPlan } from '../../guest-plan'
 import { getProfile } from '../../kitchen'
 import { isPlanDate, planMeals, todayDate } from '../../meal-plan'
 
@@ -47,7 +47,9 @@ async function confirm() {
   error.value = ''
   try {
     const servings = Number.isInteger(props.recipe.servings) ? props.recipe.servings : getProfile().servings
-    const saved = await addBuiltinPlan({ recipeId: props.recipe.id, date: date.value, meal: meal.value, servings })
+    const saved = props.recipe.recipes?.length
+      ? await addBuiltinMeal({ recipes: props.recipe.recipes, date: date.value, meal: meal.value, servings })
+      : await addBuiltinPlan({ recipeId: props.recipe.id, date: date.value, meal: meal.value, servings })
     emit('added', saved)
   } catch (e) { error.value = e.message || '未能加入饮食计划。' }
   finally { saving.value = false }
