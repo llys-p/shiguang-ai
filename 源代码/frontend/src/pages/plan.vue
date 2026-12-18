@@ -125,7 +125,7 @@ import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api, getProfile, go } from '../kitchen'
 import { recipePhoto } from '../recipe-photos'
-import { removeGuestPlan, syncGuestPlans } from '../guest-plan'
+import { removeGuestPlan, syncGuestPlans, withGuestCredential } from '../guest-plan'
 import { markCooked, readHousehold, shoppingNeeds } from '../household'
 import { effectiveGoal } from '../goal-periods'
 import { rateRecipe, readActualMeals, readRecipeFeedback, recordEaten } from '../progress'
@@ -316,7 +316,7 @@ async function collectDishes(rounds) {
   const dishes = []
   const seen = new Set()
   for (let round = 0; round < rounds; round++) {
-    const list = await api('/ai/meal-suggestions', {
+    const { result: list } = await withGuestCredential(true, token => api('/ai/meal-suggestions', {
       servings: profile.servings,
       tools: profile.tools,
       avoid: profile.avoid,
@@ -327,7 +327,7 @@ async function collectDishes(rounds) {
       likedIngredients: profile.likes,
       dislikedIngredients: profile.dislikes,
       dislikedRecipeIds: feedback.value.filter((row) => row.rating === 'dislike' && row.dishId > 0).map((row) => row.dishId),
-    })
+    }, { headers: { Authorization: `Bearer ${token}` } }))
     for (const item of list || []) {
       if (seen.has(item.dish.id)) continue
       seen.add(item.dish.id)

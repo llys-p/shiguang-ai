@@ -12,6 +12,7 @@ import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -129,19 +130,30 @@ class MealSuggestions {
     private final MenuMapper db;
     private final PantryMatcher matcher;
     private final ObjectMapper json;
+    private final RecommendationPreferences recommendationPreferences;
+    private final GuestIdentity identity;
     private final String url, model, key;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
 
+    @Autowired
     MealSuggestions(MenuMapper db, PantryMatcher matcher, ObjectMapper json,
                     @Value("${kitchen.ai.url}") String url,
                     @Value("${kitchen.ai.model}") String model,
-                    @Value("${kitchen.ai.key}") String key) {
+                    @Value("${kitchen.ai.key}") String key,
+                    RecommendationPreferences recommendationPreferences, GuestIdentity identity) {
         this.db = db;
         this.matcher = matcher;
         this.json = json;
         this.url = url;
         this.model = model;
         this.key = key;
+        this.recommendationPreferences = recommendationPreferences;
+        this.identity = identity;
+    }
+
+    MealSuggestions(MenuMapper db, PantryMatcher matcher, ObjectMapper json,
+                    String url, String model, String key) {
+        this(db, matcher, json, url, model, key, null, null);
     }
 
     @GetMapping("/status")
@@ -153,7 +165,8 @@ class MealSuggestions {
     }
 
     @PostMapping("/meal-suggestions")
-    List<Suggestion> suggest(@Valid @RequestBody Input input) {
+    List<Suggestion> suggest(@Valid @RequestBody Input input,
+                             @RequestHeader(value = "Authorization", required = false) String authorization) {
         String request = Objects.toString(input.requestText(), "").strip();
         int preferredMinutes = preferredMinutes(request);
         boolean noSoup = request.contains("不想喝汤") || request.contains("不喝汤")
@@ -164,8 +177,17 @@ class MealSuggestions {
                 && input.stockGrams().values().stream().anyMatch(grams -> grams.signum() > 0);
         int servings = input.servings().intValueExact();
 
+        var scoredCandidates = scoreCandidates(input, servings, request);
+        Map<Integer, Double> weightedScores = new HashMap<>();
+        if (recommendationPreferences != null) {
+            var settings = recommendationPreferences.load(identity.optionalOwner(authorization));
+            recommendationPreferences.rank(scoredCandidates, settings,
+                    new RecommendationPreferences.Signals(input.likedIngredients(), input.dislikedIngredients(),
+                            input.recentRecipeIds(), input.goal()))
+                    .forEach(item -> weightedScores.put(item.recipe().dish().id(), item.score()));
+        }
         var candidates = new ArrayList<Candidate>();
-        for (ScoredRecipe scored : scoreCandidates(input, servings, request)) {
+        for (ScoredRecipe scored : scoredCandidates) {
             Dish dish = scored.dish();
             if (input.dislikedRecipeIds() != null && input.dislikedRecipeIds().contains(dish.id())) continue;
             if (noSoup && dish.title().contains("汤")) continue;
@@ -266,6 +288,9 @@ class MealSuggestions {
                     .thenComparingInt(Candidate::missingRequired)
                 .thenComparing(Comparator.comparingInt(Candidate::percent).reversed())
                 ;
+        if (request.isBlank() && !weightedScores.isEmpty() && !pantryFirst)
+            ranking = Comparator.comparingDouble((Candidate candidate) -> weightedScores.getOrDefault(candidate.dish().id(), 0d))
+                    .reversed().thenComparing(ranking);
         candidates.sort(ranking
                 .thenComparingInt(candidate -> candidate.substitutes().size())
                 .thenComparing(Candidate::recent)
@@ -278,7 +303,8 @@ class MealSuggestions {
         List<Candidate> pantryPool = pantryFirst ? candidates.stream()
                 .filter(candidate -> candidate.missingRequired() <= fewestMissing + 1).toList() : candidates;
         int bestPoolPreference = pantryPool.stream().mapToInt(Candidate::preference).max().orElse(0);
-        List<Candidate> relevant = pantryFirst ? pantryPool : bestPreference <= 0 ? candidates : candidates.stream()
+        List<Candidate> relevant = pantryFirst ? pantryPool : request.isBlank() && !weightedScores.isEmpty() ? candidates
+                : bestPreference <= 0 ? candidates : candidates.stream()
                 .filter(candidate -> candidate.preference() == bestPreference).toList();
         List<Candidate> modelPool = bestPoolPreference <= 0 ? pantryPool : pantryPool.stream()
                 .filter(candidate -> candidate.preference() > 0).toList();
@@ -287,6 +313,8 @@ class MealSuggestions {
                 ? relevant.stream().limit(RESULT_LIMIT).map(Candidate::fallback).toList()
                 : suggestions;
     }
+
+    List<Suggestion> suggest(Input input) { return suggest(input, null); }
 
     @PostMapping("/pantry-draft")
     ResponseEntity<PantryDraft> pantryDraft(@Valid @RequestBody Input input) {

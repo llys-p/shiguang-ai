@@ -63,4 +63,35 @@ class RecommendationPreferencesTest {
         assertNull(easy.get(0).dimensions().get("budget"));
         assertTrue(easy.get(0).unavailable().contains("budget"));
     }
+
+    @Test void mealSuggestionsUseSavedRoleWeights() throws Exception {
+        String owner = session();
+        var stock = new LinkedHashMap<Integer, Integer>();
+        menu.ingredients().forEach(item -> stock.put(item.id(), 5000));
+        var request = new LinkedHashMap<String, Object>();
+        request.put("servings", 1);
+        request.put("tools", menu.tools().stream().map(Models.Label::id).toList());
+        request.put("avoid", List.of());
+        request.put("stockGrams", stock);
+        request.put("requestText", "");
+        request.put("goal", "FITNESS");
+        request.put("recentRecipeIds", List.of());
+        var pantry = new RecommendationPreferences.Settings("custom", Map.of("taste", 0, "nutrition", 0,
+                "pantry", 100, "budget", 0, "convenience", 0, "exploration", 0), 0, null);
+        api.perform(put("/api/recommendation-preferences").header("Authorization", owner)
+                .contentType("application/json").content(json.writeValueAsString(pantry)))
+                .andExpect(status().isOk());
+        var first = api.perform(post("/api/ai/meal-suggestions").header("Authorization", owner)
+                .contentType("application/json").content(json.writeValueAsString(request)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var easy = new RecommendationPreferences.Settings("custom", Map.of("taste", 0, "nutrition", 0,
+                "pantry", 0, "budget", 0, "convenience", 100, "exploration", 0), 1, null);
+        api.perform(put("/api/recommendation-preferences").header("Authorization", owner)
+                .contentType("application/json").content(json.writeValueAsString(easy)))
+                .andExpect(status().isOk());
+        var second = api.perform(post("/api/ai/meal-suggestions").header("Authorization", owner)
+                .contentType("application/json").content(json.writeValueAsString(request)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertNotEquals(json.readTree(first).findValuesAsText("title"), json.readTree(second).findValuesAsText("title"));
+    }
 }
