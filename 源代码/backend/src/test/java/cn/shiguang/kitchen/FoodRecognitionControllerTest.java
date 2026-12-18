@@ -90,6 +90,29 @@ class FoodRecognitionControllerTest {
         }
     }
 
+    @Test void pantryPhotoKeepsUnknownWeightForUserConfirmation() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var sent = new AtomicReference<String>();
+        server.createContext("/chat", exchange -> {
+            try (exchange) {
+                sent.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                byte[] payload = json.writeValueAsBytes(Map.of("choices", List.of(Map.of("message",
+                        Map.of("content", "{\"foods\":[{\"name\":\"西兰花\",\"grams\":0,\"group\":\"VEGETABLE\",\"confidence\":0.8}],\"note\":\"请补重量\"}")))));
+                exchange.sendResponseHeaders(200, payload.length);
+                exchange.getResponseBody().write(payload);
+            }
+        });
+        server.start();
+        try {
+            var result = controller("http://127.0.0.1:" + server.getAddress().getPort() + "/chat")
+                    .recognize(new FoodRecognitionController.Request(PIXEL, null, null, "PANTRY"));
+            assertEquals(1, result.foods().size());
+            assertEquals(0, result.foods().get(0).grams());
+            assertTrue(sent.get().contains("冰箱或食材照片"));
+            assertFalse(sent.get().contains("一道菜由多种食材组成时"));
+        } finally { server.stop(0); }
+    }
+
     @Test void rejectsBadImageAndMissingModel() {
         var controller = controller("");
         var bad = assertThrows(ResponseStatusException.class,

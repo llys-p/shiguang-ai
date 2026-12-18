@@ -42,19 +42,19 @@ export function pickPhoto() {
  * 请求识别接口，返回可编辑的草案行；模型输出一律当不可信数据，
  * 名称、克数、类别都在这里先过一遍白名单。
  */
-export async function recognizePhoto(path, meal = 'dinner') {
+export async function recognizePhoto(path, meal = 'dinner', mode = 'MEAL') {
   const base64 = await fileToBase64(path)
   if (!base64) throw new Error('照片读取失败，请重试。')
   const mime = /\.png$/i.test(path) ? 'png' : 'jpeg'
   const result = await api('/food-recognition',
-    { image: 'data:image/' + mime + ';base64,' + base64, meal },
+    { image: 'data:image/' + mime + ';base64,' + base64, meal, mode },
     { timeout: 60000 })
   const foods = Array.isArray(result?.foods) ? result.foods : []
   if (!foods.length) throw new Error('没有识别出可以确认的食物，请换一张更清楚的照片。')
   return {
     foods: foods.map((item) => ({
       name: String(item.name || '').slice(0, 40),
-      grams: String(item.grams ?? ''),
+      grams: mode === 'PANTRY' && Number(item.grams) === 0 ? '' : String(item.grams ?? ''),
       group: item.group || 'OTHER',
       confidence: Number(item.confidence) || 0,
       estimated: result.estimated !== false,

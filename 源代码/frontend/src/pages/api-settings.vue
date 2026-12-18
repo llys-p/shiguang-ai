@@ -3,7 +3,7 @@
     <view class="heading">API 设置</view>
     <view class="card setup-card">
       <view class="title">DeepSeek</view>
-      <view class="meta">在自己的设备上填写 API Key，保存后去「AI智能推荐」提问即可使用。</view>
+      <view class="meta">填写 API Key 后，可使用 AI 对话、冰箱拍照识别和饮食照片识别。</view>
       <view class="status">{{ saved ? '已在本机填写 Key' : '尚未填写 Key' }}</view>
       <input v-model="draft" class="key-input" type="password" password
         placeholder="粘贴以 sk- 开头的 API Key" maxlength="200" autocomplete="off" />
@@ -12,7 +12,7 @@
       <view v-if="notice" class="message">{{ notice }}</view>
       <view v-if="error" class="message">{{ error }}</view>
     </view>
-    <view class="meta">Key 保存在当前设备。提问时会经食光服务发送给 DeepSeek，首次提问可验证是否可用。请使用可信网络，并妥善保管 Key。</view>
+    <view class="meta">Key 只保存在当前浏览器或小程序中；换浏览器或设备需要重新填写。AI 请求会经食光服务发送给 DeepSeek。请妥善保管 Key。</view>
     <button class="secondary" @click="go('ai-workbench')">去 AI 智能推荐</button>
   </view>
 </template>
@@ -36,7 +36,7 @@ function save() {
     saveAiKey(draft.value)
     draft.value = ''
     saved.value = true
-    notice.value = '已保存。现在可以去 AI 智能推荐提问。'
+    notice.value = '已保存。现在可以对话，也可以在冰箱或饮食记录里拍照识别。'
   } catch (e) { error.value = e.message }
 }
 function remove() {
