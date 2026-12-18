@@ -42,7 +42,7 @@
         <button class="secondary" :disabled="recognizing" @click="pickPhoto">
           {{ recognizing ? '正在识别照片…' : '拍照识别食物（AI 草案）' }}
         </button>
-        <view v-if="recognizeError" class="message">{{ recognizeError }}</view>
+        <view v-if="recognizeError" class="message">{{ recognizeError }}<button v-if="photoSetupNeeded" class="small" @click="go('api-settings')">去连接 AI</button></view>
         <view v-if="draftFoods.length" class="card draft-card">
           <view class="section draft-title">识别结果草案</view>
           <view class="meta">照片识别的份量为估算值，请核对食物、重量和餐次。</view>
@@ -181,7 +181,7 @@ const tab = ref('food')
 const data = ref({ goal: null, days: {} })
 const error = ref(''), adviceError = ref(''), advice = ref(null), busy = ref(false)
 const foodOpen = ref(false), bodyOpen = ref(false)
-const recognizing = ref(false), recognizeError = ref(''), draftFoods = ref([]), draftMeal = ref('dinner')
+const recognizing = ref(false), recognizeError = ref(''), draftFoods = ref([]), draftMeal = ref('dinner'), photoSetupNeeded = ref(false)
 const pantryBusy = ref(false)
 const food = ref({ meal: 'dinner', group: 'STAPLE', name: '', grams: '' })
 const body = ref({ weight: '', waistCm: '', bodyFatPercent: '', steps: '', activityMinutes: '', activityKcal: '', strengthSets: '', trainingPerformance: '', trainingCompleted: false, trainingKind: 'UNRECORDED', condition: 'UNRECORDED', notes: '' })
@@ -238,6 +238,15 @@ function toggleComplete() {
 async function pickPhoto() {
   if (recognizing.value) return
   recognizeError.value = ''
+  photoSetupNeeded.value = false
+  try {
+    const status = await api('/ai/status')
+    if (!status?.configured) {
+      recognizeError.value = '拍照识别需要先连接 AI；也可以手动记录食物。'
+      photoSetupNeeded.value = true
+      return
+    }
+  } catch (e) { recognizeError.value = e.message || '暂时无法检查 AI 连接'; return }
   const path = await choosePhoto()
   if (!path) return
   recognizing.value = true

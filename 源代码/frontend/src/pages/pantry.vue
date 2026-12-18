@@ -31,10 +31,10 @@
         <button class="secondary photo-trigger" :disabled="photoBusy" @click="pickPhotoForPantry">
           {{ photoBusy ? '正在识别照片…' : '拍照添加食材（AI 草案）' }}
         </button>
-        <view v-if="photoError" class="message">{{ photoError }}</view>
+        <view v-if="photoError" class="message">{{ photoError }}<button v-if="photoSetupNeeded" class="small" @click="go('api-settings')">去连接 AI</button></view>
         <view v-if="photoDraft.length" class="card photo-draft">
           <view class="section first">识别到的食材</view>
-          <view class="meta">请核对食材和重量。新食材会自动保存到自定义分类。</view>
+          <view class="meta">请核对食材和重量；照片看不出重量时，请先填写。新食材会存到自定义分类。</view>
           <view v-for="(item, index) in photoDraft" :key="index" class="photo-row">
             <input :value="item.name" class="field photo-name" maxlength="40" placeholder="食材名称"
               @input="updatePhotoRow(index, 'name', $event)" />
@@ -260,7 +260,7 @@ function addCustom() {
     toast('已放进冰箱：' + name)
   } catch (e) { error.value = e.message }
 }
-const photoBusy = ref(false), photoDraft = ref([]), photoError = ref('')
+const photoBusy = ref(false), photoDraft = ref([]), photoError = ref(''), photoSetupNeeded = ref(false)
 
 function updatePhotoRow(index, field, event) {
   const row = photoDraft.value[index]
@@ -277,11 +277,20 @@ function matchLabel(name) {
 async function pickPhotoForPantry() {
   if (photoBusy.value) return
   photoError.value = ''
+  photoSetupNeeded.value = false
+  try {
+    const status = await api('/ai/status')
+    if (!status?.configured) {
+      photoError.value = '拍照识别需要先连接 AI；也可以继续手动添加食材。'
+      photoSetupNeeded.value = true
+      return
+    }
+  } catch (e) { photoError.value = e.message || '暂时无法检查 AI 连接'; return }
   const path = await choosePhoto()
   if (!path) return
   photoBusy.value = true
   try {
-    const result = await recognizePhoto(path, 'lunch')
+    const result = await recognizePhoto(path, 'lunch', 'PANTRY')
     photoDraft.value = result.foods
   } catch (e) {
     photoDraft.value = []

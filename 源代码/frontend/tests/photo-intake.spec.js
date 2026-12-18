@@ -14,6 +14,8 @@ const fakeRecognition = {
 }
 
 async function mockRecognition(page) {
+  await page.route('**/api/ai/status', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ configured: true, provider: 'DeepSeek' }) }))
   await page.route('**/api/food-recognition', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fakeRecognition) }))
 }
@@ -35,14 +37,26 @@ async function readHousehold(page) {
   })
 }
 
+test('未连接视觉 AI 时提示去设置，不打开相机', async ({ page }) => {
+  await page.route('**/api/ai/status', route => route.fulfill({ json: { configured: false, provider: '规则推荐' } }))
+  await page.goto('/index.html#/pages/pantry')
+  await page.getByText('拍照添加食材（AI 草案）', { exact: true }).click()
+  await expect(page.getByText('拍照识别需要先连接 AI；也可以继续手动添加食材。')).toBeVisible()
+  await page.getByText('去连接 AI', { exact: true }).click()
+  await expect(page.getByText('API 设置', { exact: true }).first()).toBeVisible()
+})
+
 test('冰箱页拍照识别 → 核对草案 → 放进冰箱，目录外食材按自定义保存', async ({ page }) => {
   const errors = []
+  const modes = []
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('request', (request) => { if (request.url().endsWith('/api/food-recognition')) modes.push(request.postDataJSON()?.mode) })
   await mockRecognition(page)
   await page.goto('/index.html#/pages/pantry')
   await choosePhoto(page, '拍照添加食材（AI 草案）')
 
   await expect(page.getByText('识别到的食材', { exact: true })).toBeVisible()
+  expect(modes).toEqual(['PANTRY'])
   await expect(page.locator('.photo-name input').first()).toHaveValue('番茄')
   await expect(page.locator('.photo-name input').nth(1)).toHaveValue('牛肝菌')
   await expect(page.locator('.photo-match').first()).toContainText('目录')

@@ -23,11 +23,13 @@ export function api(path, data, options = {}) {
       success: (r) => {
         if (r.statusCode >= 200 && r.statusCode < 300) resolve(r.data)
         else {
-          const error = new Error(r.statusCode === 422
+          const photoMessage = path === '/food-recognition' && typeof r.data?.message === 'string'
+            ? r.data.message.slice(0, 100) : ''
+          const error = new Error(photoMessage || (r.statusCode === 422
             ? '这项食材暂时没有符合当前忌口的替换方案。'
             : r.statusCode === 409 ? '这道菜已经安排在所选餐次。'
               : r.statusCode === 401 ? '计划身份已失效，请重新打开当前角色。'
-                : '请求未完成，请检查选择后重试。')
+                : '请求未完成，请检查选择后重试。'))
           error.statusCode = r.statusCode
           reject(error)
         }
