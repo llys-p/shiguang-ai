@@ -74,6 +74,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api, getProfile, go, library, saveAuthoredRecipe, selection } from '../kitchen'
+import { withGuestCredential } from '../guest-plan'
 import { ingredientNameKey, readHousehold, stockForIngredient } from '../household'
 import { effectiveGoal } from '../goal-periods'
 import { getPlanEntries, isPlanDate, planMeals, todayDate } from '../meal-plan'
@@ -161,7 +162,8 @@ async function recommend() {
   try {
     refresh()
     if (error.value) throw new Error(error.value)
-    const builtIn = await api('/ai/meal-suggestions', requestBody())
+    const { result: builtIn } = await withGuestCredential(true, token =>
+      api('/ai/meal-suggestions', requestBody(), { headers: { Authorization: `Bearer ${token}` } }))
     matches.value = mergeAuthored(builtIn, requestText.value.trim(), readHousehold())
     searched.value = true
   } catch (e) { recommendError.value = e.message }
