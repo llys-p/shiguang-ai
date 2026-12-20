@@ -33,19 +33,20 @@ const emit = defineEmits(['open', 'favorite', 'add'])
 const photo = computed(() => recipePhoto(props.card.id, props.card.title))
 const photoFailed = ref(false), justSaved = ref(false)
 let popTimer = null
+watch(() => props.card.id, () => { photoFailed.value = false })
 watch(() => props.favorite, (next, previous) => { if (next && !previous) { justSaved.value = true; if (popTimer) clearTimeout(popTimer); popTimer = setTimeout(() => { justSaved.value = false }, 320) } })
 onUnmounted(() => { if (popTimer) clearTimeout(popTimer) })
 </script>
 <style scoped>
-.recipe-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:#fffcf6;border:1px solid #e3e2d3;border-radius:20rpx;break-inside:avoid;animation:card-enter 240ms ease-out;transition:transform 180ms ease,box-shadow 180ms ease}.recipe-card:active{transform:scale(.985)}
+.recipe-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:white;box-shadow:0 6rpx 22rpx #7b3a1412;border-radius:26rpx;break-inside:avoid;animation:card-enter 240ms ease-out;transition:transform 180ms ease,box-shadow 180ms ease}.recipe-card:active{transform:scale(.985)}
 .recipe-card.wide{flex-direction:row}
 .thumb-wrap{position:relative;flex:none}
-.thumb{display:block;width:100%;height:280rpx;background:#f8f0e5}
+.thumb{display:block;width:100%;height:332rpx;background:#f8f0e5}
 .recipe-card.wide .thumb{width:210rpx;height:100%;min-height:190rpx}
 .placeholder{display:grid;place-items:center;background:linear-gradient(135deg,#fbf2e8,#f2e5d5)}
 .placeholder-text{font-family:Georgia,'Songti SC',serif;color:#8c6c58;font-size:44rpx;font-weight:700}
 .fav{position:absolute;top:10rpx;right:10rpx;margin:0;padding:0;width:56rpx;height:56rpx;line-height:52rpx;border:0;border-radius:50%;background:rgba(255,253,246,.88);color:#8c6c58;font-size:30rpx}
-.fav.saved{color:#c98a2e}
+.fav.saved{color:#ec591c}
 .fav.pop{animation:fav-pop 320ms ease-out}@keyframes fav-pop{45%{transform:scale(1.25)}100%{transform:scale(1)}}@keyframes card-enter{from{opacity:.7;transform:translateY(8rpx)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.recipe-card,.fav.pop{animation:none;transition:none}}
 .body{display:flex;flex:1;flex-direction:column;min-width:0;padding:16rpx 18rpx 18rpx}
@@ -56,5 +57,5 @@ onUnmounted(() => { if (popTimer) clearTimeout(popTimer) })
 .actions{display:flex;gap:10rpx;margin-top:auto;padding-top:12rpx}
 .actions .small{flex:1;margin:0;padding:10rpx 8rpx;border-radius:12rpx;font-size:23rpx;line-height:1.3}
 .ghost{background:#fbf2e8;color:#785d4e}
-.solid{background:#aa5835;color:#fff}
+.solid{background:#dd5025;color:#fff}
 </style>
