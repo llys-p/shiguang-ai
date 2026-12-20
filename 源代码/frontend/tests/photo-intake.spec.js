@@ -1,7 +1,8 @@
 const { test, expect } = require('@playwright/test')
+const path = require('path')
 
-// 1×1 的 JPEG，只为触发选图流程；识别接口在用例里被 mock，不消耗真实模型额度
-const TINY_JPEG = '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AmwA//9k='
+// 使用仓库内的真实 PNG 验证浏览器能完成图片解码；识别接口由用例替代。
+const PHOTO_FIXTURE = path.join(__dirname, '../src/static/tab-icons/today-normal.png')
 
 const fakeRecognition = {
   foods: [
@@ -25,7 +26,7 @@ async function choosePhoto(page, trigger) {
     page.waitForEvent('filechooser', { timeout: 15000 }),
     page.getByText(trigger, { exact: true }).click(),
   ])
-  await chooser.setFiles({ name: 'food.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(TINY_JPEG, 'base64') })
+  await chooser.setFiles(PHOTO_FIXTURE)
 }
 
 async function readHousehold(page) {
@@ -44,6 +45,21 @@ test('未连接视觉 AI 时提示去设置，不打开相机', async ({ page })
   await expect(page.getByText('拍照识别需要先连接 AI；也可以继续手动添加食材。')).toBeVisible()
   await page.getByText('去连接 AI', { exact: true }).click()
   await expect(page.getByText('API 设置', { exact: true }).first()).toBeVisible()
+})
+
+test('视觉服务超时后自动缩小照片重试一次', async ({ page }) => {
+  let calls = 0
+  await page.route('**/api/ai/status', route => route.fulfill({ json: { configured: true } }))
+  await page.route('**/api/food-recognition', route => {
+    calls++
+    return route.fulfill(calls === 1
+      ? { status: 502, json: { message: '视觉服务响应超时，请换较小的照片重试' } }
+      : { json: fakeRecognition })
+  })
+  await page.goto('/index.html#/pages/pantry')
+  await choosePhoto(page, '拍照添加食材（AI 草案）')
+  await expect(page.getByText('识别到的食材', { exact: true })).toBeVisible()
+  expect(calls).toBe(2)
 })
 
 test('冰箱页拍照识别 → 核对草案 → 放进冰箱，目录外食材按自定义保存', async ({ page }) => {
@@ -79,7 +95,7 @@ test('AI 对话里识别照片并确认入库，识别食材可继续用于提�
   await page.goto('/index.html#/pages/ai-workbench')
   const chooser = page.waitForEvent('filechooser')
   await page.locator('.photo-button').click()
-  await (await chooser).setFiles({ name: 'fridge.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(TINY_JPEG, 'base64') })
+  await (await chooser).setFiles(PHOTO_FIXTURE)
   await expect(page.getByText('照片里识别到：番茄、牛肝菌。请核对食材和重量。').first()).toBeVisible()
   expect(await readHousehold(page)).toBeNull()
   await page.getByText('确认放进冰箱', { exact: true }).click()

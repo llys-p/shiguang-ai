@@ -138,7 +138,7 @@ class FoodRecognitionController {
                     Map.of("role", "system", "content", "PANTRY".equals(request.mode()) ? PANTRY_INSTRUCTION : INSTRUCTION),
                     Map.of("role", "user", "content", content)));
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(connection.url()))
-                    .timeout(Duration.ofSeconds(45))
+                    .timeout(Duration.ofSeconds(120))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8));
             if (!connection.key().isBlank()) builder.header("Authorization", "Bearer " + connection.key());
