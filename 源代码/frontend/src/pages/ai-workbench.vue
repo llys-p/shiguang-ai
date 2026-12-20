@@ -27,7 +27,7 @@
       <view v-for="message in messages" :id="message.id" :key="message.id" class="message-row" :class="[message.role, { 'with-recipes': hasRecipeGrid(message) }]">
         <view v-if="message.role === 'assistant'" class="avatar assistant-avatar">✦</view>
         <view class="bubble-wrap"><view v-if="message.role === 'assistant'" class="assistant-byline"><text>食光助手</text><text v-if="message.source" class="source" :class="message.source === 'AI' ? 'ai' : 'rule'">{{ message.source === 'AI' ? 'AI 建议' : '规则建议' }}</text></view>
-          <view class="bubble" :class="message.role"><textarea v-if="message.role === 'user' && editingId === message.id" v-model="editingText" class="edit-input" :maxlength="500" :auto-height="true" /><text v-else-if="message.role === 'user'">{{ message.content }}</text><BlockRenderer v-else :blocks="message.blocks" @confirm="confirmAction" @cancel="dismissProfileChange" @recipe-select="selectRecipe" @recipe-combo-select="selectCombo" @recipe-draft-open="openRecipeDraft" @recipe-draft-select="selectRecipeDraft" /></view>
+          <view class="bubble" :class="message.role"><textarea v-if="message.role === 'user' && editingId === message.id" v-model="editingText" class="edit-input" :maxlength="500" :auto-height="true" /><text v-else-if="message.role === 'user'">{{ message.content }}</text><template v-else><BlockRenderer :blocks="message.blocks" @confirm="confirmAction" @cancel="dismissProfileChange" @recipe-select="selectRecipe" @recipe-combo-select="selectCombo" @recipe-draft-open="openRecipeDraft" @recipe-draft-select="selectRecipeDraft" /><view v-if="message.photoFoods?.length" class="photo-foods"><view v-if="!message.photoApplied" v-for="(food, index) in message.photoFoods" :key="index" class="photo-food"><input v-model="food.name" maxlength="40" placeholder="食材名" /><input v-model="food.grams" type="number" placeholder="克数" /><text>克</text></view><button v-if="!message.photoApplied" class="photo-apply" @click="applyChatPhoto(message)">确认放进冰箱</button><button class="photo-ask" @click="askFromPhoto(message)">用这些食材推荐一餐</button></view></template></view>
           <view class="message-tools"><template v-if="message.role === 'user'"><button v-if="editingId === message.id" class="message-tool" :disabled="sending" @click="saveEdit(message)">重新生成</button><button v-if="editingId === message.id" class="message-tool" @click="cancelEdit">取消</button><button v-else class="message-tool" :disabled="sending" @click="beginEdit(message)">编辑</button></template><template v-else><button class="message-tool" :disabled="sending" @click="regenerate(message)">重新生成</button><button class="message-tool" :disabled="sending" @click="branchFrom(message)">分支</button></template></view>
           <view v-if="message.error" class="message-error">{{ message.error }}</view>
         </view>
@@ -37,7 +37,7 @@
       <view id="conversation-end" class="end-spacer" />
     </scroll-view>
 
-    <view v-show="!localMode" class="composer"><view class="quick"><button v-for="prompt in quickPrompts" :key="prompt" class="quick-item" :disabled="sending" @click="send(prompt)">{{ prompt }}</button></view><view class="input-row"><textarea v-model="draft" class="input" :maxlength="500" :auto-height="true" :disabled="sending" placeholder="例如：用冰箱食材安排一顿高蛋白晚餐" confirm-type="send" @confirm="sendDraft" /><button class="send" :disabled="sending || !draft.trim()" @click="sendDraft">{{ sending ? '…' : '发送' }}</button></view></view>
+    <view v-show="!localMode" class="composer"><view class="quick"><button v-for="prompt in quickPrompts" :key="prompt" class="quick-item" :disabled="sending" @click="send(prompt)">{{ prompt }}</button></view><view v-if="photoError" class="notice error">{{ photoError }}<button v-if="photoNeedsSetup" class="small" @click="go('api-settings')">去连接 AI</button></view><view class="input-row"><button class="photo-button" :disabled="sending || photoBusy" aria-label="发送食材照片" @click="sendPhoto">{{ photoBusy ? '…' : '📷' }}</button><textarea v-model="draft" class="input" :maxlength="500" :auto-height="true" :disabled="sending || photoBusy" placeholder="例如：用冰箱食材安排一顿高蛋白晚餐" confirm-type="send" @confirm="sendDraft" /><button class="send" :disabled="sending || photoBusy || !draft.trim()" @click="sendDraft">{{ sending ? '…' : '发送' }}</button></view></view>
 
     <view v-if="!localMode && historyOpen" class="history-mask" @click.self="historyOpen = false"><view class="history-panel"><view class="history-head"><view><text class="history-title">对话历史</text><text class="history-sub">仅保存在当前角色的设备上</text></view><button class="close" @click="historyOpen = false">×</button></view><view v-if="conversations.length" class="history-list"><view v-for="item in conversations" :key="item.id" class="history-item" :class="{ active: item.id === conversationId }"><button class="history-open" @click="openConversation(item.id)"><view class="history-name">{{ item.title }}</view><view class="history-date">{{ formatTime(item.updatedAt) }}</view></button><button class="history-delete" @click="removeConversation(item.id)">删除</button></view></view><view v-else class="no-history">还没有历史对话。</view><button class="new-history" @click="newConversation">开始新对话</button></view></view>
     <RecipePlanPicker v-if="selectedRecipe" :recipe="selectedRecipe" @close="selectedRecipe = null" @added="recipeAdded" />
@@ -70,6 +70,8 @@ import { removeGuestPlan, persistLocalBuiltinPlan, withGuestCredential } from '.
 import { rememberFromText } from '../ai-memory'
 import { temporaryRecommendation, previewRecommendationPreference } from '../recommendation-preferences'
 import { recentViews } from '../plaza'
+import { pickPhoto, recognizePhoto } from '../photo-intake'
+import { addPantryGrams } from '../household'
 
 
 function hasRecipeGrid(message) { return message.role === 'assistant' && message.blocks?.some(block => ['recipe_recommendation', 'meal_combo', 'recipe_comparison'].includes(block.type) && block.recipes?.length > 1) }
@@ -78,6 +80,7 @@ const draft = ref(''), sending = ref(false), historyOpen = ref(false), loadError
 const localMode = ref(false), localRecipes = ref([]), localLoading = ref(false), localError = ref(''), selectedRecipe = ref(null)
 const privacyOpen = ref(false)
 const pendingRecipeQuery = ref(''), draftBusy = ref(false)
+const photoBusy = ref(false), photoError = ref(''), photoNeedsSetup = ref(false)
 
 const quickPrompts = ['安排明天三餐', '安排未来七天饮食计划', '推荐高蛋白晚餐', '优先用冰箱食材', '看看我今天吃得如何']
 const conversation = computed(() => conversations.value.find(item => item.id === conversationId.value))
@@ -217,6 +220,41 @@ async function send(message, { appendUser = true } = {}) {
   finally { sending.value = false; scrollEnd() }
 }
 function sendDraft() { send(draft.value) }
+async function sendPhoto() {
+  if (sending.value || photoBusy.value) return
+  photoError.value = ''; photoNeedsSetup.value = false
+  try {
+    const status = await api('/ai/status')
+    if (!status?.configured) { photoError.value = '拍照识别需要先连接 AI。'; photoNeedsSetup.value = true; return }
+    const path = await pickPhoto(); if (!path) return
+    photoBusy.value = true
+    const requestConversationId = conversationId.value, requestRoleId = role.value.id
+    const result = await recognizePhoto(path, 'lunch', 'PANTRY')
+    if (requestConversationId !== conversationId.value || requestRoleId !== currentRole().id) return
+    if (messages.value.length > 77) throw new Error('当前对话已满，请新建对话后再发送照片。')
+    const names = result.foods.map(food => food.name).join('、')
+    messages.value = [...messages.value,
+      { id: makeId('user'), role: 'user', content: '请看看这张冰箱食材照片。', createdAt: new Date().toISOString() },
+      { id: makeId('assistant'), role: 'assistant', source: 'AI', content: `照片里识别到：${names}。请核对食材和重量。`, blocks: [{ type: 'text', content: `照片里识别到：${names}。请核对食材和重量。` }], photoFoods: result.foods, createdAt: new Date().toISOString() }]
+    updateConversation(); scrollEnd()
+  } catch (error) { photoError.value = error?.message || '照片识别失败，请重试。' }
+  finally { photoBusy.value = false }
+}
+async function applyChatPhoto(message) {
+  try {
+    if (!message.photoFoods?.length) return
+    const items = message.photoFoods.map(food => ({ name: food.name, grams: food.grams === '' ? 0 : Number(food.grams) }))
+    const catalog = await api('/catalog')
+    addPantryGrams(items, catalog.ingredients)
+    message.photoApplied = true
+    message.blocks = [{ type: 'text', content: '已放进冰箱：' + items.map(item => item.name).join('、') }]
+    updateConversation(); toast('已放进冰箱')
+  } catch (error) { photoError.value = error?.message || '入库失败，请核对克数。' }
+}
+function askFromPhoto(message) {
+  const names = message.photoFoods?.map(food => food.name).filter(Boolean) || []
+  if (names.length) send('请根据刚才照片里的' + names.join('、') + '，结合我的目标和库存推荐一餐，并说明理由。')
+}
 function beginEdit(message) { editingId.value = message.id; editingText.value = message.content }
 function cancelEdit() { editingId.value = ''; editingText.value = '' }
 async function saveEdit(message) {
@@ -383,6 +421,7 @@ onShow(() => { load(); if (localMode.value) loadLocal(); consumeHandoff() })
 .top-identity { display: flex; align-items: center; min-width: 0; gap: 12rpx }
 .back { flex: none; width: 54rpx; height: 54rpx; margin: 0; padding: 0; border: 0; background: transparent; color: #aa5835; font-size: 54rpx; line-height: 48rpx }
 .workbench { height: calc(100vh - 50px); min-height: 0 }
+.photo-foods{margin-top:14rpx}.photo-food{display:flex;align-items:center;gap:8rpx;margin:8rpx 0}.photo-food input{min-width:0;flex:2;padding:8rpx;border:1px solid #dfd2c1;border-radius:8rpx;background:#fff}.photo-food input[type=number]{flex:1}.photo-food text{font-size:21rpx}.photo-apply,.photo-ask{margin-top:10rpx;padding:8rpx;border-radius:12rpx;background:#e4efdf;color:#396744;font-size:22rpx}.photo-button{flex:none;margin:0;padding:0 10rpx;background:#f0e4d3;font-size:28rpx}
 .mode-tabs { display: flex; gap: 8rpx; margin: 14rpx 34rpx 0; padding: 5rpx; border-radius: 18rpx; background: #f2e5d5 }
 .mode-tabs button { min-width: 0; flex: 1; margin: 0; padding: 10rpx 4rpx; border-radius: 14rpx; background: transparent; color: #785d4e; font-size: 25rpx }
 .mode-tabs button.active { background: #fffcf6; color: #4b3a32; font-weight: 700; box-shadow: 0 3rpx 12rpx rgba(43,73,45,.09) }
