@@ -74,6 +74,22 @@ test('冰箱页拍照识别 → 核对草案 → 放进冰箱，目录外食材�
   expect(errors).toEqual([])
 })
 
+test('AI 对话里识别照片并确认入库，识别食材可继续用于提问', async ({ page }) => {
+  await mockRecognition(page)
+  await page.goto('/index.html#/pages/ai-workbench')
+  const chooser = page.waitForEvent('filechooser')
+  await page.locator('.photo-button').click()
+  await (await chooser).setFiles({ name: 'fridge.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(TINY_JPEG, 'base64') })
+  await expect(page.getByText('照片里识别到：番茄、牛肝菌。请核对食材和重量。').first()).toBeVisible()
+  expect(await readHousehold(page)).toBeNull()
+  await page.getByText('确认放进冰箱', { exact: true }).click()
+  await expect(page.getByText('已放进冰箱：番茄、牛肝菌')).toBeVisible()
+  const household = await readHousehold(page)
+  expect((household.custom || []).some(item => item.name === '牛肝菌')).toBe(true)
+  await page.getByText('用这些食材推荐一餐', { exact: true }).click()
+  await expect(page.getByText(/请根据刚才照片里的番茄、牛肝菌/)).toBeVisible()
+})
+
 test('记录页同一份草案也能直接补进冰箱，且不写饮食记录', async ({ page }) => {
   await mockRecognition(page)
   await page.goto('/index.html#/pages/record?date=2026-12-09&tab=food')
