@@ -1,7 +1,7 @@
 <template>
   <view class="workbench">
     <view class="topbar">
-      <view class="top-identity"><view><view class="brand"><text class="brand-spark">✦</text> 食光 AI</view><button class="role-line" @click="go('roles')">正在陪伴 {{ role.avatar }} {{ role.name }} · 切换角色</button></view></view>
+      <view class="top-identity"><button class="back" aria-label="返回" @click="returnToSource">‹</button><view class="identity-copy"><view class="brand"><text class="brand-spark">✦</text> 食光 AI</view><button class="role-line" @click="go('roles')">正在陪伴 {{ role.avatar }} {{ role.name }} · 切换角色</button></view></view>
       <view class="top-actions"><button class="history-trigger" @click="go('recommendation-preferences')">推荐偏好</button><button class="round" aria-label="新建对话" @click="newConversation">＋</button><button class="history-trigger" @click="historyOpen = true">历史</button></view>
     </view>
 
@@ -18,7 +18,7 @@
       <button class="local-adjust" @click="go('select?pantry=1')">调整食材、人数和口味　›</button>
       <view v-if="localLoading" class="notice">正在匹配本地菜谱…</view>
       <view v-else-if="localError" class="notice error">{{ localError }}<button class="small" @click="loadLocal">重试</button></view>
-      <RecipeRecommendations v-else-if="localRecipes.length" :block="{ recipes: localRecipes }" @select="selectRecipe" />
+      <RecipeRecommendations v-else-if="localRecipes.length" grid :block="{ recipes: localRecipes }" @select="selectRecipe" />
       <view v-else class="notice">先往冰箱加点食材，或手动选几样。</view>
     </scroll-view>
 
@@ -364,6 +364,11 @@ async function selectRecipeDraft(draft) {
 function selectRecipe(recipe) { if (Number.isInteger(recipe?.id) && recipe.id > 0) selectedRecipe.value = recipe }
 function selectCombo(recipes) { if (Array.isArray(recipes) && recipes.length > 1) selectedRecipe.value = { title: '整餐搭配', recipes, servings: getProfile().servings } }
 function recipeAdded() { selectedRecipe.value = null; toast('已加入饮食计划；可到计划页查看') }
+function returnToSource() {
+  if (getCurrentPages().length > 1) {
+    uni.navigateBack({ delta: 1, fail: () => go('home') })
+  } else go('home')
+}
 function showLocal() { localMode.value = true; loadLocal() }
 async function loadLocal() {
   if (localLoading.value) return
@@ -419,13 +424,19 @@ onShow(() => { load(); if (localMode.value) loadLocal(); consumeHandoff() })
 .bubble { overflow-wrap: anywhere }
 .topbar { padding-top: calc(26rpx + env(safe-area-inset-top)) }
 .top-identity { display: flex; align-items: center; min-width: 0; gap: 12rpx }
-.back { flex: none; width: 54rpx; height: 54rpx; margin: 0; padding: 0; border: 0; background: transparent; color: #aa5835; font-size: 54rpx; line-height: 48rpx }
+.topbar { padding-left: 20rpx; padding-right: 20rpx }
+.top-actions { flex: none }
+.identity-copy { min-width: 0 }
+.identity-copy .role-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100% }
+.back { flex: none; width: 68rpx; height: 68rpx; margin: 0; padding: 0; border-radius: 50%; background: #f4e5d5; color: #86472c; font-size: 58rpx; line-height: 60rpx }
+.back:active { background: #ebd4bd }
+.back::after { border: 0 }
 .workbench { height: calc(100vh - 50px); min-height: 0 }
 .photo-foods{margin-top:14rpx}.photo-food{display:flex;align-items:center;gap:8rpx;margin:8rpx 0}.photo-food input{min-width:0;flex:2;padding:8rpx;border:1px solid #dfd2c1;border-radius:8rpx;background:#fff}.photo-food input[type=number]{flex:1}.photo-food text{font-size:21rpx}.photo-apply,.photo-ask{margin-top:10rpx;padding:8rpx;border-radius:12rpx;background:#e4efdf;color:#396744;font-size:22rpx}.photo-button{flex:none;margin:0;padding:0 10rpx;background:#f0e4d3;font-size:28rpx}
 .mode-tabs { display: flex; gap: 8rpx; margin: 14rpx 34rpx 0; padding: 5rpx; border-radius: 18rpx; background: #f2e5d5 }
 .mode-tabs button { min-width: 0; flex: 1; margin: 0; padding: 10rpx 4rpx; border-radius: 14rpx; background: transparent; color: #785d4e; font-size: 25rpx }
 .mode-tabs button.active { background: #fffcf6; color: #4b3a32; font-weight: 700; box-shadow: 0 3rpx 12rpx rgba(43,73,45,.09) }
-.local-panel { flex: 1; min-height: 0; box-sizing: border-box; padding: 24rpx 34rpx }
+.local-panel { height: 0; flex: 1; min-height: 0; box-sizing: border-box; padding: 24rpx 24rpx 0 }
 .local-heading { font-size: 33rpx; font-weight: 700; color: #4b3a32 }
 .local-copy { margin: 10rpx 0 18rpx; color: #785d4e; font-size: 24rpx; line-height: 1.6 }
 .local-adjust { margin: 0 0 18rpx; padding: 15rpx; border-radius: 14rpx; background: #aa5835; color: white; font-size: 26rpx }

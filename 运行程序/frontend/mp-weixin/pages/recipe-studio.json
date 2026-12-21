@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "菜谱共创",
+  "usingComponents": {
+    "recipe-plan-picker": "../components/ai-workbench/RecipePlanPicker"
+  }
+}

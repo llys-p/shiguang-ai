@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "饮食目标",
-  "usingComponents": {}
+  "usingComponents": {
+    "goal-cards": "../components/GoalCards"
+  }
 }

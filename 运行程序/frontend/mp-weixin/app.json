@@ -1,12 +1,16 @@
 {
   "pages": [
     "pages/home",
+    "pages/creator-cookbook",
+    "pages/lesson",
+    "pages/lesson-import",
     "pages/select",
     "pages/results",
     "pages/detail",
     "pages/library",
     "pages/profile",
     "pages/plan",
+    "pages/recipe-studio",
     "pages/banquet",
     "pages/plaza",
     "pages/personal",
@@ -15,12 +19,14 @@
     "pages/pantry",
     "pages/ai-meal",
     "pages/ai-workbench",
+    "pages/recommendation-preferences",
     "pages/recipe-editor",
     "pages/record",
     "pages/goal",
     "pages/roles",
     "pages/settings",
-    "pages/api-settings"
+    "pages/api-settings",
+    "pages/ai-memory"
   ],
   "window": {
     "navigationBarBackgroundColor": "#fff6e9",

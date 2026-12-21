@@ -197,6 +197,7 @@
         <!-- #endif -->
         <button class="small" @click="copyTutorial">复制教程链接</button>
       </view>
+      <CreatorRecipes v-if="!isSnapshot" :dish="detail.dish" />
       <view v-if="videoLink" class="card">
         <view class="title">同名菜视频参考</view>
         <view class="copy">{{ videoTutorial.title }} · {{ videoTutorial.author }}</view>
@@ -248,6 +249,7 @@
   </view>
 </template>
 <script setup>
+import CreatorRecipes from '../components/CreatorRecipes.vue'
 import { ref, computed } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import PlanRecipe from '../components/PlanRecipe.vue'

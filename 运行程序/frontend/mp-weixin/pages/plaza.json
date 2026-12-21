@@ -2,6 +2,7 @@
   "navigationBarTitleText": "美食广场",
   "usingComponents": {
     "mp-primary-nav": "../components/MpPrimaryNav",
+    "global-ai-assistant": "../components/GlobalAiAssistant",
     "plaza-recipe-card": "../components/PlazaRecipeCard",
     "recipe-plan-picker": "../components/ai-workbench/RecipePlanPicker"
   }

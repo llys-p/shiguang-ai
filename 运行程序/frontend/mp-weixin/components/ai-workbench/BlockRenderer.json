@@ -5,6 +5,7 @@
     "profile-snapshot": "./ProfileSnapshot",
     "nutrition-summary": "./NutritionSummary",
     "recipe-recommendations": "./RecipeRecommendations",
+    "recipe-collection": "./RecipeCollection",
     "meal-plan-preview": "./MealPlanPreview",
     "shopping-list": "./ShoppingList",
     "inventory-preview": "./InventoryPreview",
@@ -12,6 +13,11 @@
     "goal-preview": "./GoalPreview",
     "action-confirmation": "./ActionConfirmation",
     "energy-calibration-summary": "./EnergyCalibrationSummary",
+    "tool-activity": "./ToolActivity",
+    "fridge-inventory-block": "./FridgeInventoryBlock",
+    "nutrition-summary-block": "./NutritionSummaryBlock",
+    "memory-update": "./MemoryUpdate",
+    "recipe-draft-card": "./RecipeDraftCard",
     "unsupported-block": "./UnsupportedBlock"
   }
 }

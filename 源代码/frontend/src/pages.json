@@ -7,6 +7,15 @@
       }
     },
     {
+      "path": "pages/creator-cookbook", "style": { "navigationBarTitleText": "博主菜谱" }
+    },
+    {
+      "path": "pages/lesson", "style": { "navigationBarTitleText": "视频笔记" }
+    },
+    {
+      "path": "pages/lesson-import", "style": { "navigationBarTitleText": "批量导入" }
+    },
+    {
       "path": "pages/select",
       "style": {
         "navigationBarTitleText": "搭配食材"

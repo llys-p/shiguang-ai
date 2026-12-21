@@ -113,6 +113,40 @@ class FoodRecognitionControllerTest {
         } finally { server.stop(0); }
     }
 
+    @Test void recoversBlankOrTruncatedAnswersButNeverRetriesRefusals() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var requests = new java.util.concurrent.CopyOnWriteArrayList<com.fasterxml.jackson.databind.JsonNode>();
+        var finish = new AtomicReference<>("stop");
+        server.createContext("/chat", exchange -> {
+            try (exchange) {
+                requests.add(json.readTree(exchange.getRequestBody()));
+                String answer = requests.size() == 2 && finish.get().equals("stop")
+                        ? "{\"foods\":[{\"name\":\"鸡蛋\",\"grams\":0}]}" : "   ";
+                byte[] bytes = json.writeValueAsBytes(Map.of("choices", List.of(Map.of(
+                        "finish_reason", finish.get(), "message", Map.of("content", answer, "reasoning_content", "ignored")))));
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
+        server.start();
+        try {
+            var service = controller("http://127.0.0.1:" + server.getAddress().getPort() + "/chat");
+            var request = new FoodRecognitionController.Request(PIXEL, null, null, "PANTRY");
+            assertEquals("鸡蛋", service.recognize(request).foods().get(0).name());
+            assertEquals("disabled", requests.get(0).at("/thinking/type").asText());
+            assertFalse(requests.get(1).has("response_format"));
+            assertEquals(PIXEL, requests.get(1).at("/messages/1/content/1/image_url/url").asText());
+            requests.clear();
+            finish.set("length");
+            assertThrows(ResponseStatusException.class, () -> service.recognize(request));
+            assertEquals(2, requests.size());
+            requests.clear();
+            finish.set("content_filter");
+            assertEquals(422, assertThrows(ResponseStatusException.class, () -> service.recognize(request)).getStatusCode().value());
+            assertEquals(1, requests.size());
+        } finally { server.stop(0); }
+    }
+
     @Test void rejectsBadImageAndMissingModel() {
         var controller = controller("");
         var bad = assertThrows(ResponseStatusException.class,

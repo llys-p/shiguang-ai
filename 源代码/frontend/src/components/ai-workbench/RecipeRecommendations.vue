@@ -1,7 +1,7 @@
 <template>
   <view class="recipes">
     <view class="section-label">{{ block.type === 'single_recipe' ? '这道菜的做法' : '为你挑了这些' }}</view>
-    <scroll-view v-if="compact" class="recipe-scroll" scroll-x :show-scrollbar="false">
+    <scroll-view v-if="compact && !grid" class="recipe-scroll" scroll-x :show-scrollbar="false">
     <view class="recipe-list recipe-carousel">
       <view v-for="(recipe, index) in recipes" :key="recipe.id || index" class="recipe compact">
         <image v-if="recipePhoto(recipe.id, recipe.title) && !failedPhotos.has(recipe.id)" class="recipe-cover" :src="recipePhoto(recipe.id, recipe.title).src" mode="aspectFit" lazy-load @error="photoFailed(recipe.id)" />
@@ -14,7 +14,7 @@
         <button class="favorite" :disabled="favoriteBusy === recipe.id" @click="favorite(recipe)">{{ favorites.has(recipe.id) ? '♥ 已收藏' : '♡ 收藏' }}</button>
       </view>
     </view></scroll-view>
-    <view v-else class="recipe-list">
+    <view v-else class="recipe-list" :class="{ 'recipe-grid': grid && compact }">
       <view v-for="(recipe, index) in recipes" :key="recipe.id || index" class="recipe" :class="{ compact }">
         <image v-if="recipePhoto(recipe.id, recipe.title) && !failedPhotos.has(recipe.id)" class="recipe-cover" :src="recipePhoto(recipe.id, recipe.title).src" mode="aspectFit" lazy-load @error="photoFailed(recipe.id)" />
         <view class="recipe-hero">
@@ -40,7 +40,7 @@ import { computed, reactive, ref } from 'vue'
 import { go, toast } from '../../kitchen'
 import { recipePhoto } from '../../recipe-photos'
 import { cachedFavorites, toggleFavorite } from '../../plaza'
-const props = defineProps({ block: { type: Object, required: true } })
+const props = defineProps({ grid: Boolean, block: { type: Object, required: true } })
 const emit = defineEmits(['select'])
 const marks = ['🥬', '🍲', '🥗', '🍳']
 const recipes = computed(() => Array.isArray(props.block.recipes) ? props.block.recipes.filter(x => x && typeof x === 'object').slice(0, 6) : [])
@@ -98,4 +98,10 @@ function missingLabel(items, limit) { return items.slice(0, limit).map(item => i
 .action { flex: 1; padding: 13rpx; margin: 0; border-radius: 12rpx; background: #aa5835; color: #fff; font-size: 24rpx }
 .action.gentle { background: #f2e5d5; color: #aa5835 }
 .compact .action { min-width: 0; padding: 8rpx 1rpx; border-radius: 8rpx; font-size: 19rpx; line-height: 1.3; white-space: nowrap }
+.recipe-grid { padding-bottom: calc(50rpx + env(safe-area-inset-bottom)) }
+.recipe-grid .recipe-cover { height: 300rpx }
+.recipe-grid .recipe-hero { gap: 6rpx }
+.recipe-grid .recipe-title { font-size: 27rpx }
+.recipe-grid .action { padding: 16rpx 0; font-size: 22rpx }
+.recipe-grid .favorite { font-size: 23rpx; text-align: center }
 </style>

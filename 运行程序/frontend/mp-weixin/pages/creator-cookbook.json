@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "博主菜谱",
+  "usingComponents": {
+    "creator-recipes": "../components/CreatorRecipes"
+  }
+}

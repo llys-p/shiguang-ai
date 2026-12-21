@@ -132,13 +132,52 @@ class FoodRecognitionController {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("model", connection.model());
             body.put("temperature", 0);
-            body.put("max_tokens", 1500);
+            if ("deepseek-flash".equals(connection.model()))
+                body.put("thinking", Map.of("type", "disabled"));
+            body.put("max_tokens", 2400);
             body.put("response_format", Map.of("type", "json_object"));
             body.put("messages", List.of(
                     Map.of("role", "system", "content", "PANTRY".equals(request.mode()) ? PANTRY_INSTRUCTION : INSTRUCTION),
                     Map.of("role", "user", "content", content)));
+            long deadline = System.nanoTime() + Duration.ofSeconds(120).toNanos();
+            for (int attempt = 0; attempt < 2; attempt++) {
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) break;
+                JsonNode response = submit(connection, body, Duration.ofNanos(remaining));
+                JsonNode choice = response.path("choices").path(0);
+                JsonNode message = choice.path("message");
+                String finish = choice.path("finish_reason").asText("");
+                if ("content_filter".equals(finish) || !message.path("refusal").asText("").isBlank())
+                    throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "视觉服务未接受这张照片，请换一张食材照片。");
+                JsonNode text = message.path("content");
+                if (!"length".equals(finish) && text.isTextual() && !text.asText().isBlank())
+                    return text.asText();
+                org.slf4j.LoggerFactory.getLogger(FoodRecognitionController.class).warn(
+                        "Vision attempt {}: truncated={}, reasoningTokens={}, outputTokens={}",
+                        attempt + 1, "length".equals(finish),
+                        response.at("/usage/completion_tokens_details/reasoning_tokens").asInt(-1),
+                        response.at("/usage/completion_tokens").asInt(-1));
+                // JSON mode can return whitespace. Keep the same image and validate the fallback locally.
+                body.remove("response_format");
+                content.add(Map.of("type", "text", "text", "请直接输出紧凑 JSON，最多列出 8 种最清楚的食物，不要解释。"));
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "两次识别都未得到完整清单，请分层拍摄或手动添加。");
+        } catch (ResponseStatusException status) {
+            throw status;
+        } catch (HttpTimeoutException timeout) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "视觉服务响应超时，请稍后重试");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "识别已中断，请重新提交");
+        } catch (java.io.IOException failure) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "视觉服务连接中断或响应异常，请稍后重试");
+        }
+    }
+
+    private JsonNode submit(AiConnection connection, Map<String, Object> body, Duration timeout)
+            throws java.io.IOException, InterruptedException {
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(connection.url()))
-                    .timeout(Duration.ofSeconds(120))
+                    .timeout(timeout)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8));
             if (!connection.key().isBlank()) builder.header("Authorization", "Bearer " + connection.key());
@@ -154,22 +193,7 @@ class FoodRecognitionController {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "照片超过视觉服务限制，请压缩后重试");
             if (response.statusCode() / 100 != 2)
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "视觉服务返回 " + response.statusCode() + "，请稍后重试");
-            JsonNode root = json.readTree(response.body());
-            JsonNode text = root.path("choices").path(0).path("message").path("content");
-            if (!text.isTextual() || text.asText().isBlank())
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "识别服务没有返回结果");
-            return text.asText();
-        } catch (ResponseStatusException status) {
-            throw status;
-        } catch (HttpTimeoutException timeout) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "视觉服务响应超时，请换较小的照片重试");
-        } catch (java.net.ConnectException | javax.net.ssl.SSLException network) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "服务器无法连接视觉服务，请检查网络后重试");
-        } catch (Exception failure) {
-            org.slf4j.LoggerFactory.getLogger(FoodRecognitionController.class)
-                    .warn("Photo recognition failed: {}", failure.getClass().getSimpleName());
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "识别服务暂时不可用，请稍后重试");
-        }
+            return json.readTree(response.body());
     }
 
     /** 模型输出一律视为不可信文本：剥掉代码块后再按既定字段白名单校验。 */
