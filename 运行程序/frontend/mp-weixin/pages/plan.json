@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "每周饮食计划",
   "usingComponents": {
-    "mp-primary-nav": "../components/MpPrimaryNav"
+    "mp-primary-nav": "../components/MpPrimaryNav",
+    "global-ai-assistant": "../components/GlobalAiAssistant"
   }
 }

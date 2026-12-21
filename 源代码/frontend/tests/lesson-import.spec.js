@@ -1,0 +1,25 @@
+const { test, expect } = require('@playwright/test')
+test('字幕文件、批量去重、保存及回到有笔记筛选', async ({ page }) => {
+  await page.goto('/index.html#/pages/creator-cookbook')
+  await page.getByText('有笔记 · 5').click()
+  await expect(page.locator('.lesson:visible')).toHaveCount(5)
+  await page.getByText('批量导入', {exact:true}).last().click()
+  await page.locator('.batch textarea').fill('https://www.bilibili.com/video/av22017190/?p=1\n食材：鸡蛋\n做法：先炒鸡蛋\nav22017190\n重复文字\nav12345678\n无效视频')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByText('选择字幕文件').click()
+  await (await chooser).setFiles([
+    { name:'BV1HD4y1A7ke.srt', mimeType:'text/plain', buffer:Buffer.from('1\n00:00:01,000 --> 00:00:03,000\n撕开包菜') },
+    { name:'BV1UD4y1c7Hu.vtt', mimeType:'text/vtt', buffer:Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\n白菜洗净') },
+  ])
+  await expect(page.getByText(/本批重复/)).toBeVisible()
+  await expect(page.getByText(/未匹配视频/)).toBeVisible()
+  await page.getByText('保存 3 条笔记').click()
+  await expect(page.getByText('已保存 3 条')).toBeVisible()
+  await page.locator('.batch textarea').fill('av22017190\n不要覆盖')
+  await expect(page.getByText(/已有本机笔记/)).toBeVisible()
+  await page.goBack()
+  await expect(page.getByText('有笔记 · 8')).toBeVisible()
+  await expect(page.locator('.lesson:visible')).toHaveCount(8)
+  await page.locator('.lesson').filter({hasText:'小高姐'}).locator('.note-link').click()
+  await expect(page.locator('.line')).toContainText('先炒鸡蛋')
+})

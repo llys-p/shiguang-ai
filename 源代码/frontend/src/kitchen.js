@@ -7,6 +7,14 @@ let apiRoot = import.meta.env.VITE_API_BASE || '/api'
 apiRoot = import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8080/api'
 // #endif
 
+export function cookbookImage(name) {
+  let origin = ''
+  // #ifdef MP-WEIXIN
+  origin = (import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8085/api').replace(/\/api\/?$/, '')
+  // #endif
+  return origin + '/static/web/cookbook/' + name
+}
+
 export function api(path, data, options = {}) {
   let guestHeader = {}
   try {

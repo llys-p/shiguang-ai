@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "菜谱详情",
   "usingComponents": {
+    "creator-recipes": "../components/CreatorRecipes",
     "plan-recipe": "../components/PlanRecipe"
   }
 }

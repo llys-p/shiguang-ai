@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "食光 AI",
   "usingComponents": {
-    "mp-primary-nav": "../components/MpPrimaryNav"
+    "mp-primary-nav": "../components/MpPrimaryNav",
+    "global-ai-assistant": "../components/GlobalAiAssistant"
   }
 }

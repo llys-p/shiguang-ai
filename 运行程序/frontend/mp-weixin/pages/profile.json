@@ -1,4 +1,6 @@
 {
-  "navigationBarTitleText": "饮食画像",
-  "usingComponents": {}
+  "navigationBarTitleText": "个人档案",
+  "usingComponents": {
+    "goal-cards": "../components/GoalCards"
+  }
 }

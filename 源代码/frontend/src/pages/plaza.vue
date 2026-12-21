@@ -6,6 +6,9 @@
       <button class="search-btn" @click="runSearch">搜索</button>
     </view>
 
+    <button class="creator-entry" @click="go('creator-cookbook')">
+      <text>博主菜谱</text><text class="creator-hint">实拍图文 · 视频跟做　›</text>
+    </button>
     <view v-if="searchHistory.length" class="chips history">
       <text class="meta">搜索历史</text>
       <button v-for="item in searchHistory" :key="item" class="chip" @click="pickKeyword(item)">{{ item }}</button>
@@ -394,6 +397,8 @@ onUnmounted(() => { if (resumeTimer) clearTimeout(resumeTimer) })
 </script>
 
 <style scoped>
+.creator-entry { display:flex; align-items:center; justify-content:space-between; margin:18rpx 0; padding:22rpx 26rpx; background:#fffaf1; color:#8d4124; border:1px solid #f0d4b4; border-radius:24rpx; font-size:30rpx; line-height:1.4; font-weight:650 }
+.creator-hint { font-size:25rpx; font-weight:400; color:#855438 }
 .empty-search{padding:34rpx 24rpx;border:1px dashed #cfdccb;border-radius:22rpx;background:#f7faf4;text-align:center}
 .empty-title{color:#254c38;font-size:29rpx;font-weight:650;line-height:1.5}
 .empty-sub{margin:10rpx 0 22rpx;color:#71806e;font-size:23rpx;line-height:1.5}
