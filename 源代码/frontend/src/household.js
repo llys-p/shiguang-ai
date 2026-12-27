@@ -65,7 +65,7 @@ function validCustomLinks(links) {
       item && Number.isInteger(item.id) && item.id > 0 && validName(item.name))
 }
 
-export function readHousehold() {
+export function readHousehold(migrateLegacy = true) {
   let saved
   try {
     saved = uni.getStorageSync(storageKey)
@@ -85,10 +85,10 @@ export function readHousehold() {
     cooked: [...saved.cooked],
     deductions: { ...saved.deductions },
     storage: { ...saved.storage },
-    custom: custom.map(item => ({ ...item, id: item.id || newCustomIngredientId() })),
+    custom: custom.map(item => ({ ...item, id: item.id || (migrateLegacy ? newCustomIngredientId() : null) })),
     customLinks: { ...saved.customLinks },
   }
-  if (custom.some(item => item.id === undefined)) saveHousehold(next)
+  if (migrateLegacy && custom.some(item => item.id === undefined)) saveHousehold(next)
   return next
 }
 

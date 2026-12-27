@@ -18,6 +18,7 @@
     <ToolActivity v-else-if="block.type === 'tool_activity'" :block="block" />
     <FridgeInventoryBlock v-else-if="block.type === 'fridge_inventory'" :block="block" />
     <MemoryUpdate v-else-if="block.type === 'memory_update'" :block="block" />
+    <KitchenReadingLinks v-else-if="block.type === 'cookbook_reading'" :items="block.refs" :title="block.title" />
     <RecipeDraftCard v-else-if="block.type === 'recipe_draft'" :draft="block.draft" @open="(draft, action) => emit('recipe-draft-open', draft, action)" @select="draft => emit('recipe-draft-select', draft)" />
     <view v-else-if="block.type === 'suggestion'" class="suggestion">{{ block.content }}</view>
     <UnsupportedBlock v-else class="unknown" />
@@ -42,9 +43,10 @@ import FridgeInventoryBlock from './FridgeInventoryBlock.vue'
 import NutritionSummaryBlock from './NutritionSummaryBlock.vue'
 import MemoryUpdate from './MemoryUpdate.vue'
 import RecipeDraftCard from './RecipeDraftCard.vue'
+import KitchenReadingLinks from './KitchenReadingLinks.vue'
 import UnsupportedBlock from './UnsupportedBlock.vue'
 const props = defineProps({ blocks: { type: Array, default: () => [] } }); const emit = defineEmits(['confirm', 'cancel', 'recipe-select', 'recipe-combo-select', 'recipe-draft-open', 'recipe-draft-select'])
-const allowed = new Set(['text', 'reasoning_summary', 'profile_snapshot', 'recipe_recommendation', 'single_recipe', 'meal_combo', 'recipe_comparison', 'recipe_draft', 'nutrition_progress', 'nutrition_summary', 'meal_plan', 'meal_plan_preview', 'shopping_list', 'inventory_preview', 'preference_preview', 'goal_preview', 'weekly_report', 'action_confirmation', 'energy_calibration_summary', 'suggestion', 'tool_activity', 'fridge_inventory', 'memory_update'])
+const allowed = new Set(['cookbook_reading', 'text', 'reasoning_summary', 'profile_snapshot', 'recipe_recommendation', 'single_recipe', 'meal_combo', 'recipe_comparison', 'recipe_draft', 'nutrition_progress', 'nutrition_summary', 'meal_plan', 'meal_plan_preview', 'shopping_list', 'inventory_preview', 'preference_preview', 'goal_preview', 'weekly_report', 'action_confirmation', 'energy_calibration_summary', 'suggestion', 'tool_activity', 'fridge_inventory', 'memory_update'])
 const blocks = computed(() => props.blocks.filter(b => b && typeof b === 'object' && b.type !== 'recipe_discovery')
   .map(b => allowed.has(b.type) ? b : { type: 'unsupported' }))
 </script>

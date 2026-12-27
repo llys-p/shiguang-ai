@@ -1,0 +1,1 @@
+"use strict";const n=require("./common/vendor.js"),o=require("./xiaoguang.js");exports.useXgTarget=function(e,t){function u(){n.nextTick$1(()=>{const n=o.takeXgJump(e);n&&t(n)})}n.onShow(u),n.onMounted(()=>{n.index.$on(o.XG_JUMP,u),u()}),n.onBeforeUnmount(()=>n.index.$off(o.XG_JUMP,u))};

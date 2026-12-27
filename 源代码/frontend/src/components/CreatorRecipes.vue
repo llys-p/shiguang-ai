@@ -20,7 +20,7 @@
       </view>
     </scroll-view>
     <view v-if="!dish && !current.guide" class="meta">
-      {{ current.photo.kind === 'licensed' ? current.photo.author + ' · ' + current.photo.license : 'AI 菜品示意图' }}
+      {{ current.photo.author ? current.photo.author + ' · ' + current.photo.license : 'AI 菜品示意图' }}
       <text v-if="current.photo.source" class="credit" @click="copy(current.photo.source)">复制图文来源</text>
     </view>
     <view class="meta">{{ current.guide ? current.guide.portion + ' · HowToCook' : current.tags.join(' · ') }}</view>

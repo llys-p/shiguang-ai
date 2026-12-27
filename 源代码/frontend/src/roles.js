@@ -17,7 +17,7 @@ const privateBases = [
   'targetAdjustment',
   'planGuestToken', 'plazaSearchHistory', 'plazaRecent',
   'plazaFavorites', 'plazaFavoritesUnified',
-  'aiMemories', 'kitchenShoppingV1',
+  'aiMemories', 'kitchenShoppingV1', 'xiaoguangV1',
 ]
 
 const defaultRole = () => ({
@@ -92,6 +92,7 @@ export function switchRole(id) {
   const data = read()
   if (!data.items.some((role) => role.id === id)) throw new Error('这个角色不存在。')
   persist({ ...data, activeId: id })
+  if(typeof uni.$emit==='function')uni.$emit('sg:xg-role')
   return id
 }
 

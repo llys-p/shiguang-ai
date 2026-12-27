@@ -18,6 +18,7 @@
     "nutrition-summary-block": "./NutritionSummaryBlock",
     "memory-update": "./MemoryUpdate",
     "recipe-draft-card": "./RecipeDraftCard",
+    "kitchen-reading-links": "./KitchenReadingLinks",
     "unsupported-block": "./UnsupportedBlock"
   }
 }

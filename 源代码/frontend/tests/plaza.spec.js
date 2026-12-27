@@ -19,9 +19,9 @@ test('美食广场是独立的一级入口，与 AI 智能推荐互不拥挤', a
   }
 
   await page.locator('.ai-float').click()
-  await expect(page.getByText('食光助手', { exact: true })).toBeVisible()
+  await expect(page.getByText('小光 · 食光助手', { exact: true })).toBeVisible()
   await page.locator('.expand').click()
-  await expect(page.locator('.brand:visible')).toContainText('食光 AI')
+  await expect(page.locator('.brand:visible')).toContainText('小光')
   await expect(page.getByText('本地推荐', { exact: true })).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(1)
   expect(errors).toEqual([])

@@ -68,6 +68,7 @@
 
     <!-- 可编辑草案 -->
     <view v-else class="draft">
+      <RecipeVisual v-if="draft.title && draft.ingredients?.length && (draft.source === 'AI_GENERATED' || mode === 'ai')" :recipe="draft" />
       <view v-if="error" class="error">{{ error }}</view>
       <view class="card">
         <view class="label">菜谱名称</view>
@@ -167,6 +168,7 @@
 </template>
 
 <script setup>
+import RecipeVisual from '../components/RecipeVisual.vue'
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import RecipePlanPicker from '../components/ai-workbench/RecipePlanPicker.vue'

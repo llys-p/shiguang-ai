@@ -1,7 +1,7 @@
 <template>
   <view class="workbench">
     <view class="topbar">
-      <view class="top-identity"><button class="back" aria-label="返回" @click="returnToSource">‹</button><view class="identity-copy"><view class="brand"><text class="brand-spark">✦</text> 食光 AI</view><button class="role-line" @click="go('roles')">正在陪伴 {{ role.avatar }} {{ role.name }} · 切换角色</button></view></view>
+      <view class="top-identity"><button class="back" aria-label="返回" @click="returnToSource">‹</button><view class="identity-copy"><view class="brand"><XiaoguangAvatar :pose="sending || photoBusy?'think':loadError || photoError?'care':savedGlow?'happy':'idle'" :size="33" :still="xgStill" /> 小光</view><button class="role-line" @click="go('roles')">正在陪伴 {{ role.avatar }} {{ role.name }} · 切换角色</button></view></view>
       <view class="top-actions"><button class="history-trigger" @click="go('recommendation-preferences')">推荐偏好</button><button class="round" aria-label="新建对话" @click="newConversation">＋</button><button class="history-trigger" @click="historyOpen = true">历史</button></view>
     </view>
 
@@ -27,7 +27,7 @@
       <view v-if="!messages.length" class="welcome"><view class="ask-hero">
           <image class="ask-photo" src="/static/recipe-images/1.jpg" mode="aspectFill" />
           <view class="ask-caption">
-            <view class="welcome-title">今天想怎么照顾自己？</view>
+            <view class="welcome-title"><XiaoguangAvatar pose="wave" :size="59" :still="xgStill" /> 今天想怎么照顾自己？</view>
             <view class="welcome-copy">告诉我想吃什么，或者让我翻翻冰箱。</view>
           </view>
         </view>
@@ -40,8 +40,8 @@
           </button>
         </view></view>
       <view v-for="message in messages" :id="message.id" :key="message.id" class="message-row" :class="[message.role, { 'with-recipes': hasRecipeGrid(message) }]">
-        <view v-if="message.role === 'assistant'" class="avatar assistant-avatar">✦</view>
-        <view class="bubble-wrap"><view v-if="message.role === 'assistant'" class="assistant-byline"><text>食光助手</text><text v-if="message.source" class="source" :class="message.source === 'AI' ? 'ai' : 'rule'">{{ message.source === 'AI' ? 'AI 建议' : '规则建议' }}</text></view>
+        <view v-if="message.role === 'assistant'" class="avatar assistant-avatar"><XiaoguangAvatar :pose="message.xgFailure || message.error?'care':'happy'" :size="27" still /></view>
+        <view class="bubble-wrap"><view v-if="message.role === 'assistant'" class="assistant-byline"><text>小光</text><text v-if="message.source" class="source" :class="message.source === 'AI' ? 'ai' : 'rule'">{{ message.source === 'AI' ? 'AI 建议' : '规则建议' }}</text></view>
           <view class="bubble" :class="message.role"><textarea v-if="message.role === 'user' && editingId === message.id" v-model="editingText" class="edit-input" :maxlength="500" :auto-height="true" /><text v-else-if="message.role === 'user'">{{ message.content }}</text><template v-else><BlockRenderer :blocks="message.blocks" @confirm="confirmAction" @cancel="dismissProfileChange" @recipe-select="selectRecipe" @recipe-combo-select="selectCombo" @recipe-draft-open="openRecipeDraft" @recipe-draft-select="selectRecipeDraft" /><view v-if="message.photoFoods?.length" class="photo-foods"><view v-if="!message.photoApplied" v-for="(food, index) in message.photoFoods" :key="index" class="photo-food"><input v-model="food.name" maxlength="40" placeholder="食材名" /><input v-model="food.grams" type="number" placeholder="克数" /><text>克</text></view><button v-if="!message.photoApplied" class="photo-apply" @click="applyChatPhoto(message)">确认放进冰箱</button><button class="photo-ask" @click="askFromPhoto(message)">用这些食材推荐一餐</button></view></template></view>
           <LeftoverChoice v-if="message.id === savedMessageId" />
           <view class="message-tools"><template v-if="message.role === 'user'"><button v-if="editingId === message.id" class="message-tool" :disabled="sending" @click="saveEdit(message)">重新生成</button><button v-if="editingId === message.id" class="message-tool" @click="cancelEdit">取消</button><button v-else class="message-tool" :disabled="sending" @click="beginEdit(message)">编辑</button></template><template v-else><button class="message-tool" :disabled="sending" @click="regenerate(message)">重新生成</button><button class="message-tool" :disabled="sending" @click="branchFrom(message)">分支</button></template></view>
@@ -49,11 +49,11 @@
         </view>
         <view v-if="message.role === 'user'" class="avatar user-avatar">{{ role.avatar }}</view>
       </view>
-      <view v-if="sending" id="thinking" class="message-row assistant"><view class="avatar assistant-avatar">✦</view><view class="thinking"><text class="pulse" /><text class="pulse" /><text class="pulse" /> 正在整理你的饮食信息…</view></view>
+      <view v-if="sending" id="thinking" class="message-row assistant"><view class="avatar assistant-avatar"><XiaoguangAvatar pose="think" :size="28" :still="xgStill" /></view><view class="thinking"><text class="pulse" /><text class="pulse" /><text class="pulse" /> 小光在想…</view></view>
       <view id="conversation-end" class="end-spacer" />
     </scroll-view>
 
-    <view v-show="!localMode" class="composer"><view v-if="draftKitchenMatch && !sending" class="atlas-intent"><text>广场已有这道菜</text><button class="small" @click="openDraftRecipe">{{draftKitchenMatch.title}} ›</button></view><view class="quick"><button v-for="prompt in quickPrompts" :key="prompt" class="quick-item" :disabled="sending" @click="send(prompt)">{{ prompt }}</button></view><view v-if="photoError" class="notice error">{{ photoError }}<button v-if="photoNeedsSetup" class="small" @click="go('api-settings')">去连接 AI</button></view><view class="input-row"><button class="photo-button" :disabled="sending || photoBusy" aria-label="发送食材照片" @click="sendPhoto">{{ photoBusy ? '…' : '📷' }}</button><textarea v-model="draft" class="input" :maxlength="500" :auto-height="true" :disabled="sending || photoBusy" placeholder="例如：用冰箱食材安排一顿高蛋白晚餐" confirm-type="send" @confirm="sendDraft" /><button class="send" :disabled="sending || photoBusy || !draft.trim()" @click="sendDraft">{{ sending ? '…' : '发送' }}</button></view></view>
+    <view v-show="!localMode" class="composer"><view v-if="draftKitchenMatch && !sending" class="atlas-intent"><text>广场已有这道菜</text><button class="small" @click="openDraftRecipe">{{draftKitchenMatch.title}} ›</button></view><view class="quick"><button v-for="prompt in quickPrompts" :key="prompt" class="quick-item" :disabled="sending" @click="send(prompt)">{{ prompt }}</button></view><view v-if="photoError" class="notice error">{{ photoError }}<button v-if="photoNeedsSetup" class="small" @click="go('api-settings')">去连接 AI</button></view><view class="input-row"><button class="photo-button" :disabled="sending || photoBusy" aria-label="发送食材照片" @click="sendPhoto">{{ photoBusy ? '…' : '📷' }}</button><textarea v-model="draft" class="input" :maxlength="500" :auto-height="true" :disabled="sending || photoBusy" placeholder="问个做菜问题，或者和小光聊聊" confirm-type="send" @confirm="sendDraft" /><button class="send" :disabled="sending || photoBusy || !draft.trim()" @click="sendDraft">{{ sending ? '…' : '发送' }}</button></view></view>
 
     <!-- #ifdef H5 -->
     <aside v-if="desktop" class="sg-ai-context" aria-label="AI 饮食工作台侧面板">
@@ -92,15 +92,18 @@ import { useDesktopWorkspace, inventoryOverview } from '../desktop-context'
 import { tasteProfile } from '../meal-advice'
 import { atlasIntent } from '../atlas-recipes'
 import LeftoverChoice from '../components/LeftoverChoice.vue'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, onBeforeUnmount } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+import XiaoguangAvatar from '../components/XiaoguangAvatar.vue'
+import { loadXg } from '../xiaoguang'
 import BlockRenderer from '../components/ai-workbench/BlockRenderer.vue'
 import RecipeRecommendations from '../components/ai-workbench/RecipeRecommendations.vue'
 import RecipePlanPicker from '../components/ai-workbench/RecipePlanPicker.vue'
 import { api, toast, go, getProfile } from '../kitchen'
 import { readHousehold, stockSignals } from '../household'
 import { currentRole, roleStorageKey } from '../roles'
-import { generateRecipe, saveRecipe } from '../recipe-studio'
+import { saveRecipe } from '../recipe-studio'
+import { explicitDraftQuery, composeKitchenDraft, kitchenGenerationFailure, kitchenContextBlocks, kitchenHistoryTurn, kitchenReplySource } from '../kitchen-dialogue'
 import { hasAiKey } from '../ai-settings'
 import { buildAiContext, buildWorkbenchContext, contextHash } from '../ai-workbench-context'
 import { energyInput, actualFoods } from '../energy'
@@ -136,10 +139,10 @@ const draftKitchenMatch=computed(()=>atlasIntent(draft.value))
 const pendingRecipeQuery = ref(''), draftBusy = ref(false)
 const photoBusy = ref(false), photoError = ref(''), photoNeedsSetup = ref(false)
 
-const quickPrompts = ['安排明天三餐', '安排未来七天饮食计划', '推荐高蛋白晚餐', '优先用冰箱食材', '看看我今天吃得如何']
+const quickPrompts = ['炒青菜为什么容易出水？','我今天有点累，陪我聊聊','安排明天三餐','安排未来七天饮食计划','推荐高蛋白晚餐','优先用冰箱食材','看看我今天吃得如何']
 const conversation = computed(() => conversations.value.find(item => item.id === conversationId.value))
 
-function safeText(value, max = 1600) { return typeof value === 'string' ? value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max) : '' }
+function safeText(value, max = 2400) { return typeof value === 'string' ? value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max) : '' }
 function makeId(prefix) { return prefix + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }
 function persisted() { return conversations.value }
 function save() { try { const item = conversation.value; if (item) saveConversation({ ...item, messages: messages.value.map(message => ({ ...message, content: safeText(message.content || blocksToContent(message.blocks), 20000), createdAt: message.createdAt || new Date().toISOString() })) }); conversations.value = listConversations() } catch { loadError.value = '当前对话未能保存到本机。请检查设备空间；离开页面可能丢失本次内容。' } }
@@ -149,7 +152,7 @@ function load() {
 }
 function newConversation(close = true) { try { if (conversations.value.length >= 20) throw new Error('已保存 20 个对话。请先删除不需要的历史对话，再新建。'); const item = createConversation({ title: '新的饮食对话' }); conversations.value = listConversations(); conversationId.value = item.id; messages.value = []; if (close) historyOpen.value = false; scrollEnd() } catch (e) { loadError.value = safeText(e?.message, 120) || '无法新建本机对话。'; historyOpen.value = false; toast(loadError.value) } }
 function openConversation(id, close = true) { const item = getConversation(id); if (!item) return; conversationId.value = item.id; messages.value = item.messages || []; if (close) historyOpen.value = false; scrollEnd() }
-function blocksToContent(blocks) { return Array.isArray(blocks) ? blocks.filter(x => x?.type === 'text' || x?.type === 'suggestion').map(x => safeText(x.content, 1500)).filter(Boolean).join('\n') : '' }
+function blocksToContent(blocks) { return Array.isArray(blocks) ? blocks.filter(x => x?.type === 'text' || x?.type === 'suggestion').map(x => safeText(x.content, 2400)).filter(Boolean).join('\n') : '' }
 function updateConversation() { const item = conversation.value; if (!item) return; item.messages = messages.value; const first = messages.value.find(x => x.role === 'user'); if (first) item.title = safeText(first.content, 26); save() }
 function scrollEnd() { nextTick(() => { conversationScrollTop.value += 100000; bottomId.value = 'conversation-end' }) }
 function parseInline(content) {
@@ -176,7 +179,7 @@ function bindActionProposals(blocks) {
     catch (e) { return { ...block, proposal: { ...block.proposal, status: 'failed', error: safeText(e?.message, 100) } } }
   })
 }
-function historyForApi() { return messages.value.slice(-12).map(item => item.role === 'user' ? { role: 'user', content: safeText(item.content, 1000) } : { role: 'assistant', content: safeText(item.blocks?.filter(x => x.type === 'text').map(x => x.content).join('\n'), 1000) }).filter(x => x.content) }
+function historyForApi(question) { return messages.value.slice(-12).map(m=>kitchenHistoryTurn(m,question)).filter(x=>x.content) }
 const hasLeftover = memory => memory?.source==='leftover'
 const showSavedMeal = computed(()=>{
   const question = [...messages.value].reverse().find(m=>m.role==='user')?.content || ''
@@ -209,12 +212,6 @@ function requestContext() {
   if (ids.length) context.lastRecipeIds = ids
   return context
 }
-function recipeDraftBlocks(query, draft) {
-  const note = draft.sourceUrl
-    ? `我找到「${query}」的网络教程，并结合你的冰箱和饮食目标整理了这份菜谱。来源可在卡片中查看，做法和份量可以继续调整。`
-    : `我为「${query}」生成了菜谱草案；这次未取得可核查的网络教程。请先核对食材和做法，再决定是否保存。`
-  return [{ type: 'text', content: note }, { type: 'recipe_draft', draft }]
-}
 async function send(message, { appendUser = true } = {}) {
   const text = safeText(message, 500); if (!text || sending.value) return
   if (appendUser && messages.value.length >= 79) { const notice = '当前对话接近 80 条消息上限。请新建或分支对话后继续，以保留已有历史。'; loadError.value = notice; toast(notice); return }
@@ -224,13 +221,14 @@ async function send(message, { appendUser = true } = {}) {
   draft.value = ''; updateConversation(); sending.value = true; scrollEnd()
   const stillActive = () => conversationId.value === requestConversationId && role.value.id === requestRoleId
   try {
-    if (pendingRecipeQuery.value) {
-      const dishQuery = pendingRecipeQuery.value; pendingRecipeQuery.value = ''
+    const directRecipe = pendingRecipeQuery.value || explicitDraftQuery(text)
+    if (directRecipe) {
+      const dishQuery = directRecipe; pendingRecipeQuery.value = ''
       const context = requestContext()
-      const draft = await generateRecipe(dishQuery, context.servings || 2, context)
+      let blocks
+      try { blocks = await composeKitchenDraft(dishQuery,context,text) } catch (e) { throw new Error(kitchenGenerationFailure(e)) }
       if (!stillActive()) return
-      const blocks = recipeDraftBlocks(dishQuery, draft)
-      messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: 'AI_RECIPE_DRAFT', source: 'AI', blocks }]
+      messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType: 'AI_RECIPE_DRAFT', source: kitchenReplySource(blocks), blocks }]
       updateConversation(); return
     }
     const change = await discoverProfileChange(text)
@@ -257,7 +255,7 @@ async function send(message, { appendUser = true } = {}) {
       !/(?:推荐|安排|换一道|怎么做|做法|下一餐|明天|今晚|今天|这顿|帮我选)/.test(text)
     const question = recallTaste ? '根据我之前吃过的食物和主动反馈，回答口味问题。只概括有记录的喜好与不喜欢，区分推测，不列菜单。用户问题：'+text.slice(0,400) : text
     const { result: response } = await withGuestCredential(true, credential => api('/ai/workbench',
-      { message: question, history: historyForApi().slice(0, -1), context, temporaryRecommendation: temporaryRecommendation() },
+      { message: question, history: historyForApi(text).slice(0, -1), context, temporaryRecommendation: temporaryRecommendation() },
       { headers: { Authorization: `Bearer ${credential}`, 'X-Shiguang-Features': 'recipe-discovery' } }))
     if (!stillActive()) return
     const discovery = response?.blocks?.find(block => block?.type === 'recipe_discovery')?.data?.query
@@ -271,26 +269,23 @@ async function send(message, { appendUser = true } = {}) {
       responseType = 'CONVERSATION'
     }
     if (typeof discovery === 'string' && discovery.trim()) {
-      if (hasAiKey()) {
-        try {
-          const generated = await generateRecipe(discovery, context.servings || 2, context)
-          if (!stillActive()) return
-          blocks = recipeDraftBlocks(discovery, generated)
-          source = 'AI'
-          responseType = 'AI_RECIPE_DRAFT'
-        } catch (error) {
-          blocks = [{ type: 'text', content: `我找到了你想吃的菜名，但菜谱生成失败：${safeText(error?.message, 120) || '请稍后重试'}。` }]
-        }
-      } else {
-        blocks = [{ type: 'text', content: `我知道你想吃「${discovery}」。到「我的 → API 设置」填写 DeepSeek Key 后，我就能搜索网络教程并生成菜谱。` }]
+      try {
+        const generatedBlocks = await composeKitchenDraft(discovery,context,text)
+        if (!stillActive()) return
+        blocks = generatedBlocks; source = kitchenReplySource(generatedBlocks); responseType = 'AI_RECIPE_DRAFT'
+      } catch (error) {
+        if (!stillActive()) return
+        blocks = [{type:'text',content:kitchenGenerationFailure(error)}]; source='RULE_FALLBACK'
       }
+    } else if (!recallTaste) {
+      blocks = kitchenContextBlocks(response,blocks,text)
     }
     if (!blocks.length) throw new Error('食光助手没有返回可展示的建议。')
     try { const learned = rememberFromText(text).created; if (learned.length) blocks.push({ type: 'memory_update', title: '已记住这些信息', data: learned }) } catch { /* 记忆写入失败不影响本轮回复 */ }
     messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), contextSnapshot: context, responseType, source, blocks }]
     updateConversation() }
 
-  catch (e) { if (!stillActive()) return; const reason = safeText(e?.message, 180) || '请稍后重试'; const blocks = [{ type: 'text', content: `这次没有完成：${reason}` }]; messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), source: '', blocks }]; updateConversation() }
+  catch (e) { if (!stillActive()) return; const reason = safeText(e?.message, 180) || '请稍后重试'; const blocks = [{ type: 'text', content: `这次没有完成：${reason}` }]; messages.value = [...messages.value, { id: makeId('assistant'), role: 'assistant', content: blocksToContent(blocks), createdAt: new Date().toISOString(), source: '', xgFailure:true, blocks }]; updateConversation() }
   finally { sending.value = false; scrollEnd() }
 }
 function sendDraft() { send(draft.value) }
@@ -415,15 +410,22 @@ async function confirmAction(proposal) {
   } catch (e) { proposal.status = 'failed'; proposal.error = safeText(e?.message, 120) || '操作未完成，请重新生成后再确认。'; updateConversation(); toast(proposal.error) }
 }
 async function saveDraftForPlan(draft) {
-  if (draftBusy.value) return null
+  if (!draft || draftBusy.value) return null
+  if(Number.isSafeInteger(draft.xgLocalRecipeId)&&draft.xgLocalRecipeId>0)return {id:draft.xgLocalRecipeId,recipe:draft}
+  const ownerId=currentRole().id, chatId=conversationId.value
+  if (draft.xgSavedOwner===ownerId && Number.isSafeInteger(draft.xgSavedId) && draft.xgSavedId>0) return {id:draft.xgSavedId,recipe:draft}
   draftBusy.value = true
   try {
     const saved = await saveRecipe({ ...draft, source: draft.source || 'AI_GENERATED' })
+    if (currentRole().id!==ownerId || conversationId.value!==chatId || !Number.isSafeInteger(saved?.id) || saved.id<=0) return null
+    draft.xgSavedOwner=ownerId; draft.xgSavedId=saved.id
+    try { updateConversation() } catch { toast('菜谱已保存，但未能在对话中记录，请到我的原创菜谱打开。') }
     return saved
   } catch (e) { toast(safeText(e?.message, 120) || '菜谱保存失败'); return null }
   finally { draftBusy.value = false }
 }
 async function openRecipeDraft(draft, action) {
+  if(Number.isSafeInteger(draft?.xgLocalRecipeId)&&draft.xgLocalRecipeId>0){go('detail?id='+draft.xgLocalRecipeId+'&servings='+draft.servings);return}
   const saved = await saveDraftForPlan(draft)
   if (!saved) return
   if (action === 'edit') { uni.navigateTo({ url: '/pages/recipe-studio?mode=ai&id=' + saved.id }); return }
@@ -433,11 +435,14 @@ async function selectRecipeDraft(draft) {
   const saved = await saveDraftForPlan(draft)
   if (!saved) return
   selectedRecipe.value = { id: saved.id, title: saved.recipe?.title || draft.title, servings: Number(saved.recipe?.servings) || Number(draft.servings) || 2 }
-  toast('已存入我的原创菜谱，请选择日期和餐次')
+  toast(draft.xgLocalRecipeId?'请选择日期和餐次':'已存入我的原创菜谱，请选择日期和餐次')
 }
 function selectRecipe(recipe) { if (Number.isInteger(recipe?.id) && recipe.id > 0) selectedRecipe.value = recipe }
 function selectCombo(recipes) { if (Array.isArray(recipes) && recipes.length > 1) selectedRecipe.value = { title: '整餐搭配', recipes, servings: getProfile().servings } }
-function recipeAdded() { selectedRecipe.value = null; toast('已加入饮食计划；可到计划页查看') }
+const xgStill=ref(false),savedGlow=ref(false)
+let glowTimer
+onBeforeUnmount(()=>clearTimeout(glowTimer))
+function recipeAdded() { savedGlow.value=true;clearTimeout(glowTimer);glowTimer=setTimeout(()=>{savedGlow.value=false},2400);selectedRecipe.value = null; toast('已加入饮食计划；可到计划页查看') }
 function returnToSource() {
   if (getCurrentPages().length > 1) {
     uni.navigateBack({ delta: 1, fail: () => go('home') })
@@ -510,6 +515,7 @@ function switchDesktopConversation(id) {
 }
 // #endif
 onShow(() => {
+    try{xgStill.value=loadXg().prefs.still}catch{}
   load()
   // #ifdef H5
   try { desktopSnapshot.value=inventoryOverview(readHousehold()) } catch { desktopSnapshot.value=null }
@@ -574,4 +580,5 @@ onShow(() => {
 .ask-arrow { margin-left:auto; color:#447558; padding:0 10rpx; font-size:34rpx }
 
 .atlas-intent{display:flex;align-items:center;gap:12rpx;flex-wrap:wrap;margin-bottom:9rpx;color:#665d4d;font-size:23rpx}.atlas-intent .small{margin:0;padding:6rpx 16rpx;background:#eef2e4;color:#315d42}.idea-letter{display:grid;place-items:center;background:#edf0df;color:#45634d;font-weight:650}
+.brand{display:flex;align-items:center;gap:4px}.assistant-avatar{background:transparent}.welcome-title .xg-face{vertical-align:middle}@media(prefers-reduced-motion:reduce){.pulse{animation:none!important}}
 </style>

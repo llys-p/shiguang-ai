@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "菜谱详情",
   "usingComponents": {
+    "recipe-visual": "../components/RecipeVisual",
     "cook-along": "../components/CookAlong",
     "creator-recipes": "../components/CreatorRecipes",
     "plan-recipe": "../components/PlanRecipe"
