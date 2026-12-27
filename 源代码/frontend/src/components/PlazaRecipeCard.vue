@@ -23,7 +23,7 @@
 </template>
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { recipePhoto } from '../recipe-photos'
+import { recipePhoto,localRecipePhoto } from '../recipe-photos'
 
 const props = defineProps({
   card: { type: Object, required: true },
@@ -32,7 +32,7 @@ const props = defineProps({
   wide: { type: Boolean, default: false },
 })
 const emit = defineEmits(['open', 'favorite', 'add'])
-const photo = computed(() => recipePhoto(props.card.id, props.card.title))
+const photo = computed(() => (nearby.value?recipePhoto:localRecipePhoto)(props.card.id, props.card.title))
 const thumb = ref(null)
 const nearby = ref(true)
 // #ifdef H5

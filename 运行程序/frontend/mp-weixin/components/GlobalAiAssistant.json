@@ -1,6 +1,8 @@
 {
   "component": true,
   "usingComponents": {
+    "xiaoguang-avatar": "./XiaoguangAvatar",
+    "xiaoguang-inbox": "./XiaoguangInbox",
     "ai-dock": "./AiDock",
     "block-renderer": "./ai-workbench/BlockRenderer",
     "recipe-plan-picker": "./ai-workbench/RecipePlanPicker"

@@ -133,6 +133,10 @@
       {
         "value": "static/kitchen-photos",
         "type": "folder"
+      },
+      {
+        "value": "static/zucchini-egg.jpeg",
+        "type": "file"
       }
     ]
   },

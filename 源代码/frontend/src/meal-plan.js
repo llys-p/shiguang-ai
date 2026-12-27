@@ -1,3 +1,4 @@
+import {applyCookingSteps} from './cookbook-guide'
 import { roleStorageKey } from './roles'
 const storageKey = () => roleStorageKey('mealPlan')
 
@@ -260,7 +261,7 @@ export function replacePlanSlot({ date, meal, detail, blocked = false }) {
 
 export function getPlannedDetail(key) {
   if (typeof key !== 'string' || !key) return null
-  return getPlanEntries().find((entry) => entry.key === key)?.detail ?? null
+  return applyCookingSteps(getPlanEntries().find((entry) => entry.key === key)?.detail ?? null)
 }
 
 export function removePlanEntry(key) {

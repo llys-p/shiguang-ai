@@ -1,0 +1,1 @@
+import{G as s,a4 as a,R as o,a5 as r,a6 as n}from"./index-BqDhiNTE.js";import{o as t}from"./uni-app.es.m4ldmftH.js";import{t as i,X as e}from"./BlockRenderer.DrVB7rj-.js";function m(m,p){function f(){o(()=>{const s=i(m);s&&p(s)})}t(f),s(()=>{r(e,f),f()}),a(()=>n(e,f))}export{m as u};

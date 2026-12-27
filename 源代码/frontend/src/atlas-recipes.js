@@ -1,6 +1,7 @@
 // Local editorial recipes use a reserved public id range, never server dish ids.
 // No network calls or writes on read: all planning/favorite actions require a click.
 import data from './kitchen-atlas.json'
+import { cookingStepCount } from './cookbook-guide'
 
 const BASE = 926000
 export const groups = [
@@ -46,7 +47,7 @@ function isTopic(r,slug) {
 function asCard(r) {
   return {id:idFor(r.key), title:r.title, minutes:r.minutes, intro:r.tip||r.steps[0]||'',
     kind:'ATLAS_'+r.category,kindLabel:categoryMap[r.category]?category(categoryMap[r.category]):r.category,
-    keywords:[r.category,...atlasGroups(r).map(category)], flavors:[], tools:r.tools, ingredients:r.items.map(i=>i.name), steps:r.steps.length}
+    keywords:[r.category,...atlasGroups(r).map(category)], flavors:[], tools:r.tools, ingredients:r.items.map(i=>i.name), steps:cookingStepCount(idFor(r.key),r.title,r.steps.length)}
 }
 const all = [...rowById.values()]
 export const atlasSize = all.length

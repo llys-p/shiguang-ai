@@ -81,5 +81,5 @@ test('快捷对话等待期间关闭重开，失败只显示一次且可以继�
   await expect(panel.getByText(/响应超时/)).toHaveCount(1)
   await expect(panel.locator('input')).toBeEnabled()
   await ask('你好')
-  await expect(panel.locator('.quick-message.assistant').last()).toContainText(/你好|可以|食光|想吃/)
+  await expect(panel.locator('.quick-message.assistant').last()).toContainText(/你好|可以|食光|想吃|我是小光/)
 })

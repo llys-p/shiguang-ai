@@ -13,20 +13,20 @@
         · {{ detail.batchText || (detail.servings+' 人份') }}
       </view>
       <view class="heading">{{ detail.dish.title }}</view>
-      <view v-if="photo" class="recipe-photo-wrap">
+      <view v-if="photo && !photoFailed" class="recipe-photo-wrap">
         <!-- #ifdef H5 -->
         <TutorialPlayer v-if="coverVideo" :key="coverVideo.url" :auto-start="!!selectedUrl" ref="tutorialPlayer" :url="coverVideo.url">
-          <image class="recipe-photo" :src="photo.src" mode="widthFix" />
+          <image class="recipe-photo" :src="photo.src" mode="widthFix" @error="photoFailed=true" />
         </TutorialPlayer>
         <VideoChoices v-if="coverVideo" :videos="videoOptions" :selected="coverVideo.url" @choose="selectedUrl = $event.url" />
         <VideoCover v-else-if="videoSrc && !videoError" @play="playDemo">
-          <image class="recipe-photo" :src="photo.src" mode="widthFix" />
+          <image class="recipe-photo" :src="photo.src" mode="widthFix" @error="photoFailed=true" />
         </VideoCover>
-        <image v-else class="recipe-photo" :src="photo.src" mode="widthFix" />
+        <image v-else class="recipe-photo" :src="photo.src" mode="widthFix" @error="photoFailed=true" />
         <view v-if="coverVideo" class="photo-credit">{{ coverVideo.label || coverVideo.title }} · {{ coverVideo.author }}</view>
         <!-- #endif -->
         <!-- #ifndef H5 -->
-        <image class="recipe-photo" :src="photo.src" mode="widthFix" />
+        <image class="recipe-photo" :src="photo.src" mode="widthFix" @error="photoFailed=true" />
         <!-- #endif -->
         <view v-if="photo.kind === 'generated'" class="photo-credit">AI 生成菜品示意图 · 实际成品可能不同</view>
         <view v-else-if="photo.kind === 'reference'" class="photo-credit">网络参考图 · {{ photo.author }}</view>
@@ -35,6 +35,7 @@
         <view class="chips"><button v-if="photo.source" class="photo-source" @click="openPhotoSource">查看照片来源</button>
           <button v-if="photo.licenseUrl" class="photo-source" @click="openExtra(photo.licenseUrl)">查看照片许可</button></view>
       </view>
+      <RecipeVisual v-if="!photo || photoFailed" :recipe="detail" />
       <view class="copy">{{ detail.dish.intro }}</view>
       <view class="meta">
         约 {{ detail.dish.minutes }} 分钟 ·
@@ -176,9 +177,14 @@
       <button v-if="detail.steps?.length && !conflict.length && !allergens.length" class="primary" @click="startCooking">开始做饭</button>
       <CookAlong v-if="cooking" :detail="detail" :video="cookingUrl" @close="cooking=false" @finish="finishCooking"/>
       <view class="section">烹饪步骤</view>
-      <view v-for="(step, i) in detail.steps" :key="i" class="step">
+      <view v-for="(step, i) in detail.steps" :key="i" class="step sg-cook-step">
         <text class="num">{{ i + 1 }}</text>
         {{ step }}
+      </view>
+      <view v-if="bookGuide && (bookGuide.tips?.length || bookGuide.sourceLinks?.length)" class="sg-book-foot">
+        <view v-for="tip in bookGuide.tips" :key="tip" class="sg-guide-tip">{{tip}}</view>
+        <button v-if="bookGuide.sourceLinks?.length" class="small sg-book-more" :aria-expanded="bookRefs" @click="bookRefs=!bookRefs">{{bookRefs?'收起':'查看'}}技法参考与书目</button>
+        <view v-if="bookRefs" class="sg-book-refs"><button v-for="book in bookGuide.sourceLinks" :key="book.url" class="sg-book-link" @click="openCookbook(book)">{{book.title}} ↗</button></view>
       </view>
       <view v-if="guidance" class="card tutorial-note">
         <view class="title">火候与口感技巧</view><view class="copy">{{ guidance.tip }}</view>
@@ -291,6 +297,8 @@
   </view>
 </template>
 <script setup>
+import RecipeVisual from '../components/RecipeVisual.vue'
+import { getCookingGuide,applyCookingSteps,hasCanonicalCookingSteps } from '../cookbook-guide'
 // #ifdef H5
 import VideoCover from '../components/VideoCover.vue'
 import creatorRecipes from '../creator-catalog'
@@ -314,7 +322,7 @@ onHide(() => tutorialPlayer.value?.stop())
 // #endif
 import CookAlong from '../components/CookAlong.vue'
 import CreatorRecipes from '../components/CreatorRecipes.vue'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { onHide, onLoad, onShow } from '@dcloudio/uni-app'
 import PlanRecipe from '../components/PlanRecipe.vue'
 import { recipeVideoTutorial } from '../recipe-video-tutorials'
@@ -396,6 +404,24 @@ const videoSrc = computed(() => {
   return ''
   // #endif
 })
+const bookRefs=ref(false)
+const bookGuide=computed(()=>{
+  const d=detail.value
+  if(!d||(d.customRecipe&&!d.atlasKey)||d.flavorTips?.length||d.flavorExtras?.length||offer.value||studioInfo.value?.mine)return null
+  const g=getCookingGuide(d)
+  return hasCanonicalCookingSteps(d,g)?g:null
+})
+function openCookbook(book){
+  // Only URLs provided by the bundled, source-audited recipe guide are eligible.
+  if(!book||!bookGuide.value?.sourceLinks?.some(x=>x.url===book.url)||!/^https:\/\/[^\s]+$/.test(book.url))return
+  // #ifdef H5
+  window.open(book.url,'_blank','noopener,noreferrer')
+  // #endif
+  // #ifndef H5
+  uni.setClipboardData({data:book.url})
+  // #endif
+}
+
 const guidance = computed(() => tutorialGuidance(detail.value?.dish?.id))
 const safetyNote = computed(() => {
   const names = detail.value?.ingredients?.map(line => line.name).join('、') || ''
@@ -408,7 +434,13 @@ const videoTutorial = computed(() =>
   !isSnapshot.value && sourceLink.value ? recipeVideoTutorial(detail.value?.dish?.id) : null,
 )
 const videoLink = computed(() => tutorialUrl(videoTutorial.value?.url))
-const photo = computed(() => recipePhoto(detail.value?.dish?.id, detail.value?.dish?.title))
+const photoFailed=ref(false)
+const photo = computed(() => {
+ const d=detail.value
+ if(!d||(d.customRecipe&&!d.atlasKey)||d.flavorExtras?.length||(!hasCanonicalCookingSteps(d,getCookingGuide(d))&&getCookingGuide(d)==null))return null
+ return recipePhoto(d.dish?.id,d.dish?.title)
+})
+watch(photo,()=>{photoFailed.value=false})
 function openPhotoSource() {
   if (!photo.value) return
   // #ifdef H5
@@ -770,4 +802,5 @@ function confirm() {
 .feedback-option { margin: 0; padding: 0 22rpx; line-height: 62rpx; height: 62rpx; font-size: 24rpx; border-radius: 14rpx; background: #fff; color: #785d4e; border: 2rpx solid #f2e5d5 }
 .feedback-option.active { background: #f2e5d5; border-color: #785d4e; color: #4b3a32; font-weight: 600 }
 .feedback-hint { margin-top: 12rpx; font-size: 22rpx; color: #785d4e; line-height: 1.5 }
+.sg-cook-step{line-height:1.75}.sg-book-foot{margin:12px 0}.sg-guide-tip{color:#5b5949;font-size:14px;line-height:1.6;margin:7px 0}.sg-book-refs{display:flex;flex-wrap:wrap;gap:6px;padding-top:6px}.sg-book-link{margin:0;padding:5px 9px;color:#355e48;background:transparent;border:0;text-align:left;font-size:13px;line-height:1.5}.sg-book-link::after{border:0}
 </style>

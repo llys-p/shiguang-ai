@@ -148,6 +148,7 @@
 
 <script setup>
 import { remainder, tasteProfile } from '../meal-advice'
+import { useXgTarget } from '../xiaoguang-target'
 // #ifdef MP-WEIXIN
 import MpPrimaryNav from '../components/MpPrimaryNav.vue'
 // #endif
@@ -593,6 +594,7 @@ onLoad((params) => {
     selectedDate.value = params.date
   }
 })
+useXgTarget('plan',q=>{anchor.value=q.day;selectedDate.value=q.day})
 onShow(() => {
   try {
     const pending = uni.getStorageSync('sg.pendingPlanDate')

@@ -3,7 +3,7 @@
 Install faster-whisper separately and supply a local multilingual CTranslate2
 model directory, e.g. a downloaded faster-whisper-tiny model.
 python scripts/transcribe_recipe.py av22017190.mp4 BV1HD4y1A7ke.mp4 --model ./models/whisper-tiny
-Import the UTF-8 files in 美食广场 > 批量导入. Existing sidecars take priority.
+Import the UTF-8 files in the maintenance page /index.html#/pages/lesson-import. Existing sidecars take priority.
 """
 import argparse
 from pathlib import Path

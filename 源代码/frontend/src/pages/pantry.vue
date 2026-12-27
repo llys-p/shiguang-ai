@@ -266,6 +266,7 @@ import { useDesktopWorkspace, inventoryOverview } from '../desktop-context'
 import MpPrimaryNav from '../components/MpPrimaryNav.vue'
 // #endif
 import GlobalAiAssistant from '../components/GlobalAiAssistant.vue'
+import { useXgTarget } from '../xiaoguang-target'
 import PantryFoodGuide from '../components/PantryFoodGuide.vue'
 import { foodKey } from '../pantry-food-guide'
 import { computed, ref, watch, nextTick } from 'vue'
@@ -737,6 +738,7 @@ function purchased(item) {
     toast('已补入冰箱 ' + item.name)
   } catch (e) { error.value = e.message }
 }
+useXgTarget('pantry',q=>{ if(q.section==='shop'){anchor.value=q.day;shopZone.value='all';selectSection('shop')}else{selectSection('stock');zoneFilter.value='临期';stockCategory.value='all';showDue.value=true} })
 onLoad((params) => {
   if (params?.week && isPlanDate(params.week)) { anchor.value = params.week; selectSection('shop') }
 })

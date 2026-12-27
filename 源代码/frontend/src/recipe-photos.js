@@ -1,4 +1,6 @@
-import sources from './recipe-cover-sources.json'
+import references from './recipe-cover-sources.json'
+import { catalogPhotoIngredients } from './cookbook-guide'
+import { photoLookup } from './recipe-online'
 import { atlasPhoto } from './atlas-recipes'
 // Photographs are examples of the named dish, not pictures of a user's exact portions.
 // Keep title checks so a modified or renamed recipe cannot inherit an inaccurate photo.
@@ -14,16 +16,25 @@ export function setCoverOrigin(origin) {
   coverOrigin = origin
 }
 
-export function recipePhoto(id, title) {
+export function localRecipePhoto(id, title) {
   const key = Number(id)
   const licensed = licensedPhotos[key]
   if (licensed?.title === title) return { ...licensed, kind: 'licensed' }
-  const src = coverOrigin + '/static/web/recipe-covers/' + key + '.jpg'
-  if (key === 10 && title === '黄瓜木耳拌面') return { src, title, kind: 'generated' }
-  const entry = sources[key]
-  if (entry && entry[0] === title) {
-    const source = entry[1]
-    return { src, title, kind: 'reference', source, author: source.split('/')[2].replace(/^www[.]/, ''), license: '同款参考图' }
-  }
   return atlasPhoto(key,title)
+}
+
+export function recipePhoto(id,title) {
+ const local=localRecipePhoto(id,title);if(local)return local
+ const names=catalogPhotoIngredients(id,title);if(!names)return bundledReference(id,title)
+ return photoLookup(title,names).photo || bundledReference(id,title)
+}
+
+function bundledReference(id,title) {
+  const key=Number(id)
+  const src=coverOrigin + '/static/web/recipe-covers/' + key + '.jpg'
+  if (key === 10 && title === '黄瓜木耳拌面') return {src,title,kind:'generated'}
+  const entry=references[key]
+  if (!entry || entry[0] !== title) return null
+  const source=entry[1]
+  return {src,title,kind:'reference',source,author:source.split('/')[2].replace(/^www[.]/,''),license:'同款参考图'}
 }

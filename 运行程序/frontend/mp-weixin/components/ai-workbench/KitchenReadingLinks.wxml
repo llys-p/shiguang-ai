@@ -1,0 +1,1 @@
+<view wx:if="{{a}}" class="xg-books data-v-bce0b12b"><text class="xg-books-label data-v-bce0b12b">厨艺读物 · {{b}}</text><button wx:for="{{c}}" wx:for-item="ref" wx:key="b" type="default" data-xg-kb="1" tabindex="0" role="button" class="xg-book data-v-bce0b12b" bindtap="{{ref.c}}">{{ref.a}} ↗</button></view>

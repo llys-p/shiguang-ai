@@ -1,4 +1,5 @@
 import {atlasRow, atlasDetail} from './atlas-recipes'
+import { applyCookingSteps } from './cookbook-guide'
 import { request as appRequest, apiRoot, connectionError } from './preview-request'
 import { isCustomIngredientId, readHousehold } from './household'
 import { currentRole, updateRole, roleStorageKey } from './roles'
@@ -28,7 +29,7 @@ export function api(path, data, options = {}) {
   // Local editorial rows share the existing detail page, not the server id namespace.
   if (data===undefined && (!options.method || options.method==='GET')) {
     const match=/^\/recipes\/(\d+)(?:\?servings=(\d+))?$/.exec(path)
-    if(match && atlasRow(match[1])) return Promise.resolve(atlasDetail(match[1],match[2],readHousehold()))
+    if(match && atlasRow(match[1])) return Promise.resolve(applyCookingSteps(atlasDetail(match[1],match[2],readHousehold())))
   }
   let guestHeader = {}
   try {
@@ -43,7 +44,7 @@ export function api(path, data, options = {}) {
       data,
       timeout: options.timeout || (path === '/ai/workbench' ? 60000 : path === '/food-recognition' ? 45000 : 22000),
       success: (r) => {
-        if (r.statusCode >= 200 && r.statusCode < 300) resolve(r.data)
+        if (r.statusCode >= 200 && r.statusCode < 300) resolve(/^\/recipes\/\d+(?:\?|$)/.test(path) && data===undefined && (!options.method||options.method==='GET') ? applyCookingSteps(r.data) : r.data)
         else {
           const photoMessage = path === '/food-recognition' && typeof r.data?.message === 'string'
             ? r.data.message.slice(0, 100) : ''
