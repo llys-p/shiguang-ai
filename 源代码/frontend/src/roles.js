@@ -12,12 +12,12 @@ export const roleBudgets = [
 // 每个角色私有的本机数据；默认角色继续使用原有键名，旧数据无需迁移。
 const privateBases = [
   'profile', 'query', 'library', 'mealPlan', 'wellness',
-  'actualMeals', 'recipeFeedback', 'goalPeriods', 'bodyProfile',
+  'sampleHistory', 'tastePaused', 'leftovers', 'actualMeals', 'recipeFeedback', 'goalPeriods', 'bodyProfile',
   'aiConversations', 'aiActionReceipts',
   'targetAdjustment',
   'planGuestToken', 'plazaSearchHistory', 'plazaRecent',
   'plazaFavorites', 'plazaFavoritesUnified',
-  'aiMemories',
+  'aiMemories', 'kitchenShoppingV1',
 ]
 
 const defaultRole = () => ({

@@ -1,13 +1,17 @@
 <template>
-  <view class="page">
+  <view class="page journal">
     <view class="heading">饮食管理周报</view>
     <view class="row nav"><button class="small" @click="move(-7)">上一周</button><button class="small" @click="openCurrentWeek">本周</button><button class="small" :disabled="dates[0] >= today" @click="move(7)">下一周</button></view>
     <view class="meta range">{{ dates[0] }} 至 {{ dates[6] }}</view>
     <view v-if="error" class="message">{{ error }}<button class="small" @click="load">重试</button></view>
     <template v-else>
-      <view class="card">
+      <view class="card cover overview">
         <view class="section first">本周概览</view>
-        <view class="metrics"><view><text class="metric">{{ summary.completed }}/{{ summary.planned }}</text><view class="meta">计划餐次已吃</view></view><view><text class="metric">{{ summary.loggedDays }}/7</text><view class="meta">有饮食记录的天数</view></view><view><text class="metric">{{ summary.activityMinutes }}</text><view class="meta">已记录活动分钟</view></view></view>
+        <view class="metrics"><view><text class="metric">{{ summary.completed }}/{{ summary.planned }}</text><view class="meta">计划餐次已吃</view></view><view><text class="metric">{{ summary.loggedDays }}/7</text><view class="meta">饮食记录天数</view></view><view><text class="metric">{{ summary.activityMinutes }}</text><view class="meta">活动分钟</view></view></view>
+        <view class="week-strip">
+          <view v-for="(item,i) in days" :key="item.date" class="weekday" :class="{logged:item.foods > 0 || item.eaten > 0}">{{ weekdays[i] }}</view>
+        </view>
+        <view class="strip-note">浅绿标记有饮食记录的日期</view>
       </view>
       <view class="card">
         <view class="section first">日均摄入 · 营养参考</view>
@@ -92,6 +96,7 @@ const today = todayDate(), anchor = ref(today), error = ref('')
 const plan = ref([]), eaten = ref([]), wellness = ref({ days: {} }), household = ref({ cooked: [] }), feedback = ref([])
 const health = ref(null), healthBusy = ref(false), healthError = ref('')
 const calibration = ref(null), calibrationReview = ref(null), calibrationBusy = ref(false), calibrationError = ref(''), historyError = ref(false)
+const weekdays = ['一','二','三','四','五','六','日']
 const dates = computed(() => planWeekDates(anchor.value))
 const summary = computed(() => weekSummary(anchor.value, plan.value, eaten.value, wellness.value, household.value, feedback.value))
 const days = computed(() => dates.value.map(date => ({ date, label: date.slice(5).replace('-', '月') + '日',
@@ -116,7 +121,7 @@ const bodyChange = computed(() => {
   return {
     currentWeight: currentWeights.length ? roundMean(currentWeights) : null,
     previousWeight: previousWeights.length ? roundMean(previousWeights) : null,
-    bodyFatChange: currentFat.length && previousFat.length ? roundMean(currentFat) - roundMean(previousFat) : null,
+    bodyFatChange: currentFat.length && previousFat.length ? Number((roundMean(currentFat) - roundMean(previousFat)).toFixed(1)) : null,
     performanceDays: performanceNotes.length,
     performanceNotes: [...new Set(performanceNotes)].slice(0, 2),
   }
@@ -175,4 +180,17 @@ onShow(load)
 </script>
 <style scoped>
 .nav { margin: 20rpx 0 }.range { margin-bottom: 22rpx }.first { margin-top: 0 }.metrics { display: flex; justify-content: space-between; gap: 12rpx; margin: 24rpx 0 }.metrics>view { flex: 1; text-align: center }.metric { color: #4b3a32; font-size: 38rpx; font-weight: 700 }.group { margin: 24rpx 0 }.track { height: 14rpx; background: #f2e5d5; border-radius: 12rpx; margin-top: 9rpx }.fill { height: 100%; border-radius: 12rpx; background: #8c6c58 }
+
+
+.journal .overview { padding:30rpx 24rpx }
+.journal .metrics { margin:22rpx 0; padding:20rpx 6rpx; background:var(--mint); border-radius:24rpx }
+.journal .metrics .metric { font-size:40rpx; font-weight:700 }
+.journal .overview .metrics { background:none; padding:4rpx 0 }
+.overview .metrics .meta { font-size:22rpx; margin-top:8rpx }
+.week-strip { display:flex; gap:10rpx }
+.weekday { flex:1; text-align:center; font-size:24rpx; background:#ffffff1f; padding:10rpx 0; border-radius:15rpx }
+.weekday.logged { background:#cde9b4; color:#234d39 }
+.strip-note { text-align:center; font-size:22rpx; margin-top:14rpx; color:#e2efdc }
+.journal .card .meta { line-height:1.65 }
+
 </style>

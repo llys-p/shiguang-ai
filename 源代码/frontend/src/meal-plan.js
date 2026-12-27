@@ -139,6 +139,17 @@ function recipeIdentity(detail) {
   })
 }
 
+export function reserveLeftover({key,detail,amount},date,meal) {
+  const entries = getPlanEntries()
+  if (!isPlanDate(date) || date < todayDate() || !validMeal(meal) || !validDetail(detail)
+      || !key || !(amount > 0 && amount <= detail.servings)) throw new Error('请核对留餐信息')
+  if (entries.some(row=>row.leftoverKey===key || (row.date===date && row.meal===meal && row.detail.dish.title===detail.dish.title)))
+    throw new Error('已经安排过这道菜了')
+  const entry = {key:'saved-'+Date.now().toString(36)+'-'+key,date,meal,detail,leftoverKey:key,leftoverPortion:Math.min(1,amount)}
+  persist([...entries,entry])
+  return entry
+}
+
 export function savePlanEntry({ date, meal, detail, blocked = false, serverId = '' }) {
   if (!isPlanDate(date) || !validMeal(meal)) {
     throw new Error('请选择有效的日期和餐次。')
@@ -151,7 +162,7 @@ export function savePlanEntry({ date, meal, detail, blocked = false, serverId = 
   const snapshot = recipeIdentity(detail)
   const existing = entries.find(
     (entry) =>
-      entry.date === date &&
+      !entry.leftoverKey && entry.date === date &&
       entry.meal === meal &&
       recipeIdentity(entry.detail) === snapshot,
   )
@@ -179,7 +190,7 @@ export function savePlanEntry({ date, meal, detail, blocked = false, serverId = 
 export function mirrorGuestPlan({ id, date, meal, detail }) {
   const entries = getPlanEntries()
   const matching = entries.find(entry => entry.serverId === id || (
-    !entry.serverId && entry.date === date && entry.meal === meal &&
+    !entry.leftoverKey && !entry.serverId && entry.date === date && entry.meal === meal &&
     entry.detail.dish.id === detail.dish.id && recipeIdentity(entry.detail) === recipeIdentity(detail)
   ))
   if (matching) {
@@ -262,6 +273,7 @@ export function removePlanEntry(key) {
 export function totalPlanIngredients(entries) {
   const totals = new Map()
   for (const entry of entries) {
+    if (entry.leftoverKey) continue
     for (const item of entry.detail.ingredients) {
       const total = totals.get(item.id) || {
         id: item.id,

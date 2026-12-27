@@ -1,4 +1,4 @@
-import recipes from './creator-recipes.json'
+import recipes from './creator-catalog'
 import { lessonId, parseNote, readNote, saveNote } from './lesson-notes'
 
 const videos = recipes.flatMap(r => r.videos)

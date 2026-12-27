@@ -68,6 +68,18 @@ class PlazaController {
                 snapshot.cards().size());
     }
 
+    record Amount(int id, int gramsPerPerson) {}
+    record CookingCard(Card card, List<Amount> amounts) {}
+
+    // Reuse the full batch, including seasonings omitted from the card preview.
+    @GetMapping("/cooking-index")
+    List<CookingCard> cookingIndex() {
+        Snapshot snapshot = plaza.snapshot();
+        return snapshot.cards().stream().map(card -> new CookingCard(card,
+                snapshot.linesByRecipe().getOrDefault(card.id(), List.of()).stream()
+                        .map(line -> new Amount(line.id(), line.grams())).toList())).toList();
+    }
+
     @GetMapping("/recipes")
     Page search(@RequestParam(required = false) String q,
                 @RequestParam(required = false) String kind,

@@ -1,7 +1,8 @@
 <template>
   <view class="recipe-card" :class="{ wide }">
-    <view class="thumb-wrap" @click="emit('open', card)">
-      <image v-if="photo && !photoFailed" class="thumb" :src="photo.src" mode="aspectFit" lazy-load @error="photoFailed = true" />
+    <view ref="thumb" class="thumb-wrap" @click="emit('open', card)">
+      <view v-if="!nearby && photo" class="thumb" />
+      <image v-else-if="photo && !photoFailed" class="thumb" :src="photo.src" mode="aspectFit" lazy-load @error="photoFailed = true" />
       <view v-else class="thumb placeholder">
         <text class="placeholder-text">{{ card.title.slice(0, 2) }}</text>
       </view>
@@ -11,8 +12,8 @@
     <view class="body">
       <view class="title" @click="emit('open', card)">{{ card.title }}</view>
       <view class="meta">{{ card.minutes }} 分钟 · {{ card.kindLabel }}{{ card.tools.length ? ' · ' + card.tools[0] : '' }}</view>
-      <view class="intro">{{ card.intro }}</view>
-      <view v-if="card.ingredients.length" class="meta ingredients">{{ card.ingredients.join(' / ') }}</view>
+      <view v-if="!compact" class="intro">{{ card.intro }}</view>
+      <view v-if="!compact && card.ingredients.length" class="meta ingredients">{{ card.ingredients.join(' / ') }}</view>
       <view class="actions">
         <button class="small ghost" @click="emit('open', card)">看做法</button>
         <button class="small solid" @click="emit('add', card)">选这道</button>
@@ -21,16 +22,36 @@
   </view>
 </template>
 <script setup>
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { recipePhoto } from '../recipe-photos'
 
 const props = defineProps({
   card: { type: Object, required: true },
   favorite: { type: Boolean, default: false },
+  compact: Boolean,
   wide: { type: Boolean, default: false },
 })
 const emit = defineEmits(['open', 'favorite', 'add'])
 const photo = computed(() => recipePhoto(props.card.id, props.card.title))
+const thumb = ref(null)
+const nearby = ref(true)
+// #ifdef H5
+if (typeof IntersectionObserver !== 'undefined') nearby.value = false
+let observer
+onMounted(() => {
+  if (nearby.value) return
+  const el = thumb.value?.$el || thumb.value
+  if (!el) { nearby.value = true; return }
+  observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      nearby.value = true
+      observer.disconnect()
+    }
+  }, { rootMargin: '180px 0px' })
+  observer.observe(el)
+})
+onUnmounted(() => observer?.disconnect())
+// #endif
 const photoFailed = ref(false), justSaved = ref(false)
 let popTimer = null
 watch(() => props.card.id, () => { photoFailed.value = false })

@@ -30,7 +30,7 @@
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getProfile, go, toast } from '../kitchen'
-import { readHousehold } from '../household'
+import { cookingInventory } from '../household'
 import { recentViews } from '../plaza'
 import { effectiveGoal } from '../goal-periods'
 import { todayDate } from '../meal-plan'
@@ -58,7 +58,7 @@ function rerankPreview() {
 }
 async function loadPreview() {
   if (!valid.value) { candidates.value = []; preview.value = []; return }
-  const id = ++requestId, profile = getProfile(), stock = readHousehold().stock || {}
+  const id = ++requestId, profile = getProfile(), stock = cookingInventory().stock || {}
   const ingredients = Object.keys(stock).map(Number).filter(key => key > 0 && stock[key] > 0)
   if (!ingredients.length) { candidates.value = []; preview.value = []; return }
   previewBusy.value = true

@@ -26,16 +26,36 @@ class PantryMatcher {
         }
     }
 
+    record Match(List<ScoredRecipe> recipes, Map<Integer, List<RecipeLine>> lines) {}
+    private record SwapKey(int recipe, int source) {}
+
     List<ScoredRecipe> match(Request req) {
+        return matchWithLines(req).recipes();
+    }
+
+    Match matchWithLines(Request req) {
         var results = new ArrayList<ScoredRecipe>();
         boolean pantryMode = req.stockGrams() != null;
         var priority = req.priorityIngredients() == null ? Set.<Integer>of() : req.priorityIngredients();
         var stock = pantryMode ? req.stockGrams() : Map.<Integer, Integer>of();
 
-        for (Dish dish : db.dishes()) {
+        var dishes = db.dishes();
+        var ids = dishes.stream().map(Dish::id).toList();
+        if (ids.isEmpty()) return new Match(results, Map.of());
+        var blocked = new HashSet<Integer>();
+        for (var tool : db.requiredToolsBatch(ids))
+            if (!req.tools().contains(tool.id())) blocked.add(tool.recipeId());
+        var linesByDish = db.linesByDish(ids, req.servings());
+        var swaps = new HashMap<SwapKey, List<Option>>();
+        for (var row : db.allSwaps()) {
+            if (req.avoid().contains(row.targetId())) continue;
+            swaps.computeIfAbsent(new SwapKey(row.recipeId(), row.sourceId()), ignored -> new ArrayList<>())
+                    .add(new Option(row.targetId(), row.name(), row.gramsPerPerson(), row.note()));
+        }
+        for (Dish dish : dishes) {
             // 厨具是硬约束，保留 AND 语义
-            if (db.requiredTools(dish.id()).stream().anyMatch(t -> !req.tools().contains(t.id()))) continue;
-            var lines = db.recipeLines(dish.id(), req.servings());
+            if (blocked.contains(dish.id())) continue;
+            var lines = linesByDish.getOrDefault(dish.id(), List.of());
             if (lines.isEmpty()) continue;
             // 忌口是硬约束
             if (lines.stream().anyMatch(l -> req.avoid().contains(l.id()))) continue;
@@ -75,7 +95,8 @@ class PantryMatcher {
                 // 有库存但克数不够：算“已备有”，只是需要补量
                 if (have > 0) presentRequired++;
 
-                Option swap = findAvailableSwap(dish.id(), line, req.servings(),
+                var options = swaps.getOrDefault(new SwapKey(dish.id(), line.id()), List.of());
+                Option swap = findAvailableSwap(options, req.servings(),
                         pantryMode, req.ingredients(), stock);
                 if (swap != null) {
                     if (have == 0) presentRequired++;
@@ -88,7 +109,7 @@ class PantryMatcher {
 
                 if (line.role() == IngredientRole.CORE) missingCore++;
                 missing.add(new MissingLine(line.id(), line.name(), line.role().name(),
-                        needed, have, needed - have, !db.options(dish.id(), line.id()).isEmpty()));
+                        needed, have, needed - have, !options.isEmpty()));
             }
 
             // 连一样必要食材都完全没备（也没得换）才排除；只是克数不够仍归“简单补充”
@@ -109,7 +130,7 @@ class PantryMatcher {
                 // 直接匹配优先于依赖替代食材的方案
                 .thenComparingInt(r -> r.substitutes().size())
                 .thenComparing(r -> r.dish().id()));
-        return results;
+        return new Match(results, linesByDish);
     }
 
     private static int categoryRank(String category) {
@@ -134,10 +155,10 @@ class PantryMatcher {
         return MatchCategory.AI_FLEX;
     }
 
-    private Option findAvailableSwap(int recipeId, RecipeLine line, int servings,
+    private Option findAvailableSwap(List<Option> options, int servings,
                                      boolean pantryMode, Set<Integer> ingredients,
                                      Map<Integer, Integer> stock) {
-        for (Option option : db.options(recipeId, line.id())) {
+        for (Option option : options) {
             boolean available = pantryMode
                     ? stock.getOrDefault(option.targetId(), 0) >= option.gramsPerPerson() * servings
                     : ingredients.contains(option.targetId());

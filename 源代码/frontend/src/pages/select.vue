@@ -92,7 +92,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { pantryForCatalog, readHousehold, replaceStock } from '../household'
+import { cookingInventory, pantryForCatalog, readHousehold, replaceStock } from '../household'
 import { groupIngredients } from '../ingredient-groups'
 import {
   api,
@@ -155,12 +155,14 @@ async function load() {
       if (!resume && allowPantry) {
         const household = readHousehold()
         const ingredients = catalog.value.ingredients
-        const matched = pantryForCatalog(household, ingredients)
-        if (matched.custom.length !== household.custom.length) replaceStock(matched.stock, matched.custom, matched.customLinks)
+        let matched = pantryForCatalog(household, ingredients)
+        if (matched.custom.length !== household.custom.length) matched = replaceStock(matched.stock, matched.custom, matched.customLinks)
+        matched = cookingInventory(matched)
         const inStock = ingredients.filter(item => matched.stock[item.id] > 0).map(item => item.id)
         if (inStock.length || pantryMode.value) {
           pantryMode.value = true
           query.ingredients = inStock
+          query.priorityIngredients = matched.priority.filter(id=>inStock.includes(id))
           query.stockGrams = Object.fromEntries(inStock.map(id => [id, matched.stock[id]]))
           unmatched.value = matched.custom.filter(item => item.grams > 0).map(item => item.name)
         }

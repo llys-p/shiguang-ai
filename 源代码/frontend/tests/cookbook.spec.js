@@ -1,14 +1,16 @@
 const { test, expect } = require('@playwright/test')
+const originals = require('../src/creator-originals.json')
+const lessonCount = rows => rows.reduce((total, r) => total + r.videos.length + (originals[r.id]?.length || 0), 0)
 const guides = require('../src/creator-recipes.json').filter(r => r.guide)
 
 test('按场景选菜，核对图文、纯文字和视频入口', async ({ page }) => {
   await page.goto('/index.html#/pages/creator-cookbook')
   await page.getByText('实拍图文', { exact: true }).click()
-  await expect(page.locator('.lesson:visible')).toHaveCount(guides.length)
+  await expect(page.locator('.lesson:visible')).toHaveCount(lessonCount(guides))
   for (const tag of new Set(guides.flatMap(r => r.tags))) {
     const chip = page.locator('.scenes .chip').filter({ hasText:tag })
     await chip.click()
-    await expect(page.locator('.lesson:visible')).toHaveCount(guides.filter(r => r.tags.includes(tag)).length)
+    await expect(page.locator('.lesson:visible')).toHaveCount(lessonCount(guides.filter(r => r.tags.includes(tag))))
     await chip.click()
   }
   await page.locator('.search input').fill('挂面 青椒')

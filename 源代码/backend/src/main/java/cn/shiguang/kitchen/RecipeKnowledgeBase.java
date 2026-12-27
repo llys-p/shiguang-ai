@@ -56,26 +56,35 @@ final class RecipeKnowledgeBase {
     List<Document> documents(String query, Collection<Dish> candidates, int limit, Index index) {
         if (limit < 1) return List.of();
         String safeQuery = query == null ? "" : query.strip();
-        return candidates.stream()
+        var selected = candidates.stream()
                 .filter(dish -> index.entries().containsKey(dish.id()))
                 .filter(dish -> safeQuery.isEmpty() || relevance(index, dish, safeQuery) > 0)
                 .sorted(Comparator.comparingInt((Dish dish) -> relevance(index, dish, safeQuery)).reversed()
                         .thenComparingInt(Dish::id))
                 .limit(limit)
-                .map(dish -> document(dish, index.entries().get(dish.id())))
                 .toList();
+        if (selected.isEmpty()) return List.of();
+        var ids = selected.stream().map(Dish::id).toList();
+        var lines = db.linesByDish(ids, 1);
+        var flavors = db.flavorsByDish(ids);
+        Map<Integer, List<String>> steps = new HashMap<>(), tools = new HashMap<>();
+        for (var row : db.stepsBatch(ids))
+            steps.computeIfAbsent(row.recipeId(), ignored -> new ArrayList<>()).add(row.instruction());
+        for (var row : db.requiredToolsBatch(ids))
+            tools.computeIfAbsent(row.recipeId(), ignored -> new ArrayList<>()).add(row.name());
+        return selected.stream().map(dish -> {
+            int id = dish.id();
+            Entry entry = index.entries().get(id);
+            return new Document(id, dish.title(), entry.kind(),
+                    Arrays.stream(entry.keywords().split(",")).map(String::strip).filter(s -> !s.isBlank()).toList(),
+                    entry.sourceRef(), dish.intro(),
+                    lines.getOrDefault(id, List.of()).stream().map(RecipeLine::name).toList(),
+                    steps.getOrDefault(id, List.of()), tools.getOrDefault(id, List.of()),
+                    flavors.getOrDefault(id, List.of()));
+        }).toList();
     }
 
     List<Document> search(String query, int limit) {
         return documents(query, db.dishes(), limit, index());
-    }
-
-    private Document document(Dish dish, Entry entry) {
-        return new Document(dish.id(), dish.title(), entry.kind(),
-                Arrays.stream(entry.keywords().split(",")).map(String::strip).filter(s -> !s.isBlank()).toList(),
-                entry.sourceRef(), dish.intro(),
-                db.recipeLines(dish.id(), 1).stream().map(RecipeLine::name).toList(),
-                db.steps(dish.id()), db.requiredTools(dish.id()).stream().map(Label::name).toList(),
-                db.flavorOptions(dish.id()));
     }
 }

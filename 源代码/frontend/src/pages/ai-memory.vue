@@ -9,6 +9,14 @@
         <view class="counts"><text class="pill">生效中 {{ counts.active }}</text><text class="pill muted">全部 {{ counts.total }}</text></view>
       </view>
 
+      <view v-if="taste" class="card">
+        <view class="row"><text class="title">从饮食记录了解口味</text>
+          <button class="small" @click="toggleTaste">{{ taste.learning ? '暂停学习' : '开启学习' }}</button>
+        </view>
+        <view class="meta">{{ taste.learning ? '参考近 30 天的实际记吃，最近一周更重要。喜欢和不喜欢优先。' : '已暂停推测，仍参考你主动给出的反馈。' }}</view>
+        <view v-for="note in taste.notes" :key="note" class="content">{{ note }}</view>
+        <view v-if="!taste.notes.length" class="meta">在菜谱详情点喜欢，或在计划里记录吃过的菜。</view>
+      </view>
       <view class="card add-card">
         <view class="title">手动添加一条记忆</view>
         <view class="type-row">
@@ -42,7 +50,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { currentRole } from '../roles'
+import { tasteProfile } from '../meal-advice'
+import { roleStorageKey, currentRole } from '../roles'
 import { toast } from '../kitchen'
 import { memoryTypes, memoryTypeLabel, memoryStatusLabel, listMemories, memoryCount, addMemory, setMemoryStatus, deleteMemory } from '../ai-memory'
 
@@ -53,10 +62,18 @@ const statusLabel = memoryStatusLabel
 const sources = { user_explicit: '用户明确表达', user_corrected: '用户纠正', user_manual: '手动添加', ai_inferred: '行为推测' }
 const sourceLabel = value => sources[value] || '用户填写'
 
+const taste=ref(null)
+function toggleTaste() {
+  try {
+    uni.setStorageSync(roleStorageKey('tastePaused'),taste.value.learning)
+    load()
+  } catch { toast('设置未保存，请重试') }
+}
 function load() {
   error.value = ''
   try {
     roleName.value = currentRole().name
+    taste.value = tasteProfile()
     items.value = listMemories()
     counts.value = memoryCount()
   } catch (e) { error.value = e.message || '无法读取 AI 记忆。' }

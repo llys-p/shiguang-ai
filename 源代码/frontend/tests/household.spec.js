@@ -10,20 +10,19 @@ async function stock(page, name, count) {
   }
 }
 async function expand(page, label) {
-  const head = page.locator('.group-head:visible').filter({ hasText: label })
-  await expect(head.first()).toBeVisible()
-  const text = await head.first().innerText()
-  if (text.includes('展开')) await head.first().click()
+  await page.locator('.shelf-link').filter({hasText:'我的库存'}).click()
+  await page.locator('.stock-category').filter({hasText:label==='自己添加的食材'?'自定义':label}).click()
 }
 
 test('按个和根登记库存，计划采购与做饭后扣除同一份库存', async ({ page }) => {
   await page.goto('/index.html')
   await page.getByText('冰箱', { exact: true }).last().click()
+  await page.locator('.shelf-link').filter({hasText:'添加食材'}).click()
   await stock(page, '鸡蛋', 4)
   await stock(page, '西葫芦', 1)
   await expand(page, '蛋、豆、肉和海鲜')
-  await expand(page, '蔬菜')
   await expect(page.locator('.stock-row').filter({ hasText: '鸡蛋' })).toContainText('约4个')
+  await expand(page, '蔬菜')
   await expect(page.locator('.stock-row').filter({ hasText: '西葫芦' })).toContainText('约1根')
 
   await page.getByText('用冰箱食材找菜谱', { exact: true }).click()
@@ -35,6 +34,7 @@ test('按个和根登记库存，计划采购与做饭后扣除同一份库存',
   await page.getByText('查看饮食计划', { exact: true }).click()
 
   await page.getByText('冰箱', { exact: true }).last().click()
+  await page.locator('.shelf-link').filter({hasText:'去采购'}).click()
   await expect(page.getByText('需买 100 克 · 已买', { exact: true })).toBeVisible()
   await page.getByText('需买 100 克 · 已买', { exact: true }).click()
   await expect(page.getByText('冰箱食材够用', { exact: false })).toBeVisible()
@@ -45,14 +45,17 @@ test('按个和根登记库存，计划采购与做饭后扣除同一份库存',
   const household = await page.evaluate(() => JSON.parse(localStorage.getItem('sg.household')).data)
   expect(household.stock).toMatchObject({ 2: 0, 3: 0 })
   await page.getByText('冰箱', { exact: true }).last().click()
+  await page.locator('.shelf-link').filter({hasText:'我的库存'}).click()
   await expect(page.locator('.stock-row').filter({ hasText: '西葫芦' })).toHaveCount(0)
 })
 
 test('冰箱推荐按人数核对用量，一根西葫芦不会误判为备齐', async ({ page }) => {
   await page.goto('/index.html')
   await page.getByText('冰箱', { exact: true }).last().click()
+  await page.locator('.shelf-link').filter({hasText:'添加食材'}).click()
   await stock(page, '鸡蛋', 4)
   await stock(page, '西葫芦', 1)
+  await expand(page,'蔬菜')
   await page.getByText('用冰箱食材找菜谱', { exact: true }).click()
   await page.getByText('查看推荐', { exact: true }).click()
   await expect(page.locator('.card:visible').filter({ hasText: '西葫芦炒蛋' })).toContainText('缺 100 克')
@@ -60,16 +63,19 @@ test('冰箱推荐按人数核对用量，一根西葫芦不会误判为备齐',
 
 test('可直接自定义添加目录外食材，并在刷新后继续保存数量', async ({ page }) => {
   await page.goto('/index.html#/pages/pantry')
+  await page.locator('.shelf-link').filter({hasText:'添加食材'}).click()
   await page.getByText('＋ 自定义添加食材', { exact: true }).click()
   await page.locator('.custom-add input').first().fill('牛肝菌')
   await page.locator('.custom-add input').nth(1).fill('2')
   await page.locator('.unit-chip').filter({ hasText: '把' }).click()
   await page.getByText('放进冰箱', { exact: true }).click()
   await expand(page, '自己添加的食材')
+  await page.locator('.stock-row').first().click()
   await expect(page.locator('.custom-row input')).toHaveValue('牛肝菌')
   await expect(page.locator('.custom-row')).toContainText('约2把')
   await page.reload()
   await expand(page, '自己添加的食材')
+  await page.locator('.stock-row').first().click()
   await expect(page.locator('.custom-row input')).toHaveValue('牛肝菌')
   await expect(page.locator('.custom-row')).toContainText('约2把')
   let sentContext

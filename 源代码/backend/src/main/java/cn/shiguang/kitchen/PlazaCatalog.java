@@ -47,7 +47,7 @@ class PlazaCatalog {
     }
 
     /** 一次请求内复用的只读索引，避免为每张卡片重复查询。 */
-    record Snapshot(List<Card> cards, Map<Integer, Card> byId) {}
+    record Snapshot(List<Card> cards, Map<Integer, Card> byId, Map<Integer, List<RecipeLine>> linesByRecipe) {}
 
     Snapshot snapshot() {
         RecipeKnowledgeBase.Index index = knowledge.index();
@@ -84,7 +84,7 @@ class PlazaCatalog {
         }
         Map<Integer, Card> byId = new LinkedHashMap<>();
         for (Card card : cards) byId.put(card.id(), card);
-        return new Snapshot(cards, byId);
+        return new Snapshot(cards, byId, linesByRecipe);
     }
 
     List<Topic> topics(Snapshot snapshot) {

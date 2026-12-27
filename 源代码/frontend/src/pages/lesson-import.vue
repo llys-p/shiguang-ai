@@ -24,7 +24,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { splitNotes, importNotes } from '../lesson-import'
-import recipes from '../creator-recipes.json'
+import recipes from '../creator-catalog'
 import { lessonId } from '../lesson-notes'
 const raw = ref(''), report = ref(''), version = ref(0)
 const rows = computed(() => { version.value; return splitNotes(raw.value) })

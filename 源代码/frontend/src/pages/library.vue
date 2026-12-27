@@ -29,13 +29,13 @@
       <image v-if="recipePhoto(item.detail.dish.id, item.detail.dish.title)" class="recipe-cover" :src="recipePhoto(item.detail.dish.id, item.detail.dish.title).src" mode="aspectFit" lazy-load />
       <view class="title">{{ item.detail.dish.title }}</view>
       <view class="meta">
-        {{ item.detail.servings }} 人份 · {{ item.detail.dish.minutes }} 分钟　›
+        {{ item.detail.batchText || (item.detail.servings+' 人份') }} · {{ item.detail.dish.minutes }} 分钟　›
       </view>
       <view v-if="item.detail.tutorial" class="meta">
         教程来源 · {{ item.detail.tutorial.platform }}
       </view>
     </view>
-    <view class="meta">自定义菜谱保存在当前设备；内置菜谱收藏按当前角色同步。</view>
+    <view class="meta">作者食谱收藏和自定义菜谱按角色保存在本机；原内置菜谱收藏继续同步。</view>
   </view>
 </template>
 <script setup>

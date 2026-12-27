@@ -79,11 +79,17 @@ class RecommendationPreferences {
     }
 
     List<Ranked> rank(List<ScoredRecipe> candidates, Settings settings, Signals signals) {
+        return rank(candidates, settings, signals,
+                menu.linesByDish(candidates.stream().map(r -> r.dish().id()).toList(), 1));
+    }
+
+    List<Ranked> rank(List<ScoredRecipe> candidates, Settings settings, Signals signals,
+                      Map<Integer, List<RecipeLine>> linesByDish) {
         Settings valid = validate(settings == null ? defaults() : settings);
         Signals s = signals == null ? new Signals(Set.of(), Set.of(), Set.of(), null) : signals;
         List<Ranked> result = new ArrayList<>();
         for (ScoredRecipe recipe : candidates) {
-            List<RecipeLine> lines = menu.recipeLines(recipe.dish().id(), 1);
+            List<RecipeLine> lines = linesByDish.getOrDefault(recipe.dish().id(), List.of());
             Set<Integer> ids = new HashSet<>();
             for (RecipeLine line : lines) ids.add(line.id());
             int liked = intersection(ids, s.likedIngredients());

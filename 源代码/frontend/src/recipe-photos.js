@@ -1,3 +1,5 @@
+import sources from './recipe-cover-sources.json'
+import { atlasPhoto } from './atlas-recipes'
 // Photographs are examples of the named dish, not pictures of a user's exact portions.
 // Keep title checks so a modified or renamed recipe cannot inherit an inaccurate photo.
 const licensedPhotos = {
@@ -7,27 +9,21 @@ const licensedPhotos = {
   31: { title: '蒸水蛋', src: '/static/recipe-images/31.jpg', author: 'Suginami', license: 'CC0', source: 'https://commons.wikimedia.org/wiki/File:简单清水蒸蛋.jpg' },
 }
 
-const generatedTitles = {
-  2: '香菇豆腐汤', 3: '南瓜焖饭', 4: '西葫芦炒蛋', 5: '青菜豆腐汤',
-  6: '洋葱炒土豆片', 7: '韭菜炒绿豆芽', 9: '鸡胸肉玉米焖饭',
-  10: '黄瓜木耳拌面', 11: '冬瓜海带汤', 12: '红薯小米粥',
-  13: '蘑菇焖四季豆', 14: '白菜炖粉丝', 15: '青椒焖茄子',
-  16: '毛豆花生小煮', 17: '山药莲藕汤', 18: '豆豉五花肉炒菜花',
-  19: '腊肠胡萝卜饭', 20: '手撕卷心菜', 21: '香菇菠菜豆腐汤',
-  22: '白萝卜丝清汤', 23: '清炒花菜', 24: '蒜蓉西兰花',
-  25: '凉拌豆腐', 27: '清蒸南瓜', 28: '紫菜蛋花汤',
-  29: '牛奶燕麦配煎蛋', 30: '酸辣土豆丝',
-  32: '包子鸡蛋牛奶早餐', 33: '油条豆浆早餐',
-  34: '番茄鸡蛋米线', 35: '青菜鸡蛋汤面',
+let coverOrigin = ''
+export function setCoverOrigin(origin) {
+  coverOrigin = origin
 }
 
 export function recipePhoto(id, title) {
   const key = Number(id)
   const licensed = licensedPhotos[key]
   if (licensed?.title === title) return { ...licensed, kind: 'licensed' }
-  if (generatedTitles[key] === title) {
-    return { title, src: `/static/recipe-images/${key}.jpg`, kind: 'generated' }
+  const src = coverOrigin + '/static/web/recipe-covers/' + key + '.jpg'
+  if (key === 10 && title === '黄瓜木耳拌面') return { src, title, kind: 'generated' }
+  const entry = sources[key]
+  if (entry && entry[0] === title) {
+    const source = entry[1]
+    return { src, title, kind: 'reference', source, author: source.split('/')[2].replace(/^www[.]/, ''), license: '同款参考图' }
   }
-  return null
+  return atlasPhoto(key,title)
 }
-

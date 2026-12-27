@@ -2,11 +2,8 @@ const { test, expect } = require('@playwright/test')
 const { addShoppingItem, isCustomIngredientId, markCooked, pantryForCatalog, readHousehold, replaceStock, shoppingNeeds, stockForIngredient } = require('../src/household.js')
 
 async function expand(page, label) {
-  const head = page.locator('.group-head:visible').filter({ hasText: label })
-  if (await head.count()) {
-    const text = await head.first().innerText()
-    if (text.includes('展开')) await head.first().click()
-  }
+  await page.locator('.shelf-link').filter({hasText:'我的库存'}).click()
+  await page.locator('.stock-category').filter({hasText:label==='自己添加的食材'?'自定义':label}).click()
 }
 
 test('冰箱自定义食材可编辑和移除，别名按目录食材匹配', async ({ page }) => {
@@ -16,18 +13,25 @@ test('冰箱自定义食材可编辑和移除，别名按目录食材匹配', as
     data: { stock: { 999: 24 }, cooked: ['previous-meal'] },
   })))
   await page.getByText('冰箱', { exact: true }).last().click()
+  await page.locator('.shelf-link').filter({hasText:'添加食材'}).click()
   const search = page.locator('.search input')
   await search.fill('西红柿')
-  await page.getByText('＋ 番茄 · 1个', { exact: true }).click()
-  await page.getByText('＋ 番茄 · 1个', { exact: true }).click()
+  const tomato = page.locator('.quick-list uni-button').filter({has:page.getByText('＋ 番茄 · 1个',{exact:true})})
+  await tomato.click()
+  await expect(tomato).toContainText('已有约1个')
+  await tomato.click()
+  await expect(tomato).toContainText('已有约2个')
   await expand(page, '蔬菜')
   await expect(page.locator('.stock-row').filter({ hasText: '番茄' })).toContainText('约2个')
+
+  await page.locator('.shelf-link').filter({hasText:'添加食材'}).click()
   await search.fill('豌豆苗')
   await page.getByText('＋ 自定义添加食材', { exact: true }).click()
   await expect(page.locator('.custom-add .search input')).toHaveValue('豌豆苗')
   await expect(page.locator('.custom-fields')).toContainText('份')
   await page.getByText('放进冰箱', { exact: true }).click()
   await expand(page, '自己添加的食材')
+  await page.locator('.stock-row').first().click()
   const customName = page.locator('.custom-name input')
   await expect(customName).toHaveValue('豌豆苗')
   const customId = await page.evaluate(() => JSON.parse(localStorage.getItem('sg.household')).data.custom[0].id)
@@ -49,8 +53,9 @@ test('冰箱自定义食材可编辑和移除，别名按目录食材匹配', as
 
   await page.goto('/index.html')
   await page.getByText('冰箱', { exact: true }).last().click()
-  await expect(page.locator('.group-head').filter({ hasText: '自己添加的食材' })).toContainText('1 种')
+  await expect(page.locator('.stock-category').filter({ hasText: '自定义' }).locator('.stock-count')).toHaveText('1')
   await expand(page, '自己添加的食材')
+  await page.locator('.stock-row').first().click()
   await expect(page.locator('.custom-row')).toBeVisible()
   await expect(customName).toHaveValue('芥蓝苗')
   await expect(page.locator('.custom-row')).toContainText('约1份')

@@ -1,39 +1,53 @@
+import {atlasRow, atlasDetail} from './atlas-recipes'
+import { request as appRequest, apiRoot, connectionError } from './preview-request'
 import { isCustomIngredientId, readHousehold } from './household'
 import { currentRole, updateRole, roleStorageKey } from './roles'
 import { aiRequestHeaders } from './ai-settings'
 
-let apiRoot = import.meta.env.VITE_API_BASE || '/api'
-// #ifdef MP-WEIXIN
-apiRoot = import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8080/api'
-// #endif
 
 export function cookbookImage(name) {
   let origin = ''
   // #ifdef MP-WEIXIN
-  origin = (import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8085/api').replace(/\/api\/?$/, '')
+  origin = apiRoot.replace(/\/api\/?$/, '')
   // #endif
   return origin + '/static/web/cookbook/' + name
 }
 
+function serviceError(path, status) {
+  if (path !== '/plan-sessions' && !path.startsWith('/ai/')) return ''
+  const service = path === '/plan-sessions' ? '会话服务' : 'AI 服务'
+  if (status === 403 || status === 404) return service + '未接通，请检查预览版本和服务地址（' + status + '）。'
+  if (status === 429) return '请求较多，请稍等再试。'
+  if (status === 408 || status === 504) return service + '响应超时，请稍后重试。'
+  if (status >= 500) return service + '暂时不可用（' + status + '），请稍后重试。'
+  if (status === 400 || status === 422) return '消息或附带资料未通过校验，请缩短内容或新建对话。'
+  return ''
+}
+
 export function api(path, data, options = {}) {
+  // Local editorial rows share the existing detail page, not the server id namespace.
+  if (data===undefined && (!options.method || options.method==='GET')) {
+    const match=/^\/recipes\/(\d+)(?:\?servings=(\d+))?$/.exec(path)
+    if(match && atlasRow(match[1])) return Promise.resolve(atlasDetail(match[1],match[2],readHousehold()))
+  }
   let guestHeader = {}
   try {
     const token = uni.getStorageSync(roleStorageKey('planGuestToken'))
     if (typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token)) guestHeader = { Authorization: `Bearer ${token}` }
   } catch { /* 本机存储不可用时按未登录请求，公开菜谱仍可读取 */ }
   return new Promise((resolve, reject) =>
-    uni.request({
+    appRequest({
       url: apiRoot + path,
       method: options.method || (data === undefined ? 'GET' : 'POST'),
       header: { ...aiRequestHeaders(path), ...guestHeader, ...(options.headers || {}) },
       data,
-      timeout: options.timeout || (path === '/ai/workbench' || path === '/food-recognition' ? 45000 : 22000),
+      timeout: options.timeout || (path === '/ai/workbench' ? 60000 : path === '/food-recognition' ? 45000 : 22000),
       success: (r) => {
         if (r.statusCode >= 200 && r.statusCode < 300) resolve(r.data)
         else {
           const photoMessage = path === '/food-recognition' && typeof r.data?.message === 'string'
             ? r.data.message.slice(0, 100) : ''
-          const error = new Error(photoMessage || (r.statusCode === 422
+          const error = new Error(photoMessage || serviceError(path, r.statusCode) || (r.statusCode === 422
             ? '这项食材暂时没有符合当前忌口的替换方案。'
             : r.statusCode === 409 ? '这道菜已经安排在所选餐次。'
               : r.statusCode === 401 ? '计划身份已失效，请重新打开当前角色。'
@@ -42,7 +56,7 @@ export function api(path, data, options = {}) {
           reject(error)
         }
       },
-      fail: () => reject(new Error('连不上食光服务，请检查本地后端后重试。')),
+      fail: err => reject(new Error(connectionError(err))),
     }),
   )
 }
@@ -50,6 +64,10 @@ const tabPages = new Set(['home', 'plan', 'plaza', 'pantry', 'personal'])
 export function go(path) {
   const [page, query = ''] = path.split('?')
   if (tabPages.has(page)) {
+    if (page === 'pantry') {
+      const week = query.match(/(?:^|&)week=(\d{4}-\d{2}-\d{2})(?:&|$)/)?.[1]
+      if (week) uni.setStorageSync('sg.pendingShoppingWeek', week)
+    }
     if (page === 'plan') {
       const date = query.match(/(?:^|&)date=([^&]+)/)?.[1]
       if (date) uni.setStorageSync('sg.pendingPlanDate', decodeURIComponent(date))

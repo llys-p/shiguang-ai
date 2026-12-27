@@ -10,7 +10,143 @@
     "setting": {
       "urlCheck": false
     },
-    "usingComponents": true
+    "usingComponents": true,
+    "packOptions": {
+      "ignore": [
+        {
+          "type": "file",
+          "value": "static/recipe-images/10.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/11.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/12.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/13.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/14.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/15.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/16.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/17.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/18.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/19.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/2.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/20.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/21.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/22.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/23.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/24.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/25.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/27.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/28.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/29.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/3.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/30.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/32.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/33.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/34.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/35.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/4.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/5.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/6.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/7.jpg"
+        },
+        {
+          "type": "file",
+          "value": "static/recipe-images/9.jpg"
+        },
+        {
+          "type": "folder",
+          "value": "static/recipe-video-frames"
+        },
+        {
+          "value": "static/kitchen-photos",
+          "type": "folder"
+        }
+      ]
+    }
   },
   "uniStatistics": {
     "enable": false

@@ -10,6 +10,7 @@
       <view v-if="foodSummary" class="meta">今天已记录：{{ foodSummary }}</view>
       <view v-if="aiStatus.configured" class="meta">推荐时会与 {{ aiStatus.provider }} 分享当餐需求、目标、训练和饮食摘要及候选菜谱。生成新做法还会用到冰箱食材和数量。</view>
     </view>
+    <LeftoverChoice pair :date="date" :meal="meal"/>
     <view v-if="error" class="message">{{ error }} <button class="small" @click="refresh">重试</button></view>
     <template v-else>
       <view class="card">
@@ -71,11 +72,13 @@
   </view>
 </template>
 <script setup>
+import { tasteProfile } from '../meal-advice'
+import LeftoverChoice from '../components/LeftoverChoice.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api, getProfile, go, library, saveAuthoredRecipe, selection } from '../kitchen'
 import { withGuestCredential } from '../guest-plan'
-import { ingredientNameKey, readHousehold, stockForIngredient } from '../household'
+import { ingredientNameKey, cookingInventory, stockForIngredient } from '../household'
 import { effectiveGoal } from '../goal-periods'
 import { getPlanEntries, isPlanDate, planMeals, todayDate } from '../meal-plan'
 import { wellnessGoals } from '../wellness'
@@ -130,7 +133,7 @@ async function loadStatus() {
 function refresh() {
   try {
     profile.value = getProfile()
-    const household = readHousehold()
+    const household = cookingInventory()
     stock.value = household.stock
     customCount.value = household.custom.filter(item => item.grams > 0).length
     goal.value = effectiveGoal(date.value)
@@ -164,7 +167,7 @@ async function recommend() {
     if (error.value) throw new Error(error.value)
     const { result: builtIn } = await withGuestCredential(true, token =>
       api('/ai/meal-suggestions', requestBody(), { headers: { Authorization: `Bearer ${token}` } }))
-    matches.value = mergeAuthored(builtIn, requestText.value.trim(), readHousehold())
+    matches.value = mergeAuthored(builtIn, requestText.value.trim(), cookingInventory())
     searched.value = true
   } catch (e) { recommendError.value = e.message }
   finally { busy.value = false }
@@ -182,9 +185,9 @@ function requestBody() {
       requestText: meal.value === 'breakfast' ? ('早餐 ' + requestText.value.trim()).trim() : requestText.value.trim(),
       goal: goal.value,
       recentRecipeIds,
-      likedIngredients: profile.value.likes,
+      likedIngredients: tasteProfile(profile.value).likes,
       dislikedIngredients: profile.value.dislikes,
-      priorityIngredients: selection().priorityIngredients,
+      priorityIngredients: [...new Set([...(selection().priorityIngredients || []),...cookingInventory().priority])].slice(0,100),
       taste: taste.value,
       pantryFirst: pantryFirst.value,
       trainingKind: physical.value?.trainingKind || 'UNRECORDED',

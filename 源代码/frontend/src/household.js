@@ -1,3 +1,5 @@
+import { customUnit } from './pantry-units'
+import { isPlanDate, todayDate, shiftPlanDate } from './meal-plan'
 // 冰箱库存属于「家庭共享」数据：同一个设备上的所有角色共用同一份库存，
 // 因此不按角色加前缀；角色私有的身体数据、计划与记录另行隔离（见 roles.js）。
 export const householdScope = 'shared'
@@ -81,6 +83,8 @@ export function readHousehold() {
   const next = {
     stock: { ...saved.stock },
     cooked: [...saved.cooked],
+    deductions: { ...saved.deductions },
+    storage: { ...saved.storage },
     custom: custom.map(item => ({ ...item, id: item.id || newCustomIngredientId() })),
     customLinks: { ...saved.customLinks },
   }
@@ -88,7 +92,49 @@ export function readHousehold() {
   return next
 }
 
+export function storageStatus(meta, today = todayDate()) {
+  if (!meta?.expires) return ''
+  if (meta.expires < today) return '已过标注日期'
+  if (meta.expires === today) return '今天到期'
+  return meta.expires <= shiftPlanDate(today, 3) ? '临近到期' : ''
+}
+
+export function stockSignals(household, today = todayDate()) {
+  const stock = { ...household.stock }, priority = []
+  for (const [id, meta] of Object.entries(household.storage || {})) {
+    if (!(stock[id] > 0) || !meta.expires) continue
+    if (meta.expires < today) delete stock[id]
+    else if (storageStatus(meta, today)) priority.push(Number(id))
+  }
+  return { stock, priority }
+}
+
+// Read-only snapshot for recipes. Never use it to overwrite the raw inventory.
+export function cookingInventory(household = readHousehold(), today = todayDate()) {
+  const {stock,priority} = stockSignals(household,today)
+  const custom = household.custom.filter(item => {
+    const expires = household.storage?.[item.id]?.expires
+    return !expires || expires >= today
+  })
+  return {...household,stock,priority:priority.slice(0,100),custom}
+}
+
+export function saveStorage(item, zone, bought, expires) {
+  if (!['', '冷藏', '冷冻', '常温'].includes(zone) ||
+      bought && (!isPlanDate(bought) || bought > todayDate()) ||
+      expires && (!isPlanDate(expires) || bought && expires < bought))
+    throw new Error('请核对购买日期和到期日期。')
+  const next = readHousehold()
+  if (!stockForIngredient(next, item.id)) throw new Error('请先添加库存。')
+  next.storage = { ...next.storage, [item.id]: { name: item.name, zone, bought, expires } }
+  return saveHousehold(next)
+}
+
 function saveHousehold(next) {
+  for (const id of Object.keys(next.storage || {})) {
+    const key = isCustomIngredientId(id) ? id : Number(id)
+    if (!stockForIngredient(next, key)) delete next.storage[id]
+  }
   try {
     uni.setStorageSync(storageKey, next)
   } catch {
@@ -110,6 +156,13 @@ export function replaceStock(stock, custom, customLinks) {
   if (customLinks !== undefined) {
     if (!validCustomLinks(customLinks)) throw new Error('食材目录关联无效。')
     next.customLinks = { ...customLinks }
+    for (const [old, link] of Object.entries(customLinks)) {
+      const meta = next.storage?.[old], existing = next.storage?.[link.id]
+      if (meta && (!existing || (meta.expires && (!existing.expires || existing.expires > meta.expires)))) {
+        next.storage[link.id] = {...meta,name:link.name}
+      }
+      if (meta) delete next.storage[old]
+    }
   }
   return saveHousehold(next)
 }
@@ -147,10 +200,16 @@ export function stockForIngredient(household, id) {
     : household.stock[id] || 0
 }
 
+export function usableStock(household,id) {
+  const resolved = household.customLinks?.[id]?.id || id
+  const expires = household.storage?.[resolved]?.expires
+  return expires && expires < todayDate() ? 0 : stockForIngredient(household,id)
+}
+
 export function shoppingNeeds(entries, household) {
   const needs = new Map()
   for (const entry of entries) {
-    if (household.cooked.includes(entry.key)) continue
+    if (entry.leftoverKey || household.cooked.includes(entry.key)) continue
     for (const ingredient of entry.detail.ingredients) {
       const item = resolveIngredient(ingredient, household)
       const current = needs.get(item.id) || { id: item.id, name: item.name, grams: 0 }
@@ -159,7 +218,7 @@ export function shoppingNeeds(entries, household) {
     }
   }
   return [...needs.values()].map(item => {
-    const stock = stockForIngredient(household, item.id)
+    const stock = usableStock(household, item.id)
     return { ...item, stock, buy: Math.max(0, item.grams - stock) }
   })
 }
@@ -169,6 +228,7 @@ export function addShoppingItem(item) {
     throw new Error('采购数量无效。')
   const next = readHousehold()
   const resolved = resolveIngredient(item, next)
+  if (usableStock(next,resolved.id) !== stockForIngredient(next,resolved.id)) throw new Error("请先在库存中处理已过期的" + resolved.name)
   if (resolved.grams <= stockForIngredient(next, resolved.id)) return next
   if (isCustomIngredientId(resolved.id)) {
     const custom = next.custom.find(candidate => candidate.id === resolved.id)
@@ -195,7 +255,7 @@ export function addPantryGrams(items, ingredients) {
     const grams = Number(item?.grams)
     if (!Number.isInteger(grams) || grams < 1 || grams > 5000)
       throw new Error(`第 ${index + 1} 项克数请填写 1 至 5000 的整数。`)
-    return { name, grams }
+    return { name, grams, unit: customUnit(item.unit).unit }
   })
   const next = readHousehold()
   const capped = grams => pantryGrams(Math.min(50000, grams))
@@ -212,7 +272,7 @@ export function addPantryGrams(items, ingredients) {
     const key = ingredientNameKey(name)
     const existing = next.custom.find(item => ingredientNameKey(item.name) === key)
     if (existing) existing.grams = capped(existing.grams + grams)
-    else next.custom.push({ id: newCustomIngredientId(), name, unit: '份', grams: capped(grams) })
+    else next.custom.push({ id: newCustomIngredientId(), name, unit: row.unit, grams: capped(grams) })
     if (!created.includes(name)) created.push(name)
   }
   if (!matched.length && !created.length) throw new Error('没有可放进冰箱的食材。')
@@ -220,19 +280,65 @@ export function addPantryGrams(items, ingredients) {
   return { matched, created, household: next }
 }
 
-export function markCooked(entry) {
+function adjustStock(next, item, delta) {
+  const resolved = resolveIngredient(item, next)
+  const grams = pantryGrams(stockForIngredient(next, resolved.id) + delta)
+  if (isCustomIngredientId(resolved.id)) {
+    const custom = next.custom.find(row => row.id === resolved.id)
+    if (custom) custom.grams = grams
+    else next.custom.push({ id: resolved.id, name: pantryName(resolved.name), grams })
+  } else next.stock[resolved.id] = grams
+}
+
+export function markCooked(entry, allowShortage = false) {
   const next = readHousehold()
+  if (entry.leftoverKey || String(entry.key).startsWith("saved-")) throw new Error("留餐无需再次扣库存")
   if (next.cooked.includes(entry.key)) return next
-  for (const ingredient of entry.detail.ingredients) {
-    const item = resolveIngredient(ingredient, next)
-    const remaining = Math.max(0, stockForIngredient(next, item.id) - item.grams)
-    if (isCustomIngredientId(item.id)) {
-      const custom = next.custom.find(candidate => candidate.id === item.id)
-      if (custom) custom.grams = remaining
-    } else {
-      next.stock[item.id] = remaining
-    }
+  const needs = shoppingNeeds([entry], next)
+  const short = needs.filter(row => row.buy)
+  if (short.length && !allowShortage) {
+    const error = new Error('库存不足：' + short.map(row => row.name + '缺' + row.buy + '克').join('、'))
+    error.shortage = true
+    throw error
   }
+  const used = []
+  for (const { id, name, grams, stock } of needs) {
+    const amount = Math.min(stock, grams)
+    if (!amount) continue
+    adjustStock(next, { id, name }, -amount)
+    used.push({ id, name, grams: amount, storage: next.storage?.[id] })
+  }
+  next.deductions = { ...next.deductions, [entry.key]: used }
   next.cooked.push(entry.key)
+  return saveHousehold(next)
+}
+
+export function undoCooked(key) {
+  const next = readHousehold()
+  if (!next.cooked.includes(key)) return next
+  const used = next.deductions?.[key]
+  if (!Array.isArray(used)) throw new Error('旧记录没有扣减明细，请手动核对库存。')
+  for (const item of used) {
+    const id = next.customLinks?.[item.id]?.id || item.id
+    const current = next.storage[id]
+    if (item.storage && (!current || (item.storage.expires && (!current.expires || item.storage.expires < current.expires))))
+      next.storage[id] = item.storage
+    adjustStock(next, item, item.grams)
+  }
+  delete next.deductions[key]
+  next.cooked = next.cooked.filter(value => value !== key)
+  return saveHousehold(next)
+}
+
+export function purchaseBatch(rows) {
+  if (!rows.length) throw new Error('请先选购食材')
+  const next = readHousehold()
+  for (const item of rows) {
+    const grams = pantryGrams(item.amount)
+    if (!grams) throw new Error('实际购买量应大于零')
+    if (usableStock(next,item.id) !== stockForIngredient(next,item.id)) throw new Error("请先在库存中处理已过期的" + item.name)
+    if (stockForIngredient(next, item.id) !== item.stock) throw new Error('库存已变动，请重新核对')
+    adjustStock(next, item, grams)
+  }
   return saveHousehold(next)
 }

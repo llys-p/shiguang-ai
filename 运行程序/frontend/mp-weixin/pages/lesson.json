@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "视频笔记",
-  "usingComponents": {}
+  "usingComponents": {
+    "original-guide": "../components/OriginalGuide"
+  }
 }

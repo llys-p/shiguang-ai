@@ -3,8 +3,18 @@
     <view class="heading">{{ recipe.guide ? recipe.title : video.label }}</view>
     <view v-if="recipe.guide" class="meta">{{ video.label }}</view>
     <view class="meta">{{ platformOf(video) }} · {{ video.author }}</view>
-    <image v-if="!textOnly" class="hero" :src="photo.src" mode="aspectFill" @click="preview(0)" />
-    <view v-if="recipe.guide" class="meta">图文改编自 HowToCook（Unlicense）· 视频为独立参考</view>
+    <!-- #ifdef H5 -->
+    <TutorialPlayer v-if="!textOnly" @active="playerOpen = $event" @reading="reading = $event" :has-guide="true" ref="tutorialPlayer" :url="video.url" zoom @zoom="preview(0)" :auto-start="autoStart">
+      <image class="hero" :src="photo.src" mode="widthFix" />
+    </TutorialPlayer>
+    <VideoChoices v-if="!textOnly && !editing" :videos="recipe.videos" :selected="video.url" @choose="switchLesson" />
+    <!-- #endif -->
+    <view v-show="!playerOpen || reading">
+    <!-- #ifndef H5 -->
+    <image v-if="!textOnly" class="hero" :src="photo.src" mode="widthFix" @click="preview(0)" />
+    <OriginalGuide v-if="!textOnly && originals[lessonId(video)]" :guide="originals[lessonId(video)]" />
+    <!-- #endif -->
+    <view v-if="recipe.guide" class="meta">下方图文改编自 HowToCook（Unlicense）· 与视频做法独立</view>
     <view v-else class="meta">配图为{{ recipe.title }}示意 · {{ photo.author ? photo.author + ' · ' + photo.license : 'AI 生成' }}</view>
     <button v-if="photo.source" class="small" @click="copy(photo.source)">复制图文来源</button>
     <view class="chips">
@@ -17,7 +27,7 @@
     <view v-if="recipe.guide" class="card">
       <view class="row">
         <view class="title">{{ recipe.guide.portion }}</view>
-        <button class="small" @click="textOnly = !textOnly">{{ textOnly ? '显示图片' : '纯文字' }}</button>
+        <button class="small" @click="playerOpen = false; textOnly = !textOnly">{{ textOnly ? '显示图片' : '纯文字' }}</button>
       </view>
       <view class="title">食材与用量</view>
       <view class="guide-copy">{{ recipe.guide.ingredients }}</view>
@@ -35,18 +45,18 @@
       <view class="meta">{{ baseIngredients }}</view>
       <view v-for="(step,i) in base.steps" :key="i" class="base-step">{{ i+1 }}. {{ step }}</view>
     </view>
+    <button v-if="!editing && !source" class="secondary" @click="editing = true">写笔记</button>
     <view v-if="editing" class="card">
-      <view class="title">整理成图文</view>
-      <view class="meta">粘贴评论区 AI 总结、字幕或音频转写。加上「食材：」「做法：」可分栏。只在本机处理。</view>
-      <textarea v-model="draft" class="notes" :maxlength="12000" placeholder="食材：鸡蛋、温水……&#10;做法：打散鸡蛋……" />
-      <view class="meta">{{ draft.length }} / 12000 · 保存前请核对分量和时间</view>
+      <view class="title">写笔记</view>
+      <textarea v-model="draft" class="notes" :maxlength="12000" placeholder="记下火候、调味，或下次想试的做法…" />
+      <view class="meta">{{ draft.length }} / 12000</view>
       <view class="chips">
-        <button class="small picked" :disabled="!valid" @click="save">保存到本机</button>
-        <button v-if="source" class="small" @click="cancel">取消</button>
+        <button class="small picked" :disabled="!valid" @click="save">保存笔记</button>
+        <button class="small" @click="cancel">取消</button>
       </view>
     </view>
     <view v-if="valid" class="card">
-      <view class="meta">{{ editing ? '整理预览' : saved ? '我的笔记' : prepOnly(video) ? '平台文稿 · 仅备菜节选' : '平台公开文稿整理 · 未核对原片' }}</view>
+      <view class="meta">{{ editing ? '笔记预览' : saved ? '我的笔记' : prepOnly(video) ? '平台文稿 · 仅备菜节选' : '平台公开文稿整理 · 未核对原片' }}</view>
       <view v-if="note.ingredients.length" class="title">食材与调味</view>
       <view>{{ note.ingredients.join('、') }}</view>
       <view v-if="note.steps.length" class="title">做法与要点</view>
@@ -57,17 +67,30 @@
       </view>
     </view>
     <button v-if="!editing && valid" class="secondary" @click="requestAdaptation(recipe,video)">带笔记去 AI 调整</button>
+    </view>
   </view>
 </template>
 <script setup>
+// #ifndef H5
+import OriginalGuide from '../components/OriginalGuide.vue'
+import originals from '../original-guides.json'
+// #endif
+// #ifdef H5
+import VideoChoices from '../components/VideoChoices.vue'
+import TutorialPlayer from '../components/TutorialPlayer.vue'
+const tutorialPlayer = ref(null)
+onHide(() => tutorialPlayer.value?.stop())
+// #endif
 import { ref, computed } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
-import recipes from '../creator-recipes.json'
+import { onHide, onLoad } from '@dcloudio/uni-app'
+import recipes from '../creator-catalog'
 import { api, go, getProfile, toast, cookbookImage } from '../kitchen'
 import { recipePhoto } from '../recipe-photos'
 import { requestAdaptation, platformOf } from '../creator-lessons'
 import { lessonId, prepOnly, defaultNote, readNote, saveNote, parseNote } from '../lesson-notes'
 const recipe = ref(null), video = ref(null), saved = ref(''), draft = ref(''), editing = ref(false)
+const reading = ref(false)
+const playerOpen = ref(false)
 const textOnly = ref(false)
 const photos = computed(() => recipe.value?.guide?.pics.map(p => p && cookbookImage(p)) || [])
 const photo = computed(() => recipe.value.guide
@@ -83,7 +106,12 @@ const valid = computed(() => note.value.ingredients.length + note.value.steps.le
 const base = ref(null)
 const baseIngredients = computed(() => base.value?.ingredients.map(i => i.name + ' ' + i.grams + ' 克').join('、'))
 const validPreview = computed(() => editing.value && valid.value)
-onLoad(({ id }) => {
+const autoStart = ref(false)
+function switchLesson(item) {
+  uni.redirectTo({ url: '/pages/lesson?id=' + lessonId(item) + '&play=1' })
+}
+onLoad(({ id, play }) => {
+  autoStart.value = play === '1'
   recipe.value = recipes.find(r => r.videos.some(v => lessonId(v) === id))
   if (!recipe.value) return toast('未找到对应视频')
   video.value = recipe.value.videos.find(v => lessonId(v) === id)
@@ -96,7 +124,7 @@ onLoad(({ id }) => {
       }).catch(() => { base.value = null })
   }
 })
-function cancel() { draft.value = source.value; editing.value = !source.value }
+function cancel() { draft.value = source.value; editing.value = false }
 function save() {
   try {
     saveNote(video.value, draft.value.trim())
@@ -120,7 +148,7 @@ function open() { window.open(video.value.url, '_blank', 'noopener,noreferrer') 
 .process { width: 100%; border-radius: 18rpx; margin-bottom: 12rpx }
 .guide-copy { line-height: 1.8; color: #674535 }
 .base-step { margin-top: 16rpx; line-height: 1.65 }
-.hero { width: 100%; height: 345rpx; border-radius: 24rpx; margin: 20rpx 0 6rpx }
+.hero { width: 100%; display:block; height:auto; border-radius: 24rpx }
 .chips,.title { margin: 20rpx 0 10rpx }
 .notes { width: 100%; height: 280rpx; background: #fff5e9; padding: 16rpx; margin-top: 18rpx; box-sizing: border-box; border-radius: 14rpx }
 .line { line-height: 1.7; margin: 16rpx 0; overflow-wrap: anywhere }
