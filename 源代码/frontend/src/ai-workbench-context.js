@@ -1,10 +1,11 @@
 import { currentRole, roleStorageKey } from './roles'
 import { getProfile, library, selection } from './kitchen'
-import { readHousehold } from './household'
+import { stockSignals, readHousehold } from './household'
 import { effectiveGoal } from './goal-periods'
 import { getPlanEntries, todayDate } from './meal-plan'
 import { readBodyProfile, latestWeight } from './body-profile'
 import { readWellness, foodGroupTotals } from './wellness'
+import { tasteProfile, leftoverOptions } from './meal-advice'
 import { memoryContext } from './ai-memory'
 
 const MAX_PLAN = 50
@@ -33,6 +34,7 @@ export function buildWorkbenchContext({ date = todayDate(), includeHistory = fal
   const body = clone(readBodyProfile())
   const wellness = clone(readWellness())
   const household = clone(readHousehold())
+  const signals = stockSignals(household, date)
   const plan = clone(getPlanEntries())
   const day = wellness.days?.[date] || { foods: [], physical: null }
   const recentDays = includeHistory
@@ -43,7 +45,7 @@ export function buildWorkbenchContext({ date = todayDate(), includeHistory = fal
     profile,
     body: { ...body, latestWeight: safe(() => latestWeight(body, wellness, date), null) },
     goal: effectiveGoal(date),
-    household: { stock: household.stock || {}, custom: household.custom || [], customLinks: household.customLinks || {} },
+    household: { stock: signals.stock, priority: signals.priority, custom: household.custom.filter(item => !household.storage?.[item.id]?.expires || household.storage[item.id].expires >= date), customLinks: household.customLinks || {} },
     today: { date, foods: day.foods || [], physical: day.physical || null, totals: foodGroupTotals(day.foods || []) },
     plan: plan.filter(entry => entry.date >= date).sort((a, b) => a.date.localeCompare(b.date) || (MEAL_ORDER[a.meal] ?? 9) - (MEAL_ORDER[b.meal] ?? 9) || String(a.key).localeCompare(String(b.key))).slice(0, MAX_PLAN),
     selection: clone(selection()),
@@ -68,6 +70,12 @@ export function buildAiContext({ date = todayDate() } = {}) {
     const stored = uni.getStorageSync(roleStorageKey('profile')) || uni.getStorageSync(roleStorageKey('query'))
     return Array.isArray(stored?.tools) && stored.tools.length ? profile.tools : undefined
   }, undefined)
+  const taste = safe(()=>tasteProfile(profile,date),null)
+  const extra = (taste?.notes || []).map(content=>({type:content.startsWith('喜欢：') || content.startsWith('不喜欢：') ? 'PREFERENCE' : 'INFERRED',source:'meal_history',content:content.slice(0,120)}))
+  for (const row of safe(()=>leftoverOptions(),[]).slice(0,3)) {
+    extra.push({type:'TEMPORARY',source:'leftover',expiresAt:row.target,
+      content:(row.label+'可搭配留餐「'+row.title.slice(0,40)+'」余'+row.amount+'份。先确认保存情况，只推荐配菜，不要重复制作、扣库存或直接排入计划。').slice(0,120)})
+  }
   const result = {
     roleName: full.role.name,
     budget: profile.budgetPreference === 'economy' ? 'light' : full.role.budget,
@@ -83,9 +91,9 @@ export function buildAiContext({ date = todayDate() } = {}) {
     customStock: (full.household.custom || []).filter(item => item.grams > 0).slice(0, 100)
       .map(item => ({ name: String(item.name).slice(0, 40), grams: item.grams })),
     goal: full.goal,
-    likedIngredients: profile.likes,
+    likedIngredients: taste?.likes || profile.likes,
     dislikedIngredients: profile.dislikes,
-    priorityIngredients: selectionData.priorityIngredients,
+    priorityIngredients: [...new Set([...(selectionData.priorityIngredients || []), ...full.household.priority])].filter(id => full.household.stock[id] > 0).slice(0,100),
     profile: {
       heightCm: body.heightCm,
       weightKg: body.latestWeight?.weightKg ?? body.weightKg,
@@ -95,9 +103,9 @@ export function buildAiContext({ date = todayDate() } = {}) {
       dietGoal: full.goal,
     },
     currentPlan: full.plan.map(item => `${item.date} ${item.meal}: ${item.detail?.dish?.title || ''}`).join('\n').slice(0, 1000),
-    lastRecipeIds: full.plan.map(item => item.detail?.dish?.id).filter(id => Number.isInteger(id) && id > 0).slice(0, 3),
+    lastRecipeIds: full.plan.filter(item=>!item.detail?.atlasKey).map(item => item.detail?.dish?.id).filter(id => Number.isInteger(id) && id > 0).slice(0, 3),
     todayFoods: (full.today.foods || []).slice(0, 30).map(({ name, meal, group, grams }) => ({ name: String(name).slice(0, 60), meal, group, grams })),
-    memories: safe(() => memoryContext(date), []),
+    memories: [...safe(() => memoryContext(date), []),...extra].slice(0,20),
     todayPhysical: full.today.physical ? {
       trainingKind: full.today.physical.trainingKind,
       activityMinutes: full.today.physical.activityMinutes,

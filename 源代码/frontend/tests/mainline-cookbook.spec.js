@@ -5,5 +5,5 @@ test('8085 冰箱和美食广场原入口保留', async ({page})=>{
   await page.getByText('美食广场',{exact:true}).last().click()
   await expect(page.locator('.search-input')).toBeVisible()
   await page.locator('.creator-entry').click()
-  await expect(page.getByText(/29 道菜 · 43 条视频/)).toBeVisible()
+  await expect(page.getByText(/29 道菜 · 60 条视频/)).toBeVisible()
 })

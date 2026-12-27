@@ -1,5 +1,6 @@
+import {atlasRow} from './atlas-recipes'
 import { api, getProfile } from './kitchen'
-import { getPlanEntries, isPlanDate, mirrorGuestPlan, planMeals, todayDate } from './meal-plan'
+import { getPlanEntries, isPlanDate, mirrorGuestPlan, planMeals, savePlanEntry, todayDate } from './meal-plan'
 import { roleStorageKey } from './roles'
 
 const tokenKey = () => roleStorageKey('planGuestToken')
@@ -66,6 +67,7 @@ export async function addBuiltinPlan({ recipeId, date, meal, servings }) {
   if (tokenKey() !== activeTokenKey) throw new Error('角色已切换，请重新选择菜谱。')
   if (detail.ingredients.some(item => getProfile().avoid.includes(item.id)))
     throw new Error('这道菜含当前忌口食材，无法加入计划。')
+  if (atlasRow(recipeId)) return savePlanEntry({date,meal,detail})
   const { result: saved } = await withGuestCredential(true, credential =>
     tokenKey() === activeTokenKey
       ? api('/plans/entries', { recipeId, date, meal, servings }, { headers: header(credential) })
@@ -137,7 +139,7 @@ export async function removeGuestPlan(serverId) {
 
 export async function persistLocalBuiltinPlan(entry) {
   const recipeId = entry?.detail?.dish?.id
-  if (entry?.serverId || entry?.detail?.customRecipe || entry?.detail?.flavorExtras?.length || !Number.isInteger(recipeId) || recipeId < 1 ||
+  if (entry?.leftoverKey || entry?.serverId || entry?.detail?.customRecipe || entry?.detail?.flavorExtras?.length || !Number.isInteger(recipeId) || recipeId < 1 ||
       !isPlanDate(entry.date) || entry.date < todayDate()) return null
   const { result: saved } = await withGuestCredential(true, credential => api('/plans/entries', {
     recipeId, date: entry.date, meal: entry.meal, servings: entry.detail.servings,

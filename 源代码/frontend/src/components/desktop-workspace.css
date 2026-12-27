@@ -1,0 +1,291 @@
+/* Loaded by the H5 left window only. uni-app keeps the native bottom tabs on small screens. */
+@media screen and (min-width:1024px) {
+  .sg-rail{position:fixed;inset:0 auto 0 0;width:208px;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:4px;padding:32px 16px;background:#f9f7f0;border-right:1px solid #dcded1;color:#304b3a;font-family:system-ui,"Microsoft YaHei",sans-serif}
+  .sg-brand{display:flex;align-items:center;gap:12px;padding:0 9px 24px;margin-bottom:16px;border-bottom:1px solid #dce1d4}
+  .sg-brand strong{display:block;font-size:21px;line-height:1.25;letter-spacing:.02em;color:#223e2b}
+  .sg-brand span:not(.sg-brand-mark){display:block;margin-top:4px;color:#657363;font-size:12px;line-height:1.4;letter-spacing:.10em}
+  .sg-brand-mark{position:relative;display:block;flex:0 0 40px;height:40px;border-radius:13px;background:#28543e}
+  .sg-brand-mark i,.sg-brand-mark b{position:absolute;display:block}
+  .sg-brand-mark i{top:19px;left:8px;width:24px;height:12px;background:#fff5df;border-radius:2px 2px 16px 16px}
+  .sg-brand-mark b{top:8px;left:20px;width:10px;height:8px;border-radius:9px 2px 9px 2px;background:#d6df96;transform:rotate(-12deg)}
+  .sg-rail-label{padding:4px 12px 7px;color:#687168;font-size:12px;font-weight:650;letter-spacing:.08em}
+  .sg-ai-group{margin-top:19px;border-top:1px solid #dce1d4;padding-top:19px}
+  .sg-nav-link{position:relative;display:flex;align-items:center;gap:12px;box-sizing:border-box;height:44px;padding:0 14px;border-radius:11px;color:#485648;text-decoration:none;font-size:15px;font-weight:500;white-space:nowrap}
+  .sg-nav-link img{width:22px;height:22px;object-fit:contain}
+  .sg-nav-link:hover{background:#eeefe6;color:#26442f}
+  .sg-nav-link.is-here{background:#e2ebda;color:#203f2b;font-weight:700}
+  .sg-nav-link.is-here::before{content:"";position:absolute;left:2px;top:13px;bottom:13px;width:3px;border-radius:2px;background:#426646}
+  .sg-rail :focus-visible,:root:has(uni-layout.uni-app--showleftwindow) uni-main :focus-visible{outline:2px solid #336547;outline-offset:2px}
+  :root:has(uni-layout.uni-app--showleftwindow) uni-main{min-width:0}
+  :root:has(uni-layout.uni-app--showleftwindow) uni-tabbar{display:none!important}
+
+  :root:has(uni-layout.uni-app--showleftwindow) .page{box-sizing:border-box;width:100%;max-width:850px;margin-inline:auto;padding-inline:clamp(24px,2.5vw,42px)}
+  :root:has(uni-layout.uni-app--showleftwindow) .page:is(.sg-home,.sg-plan,.sg-personal,.plaza,#food-top){max-width:1220px;padding:28px clamp(24px,2.8vw,48px) 48px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home button,:root:has(uni-layout.uni-app--showleftwindow) #food-top button,:root:has(uni-layout.uni-app--showleftwindow) .plaza button{cursor:pointer}
+  :root:has(uni-layout.uni-app--showleftwindow) .page .heading{font-size:30px;line-height:1.25}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .pantry-title{margin:0 0 12px}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .shelf-nav{display:flex;width:max-content;max-width:100%;box-sizing:border-box;gap:4px;margin:0 0 22px;padding:4px;border:1px solid #d5ddcb;border-radius:15px;background:#f3f3e9;box-shadow:0 3px 14px rgba(52,70,39,.07)}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .shelf-link{flex:0 1 auto;margin:0;min-width:108px;min-height:39px;padding:0 12px;border-radius:11px;box-sizing:border-box;font-size:14px}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .stock-list{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+  :root:has(uni-layout.uni-app--showleftwindow) #pantry-add:has(.catalog-all){display:grid;grid-template-columns:minmax(260px,.82fr) minmax(0,1.18fr);align-items:start;gap:20px}
+  :root:has(uni-layout.uni-app--showleftwindow) #pantry-add>.quick-card,:root:has(uni-layout.uni-app--showleftwindow) #pantry-add>.catalog-all{margin:0;min-width:0}
+  :root:has(uni-layout.uni-app--showleftwindow) #pantry-add>.catalog-all{box-sizing:border-box;padding:18px 20px;border:1px solid #dce2d2;border-radius:18px;background:#fffdf7}
+  :root:has(uni-layout.uni-app--showleftwindow) #pantry-add .quick-list,:root:has(uni-layout.uni-app--showleftwindow) #pantry-add .catalog-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:7px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza>*{grid-column:1/-1;min-width:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza>.searchbar{grid-column:1;margin:12px 0}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza>.creator-entry{grid-column:2;align-self:center;width:auto;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .grid{grid-template-columns:repeat(auto-fill,minmax(202px,1fr));gap:16px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .featured-swiper{height:200px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plaza-head{margin:0 0 18px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plaza-head h1{margin:0;color:#293f32;font-size:30px;line-height:1.25}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plaza-head p{margin:6px 0 0;color:#65715f;font-size:14px;line-height:1.5}
+  :root:has(uni-layout.uni-app--showleftwindow) .workbench{box-sizing:border-box;width:min(100%,1110px);max-width:none;height:calc(100dvh - var(--window-top,44px));margin-inline:auto;padding-inline:clamp(12px,2vw,32px)}
+  :root:has(uni-layout.uni-app--showleftwindow) .ai-mask{box-sizing:border-box;justify-content:flex-end;align-items:flex-end;padding:20px 24px}
+  :root:has(uni-layout.uni-app--showleftwindow) .ai-mask .ai-panel{width:min(430px,48vw);max-height:min(76vh,750px);border:1px solid #d5ddcb;border-radius:20px;box-shadow:0 16px 50px #1a312b38}
+}
+.sg-plaza-head{display:none}
+@media screen and (min-width:1024px){:root:has(uni-layout.uni-app--showleftwindow) .sg-plaza-head{display:block}}
+@media screen and (min-width:1180px){
+  :root:has(uni-layout.uni-app--showleftwindow) :is(.sg-home,.sg-plan,.sg-personal){display:grid;align-items:start;gap:15px 18px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root:has(uni-layout.uni-app--showleftwindow) :is(.sg-home,.sg-plan,.sg-personal)>*{grid-column:1/-1;min-width:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home>.energy-card,:root:has(uni-layout.uni-app--showleftwindow) .sg-home>.today-card,:root:has(uni-layout.uni-app--showleftwindow) .sg-personal>.rows{grid-column:auto;margin:0;align-self:stretch}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .hero{min-height:176px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-personal>.rows:last-of-type{grid-column:1/-1}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan{grid-template-columns:repeat(3,minmax(0,1fr))}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan>.calendar-panel,:root:has(uni-layout.uni-app--showleftwindow) .sg-plan>.nutrition-day,:root:has(uni-layout.uni-app--showleftwindow) .sg-plan>.week-card{margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan>.day-head{grid-column:1;margin:0;align-self:center}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan>.arrange-row{grid-column:2/-1;margin:0;justify-content:flex-end}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan>.arrange-row>*{flex:0 1 auto;min-width:125px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan>.meal-card{grid-column:auto;align-self:stretch;box-sizing:border-box;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan .meal-card .entry{display:flex;flex-wrap:wrap;align-items:start;gap:7px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan .meal-card .entry-recipe{flex:1 1 100px;min-width:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan .meal-card .entry-actions{width:100%;flex-wrap:wrap}
+}
+
+@media screen and (min-width:1024px){
+  /* Tab pages already have a contextual title. Keep uni-app's native back bar on secondary routes. */
+  :root:has(uni-layout.uni-app--showleftwindow) uni-page[type="tabBar"]{--window-top:0px;--window-bottom:0px}
+  :root:has(uni-layout.uni-app--showleftwindow) uni-page[type="tabBar"]>uni-page-head{display:none}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .creator-entry{gap:8px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .food-types{grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .featured-image{width:46%;border-radius:26% 0 0 26% / 100% 0 0 100%}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .featured-image>div,
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .thumb>div{background-size:cover!important}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .featured-copy{left:30px;top:30px}
+}
+
+@media screen and (min-width:1024px){
+  /* Keep a left-docked assistant on the content edge, not on top of navigation links. */
+  :root:has(uni-layout.uni-app--showleftwindow) .dock-area{left:208px}
+}
+
+/* Desktop workspace utilities. No change to touch layouts under 1024px. */
+@media screen and (min-width:1024px){
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-board-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;line-height:1.4}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-board-heading h2{font-size:18px;color:#254b36;font-weight:700;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-board-heading span{font-size:12px;color:#687668}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-board-heading button{margin:0;padding:2px 5px;background:none;color:#315c43;font-size:12px;line-height:1.5;white-space:nowrap}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-today-actions{display:flex;flex-direction:column;gap:10px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-action-tile{display:flex;align-items:center;min-width:0;gap:10px;padding:16px 13px;margin:0;color:#304d39;background:#fffefa;text-align:left;line-height:1.45;border:1px solid #e4e2d4;border-radius:14px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-action-tile:hover{border-color:#7e9b7c;background:#f4f7ed}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-tile-icon{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:11px;background:#e7eddf;color:#386344;font-size:22px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-tile-ai{background:#28543e;color:#ffebaf}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-tile-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-tile-copy strong{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-tile-copy span{font-size:12px;color:#697464;overflow-wrap:anywhere}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-tile-arrow{font-size:22px;color:#608169}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-today-due{display:flex;align-items:center;gap:10px;flex-wrap:wrap;box-sizing:border-box;padding:10px 12px;border:1px solid #ead7b2;border-radius:11px;background:#fff4df;color:#7c593c;font-size:13px;line-height:1.5}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-today-due>span{flex:1 1 220px;overflow-wrap:anywhere}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-today-due button{margin:0;padding:3px 10px;background:#f3e4c6;color:#704a27;font-size:12px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .next-meal{display:none}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-pantry-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 20px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-overview-tile{display:flex;flex-direction:column;gap:5px;margin:0;padding:17px 18px;min-width:0;background:#fffcf7;color:#475e45;border:1px solid #e4dfd0;border-radius:15px;text-align:left;line-height:1.4}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-overview-tile.selected,.sg-overview-tile:hover{border-color:#99b094;background:#eef2e5}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-overview-tile>span:first-child{font-size:14px;font-weight:700}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-overview-tile>span:last-child{font-size:12px;color:#63765d}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-overview-tile strong{font-size:32px;font-variant-numeric:tabular-nums;color:#25523a;line-height:1.15}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-overview-tile small{font-size:13px;font-weight:400;color:#6c775f}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-stock-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-stock-tools uni-input{flex:1 1 240px;min-width:0;box-sizing:border-box;height:40px;padding:8px 13px;border:1px solid #d9ddcc;border-radius:9px;background:#fffefa;font-size:14px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-stock-tools button,.sg-stock-empty button{background:#ecf0e4;color:#395843;border:1px solid #dce4d3;border-radius:9px;font-size:12px;margin:0;padding:8px 12px;line-height:1.5}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-stock-tools button[aria-pressed=true]{background:#346246;color:white;border-color:#346246}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-stock-result{font-size:12px;color:#687266;min-width:50px;text-align:center}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-stock-empty{padding:20px;text-align:center;border-radius:12px;background:#fffdf7;color:#687766;font-size:14px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-stock-empty button{display:inline-block;margin:0 8px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plaza-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plaza-library{display:flex;gap:8px;flex-shrink:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plaza-library button{background:#fffaf1;border:1px solid #e8d8bb;margin:0;padding:8px 12px;line-height:1.5;font-size:13px;color:#71482f;border-radius:9px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .filter-card{display:grid;grid-template-columns:94px minmax(0,1fr);align-items:baseline;gap:12px 10px;padding:18px 20px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .filter-card .chips{margin:0;gap:8px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .filter-card .meta{font-weight:650;color:#68482e;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .filter-card .reset{grid-column:2;justify-self:start;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-applied-filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0;font-size:13px;color:#6c5941}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-applied-filters strong{margin-right:4px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-applied-filters button{margin:0;padding:5px 10px;border-radius:25px;background:#e6efdf;border:1px solid #d2dfc8;color:#31573d;font-size:13px;line-height:1.4;max-width:100%;overflow-wrap:anywhere}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-applied-filters .sg-clear-filters{background:transparent;color:#785b48;border:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-carousel-controls{position:absolute;right:14px;bottom:12px;z-index:3;display:flex;align-items:center;gap:7px;padding:4px;background:#fff8eccc;border:1px solid #fff9e7;border-radius:24px;color:#674825;box-shadow:0 2px 12px #53301524;font-size:12px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-carousel-controls button{margin:0;width:30px;height:30px;background:#fffaf1;border-radius:50%;font-size:23px;font-weight:650;line-height:28px;color:#5d4329;padding:0}
+}
+@media screen and (min-width:1240px){
+  :root:has(uni-layout.uni-app--showleftwindow) .workbench:has(>.sg-ai-context){
+    display:grid;grid-template-columns:minmax(0,1fr) 268px;
+    grid-template-rows:auto auto auto auto minmax(0,1fr) auto;column-gap:18px;
+    max-width:1280px;padding:0 24px 12px;height:calc(100dvh - var(--window-top,44px));overflow:hidden;align-items:stretch
+  }
+  :root:has(uni-layout.uni-app--showleftwindow) .workbench:has(>.sg-ai-context)>.topbar{grid-area:1/1/2/3}
+  :root:has(uni-layout.uni-app--showleftwindow) .workbench:has(>.sg-ai-context)>.privacy{grid-area:2/1/3/3}
+  :root:has(uni-layout.uni-app--showleftwindow) .workbench:has(>.sg-ai-context)>.mode-tabs{grid-area:3/1/4/3}
+  :root:has(uni-layout.uni-app--showleftwindow) .workbench:has(>.sg-ai-context)>.notice{grid-area:4/1/5/3}
+  :root:has(uni-layout.uni-app--showleftwindow) .workbench:has(>.sg-ai-context)>.conversation{grid-area:5/1/6/2;height:100%;min-height:0;padding-inline:4px}
+  :root:has(uni-layout.uni-app--showleftwindow) .workbench:has(>.sg-ai-context)>.local-panel{grid-area:5/1/7/2;height:100%;min-height:0;padding-inline:4px}
+  :root:has(uni-layout.uni-app--showleftwindow) .workbench:has(>.sg-ai-context)>.composer{grid-area:6/1/7/2;width:100%;box-sizing:border-box;padding:10px 4px}
+  :root:has(uni-layout.uni-app--showleftwindow) .workbench:has(>.sg-ai-context)>.composer>.quick{display:none}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-context{grid-area:5/2/7/3;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding:4px 2px 12px;box-sizing:border-box}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-context-card{flex:none;box-sizing:border-box;background:#fffdf7;color:#425344;border:1px solid #dfe4d5;border-radius:14px;padding:13px;display:flex;flex-direction:column;gap:8px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-context .sg-board-heading h2{font-size:15px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-context .sg-board-heading span{font-size:11px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-user,.sg-ai-stat{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;font-size:13px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-user{padding-bottom:8px;border-bottom:1px solid #e7e8dd;color:#264d36}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-stat b{font-size:14px;color:#284f3a}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-user button,.sg-ai-stat button{margin:0;padding:2px 0;background:none;font-size:12px;color:#3b6348;line-height:1.55}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-due{background:#fcf1df;color:#8b6338;padding:6px 9px;border-radius:8px;font-size:12px;line-height:1.5}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-local,.sg-ai-new{font-size:13px;padding:8px 10px;margin:2px 0 0;line-height:1.5;color:#32553f;background:#e5eddd;border:1px solid #d9e4d1;border-radius:9px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-task{margin:0;padding:8px 10px;background:#f5f3e9;color:#3f5644;border-radius:8px;font-size:13px;display:flex;align-items:center;justify-content:space-between;text-align:left;line-height:1.45;gap:8px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-task:hover{background:#e5eddd}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-recent{margin:0;padding:7px 9px;display:flex;flex-direction:column;gap:3px;text-align:left;line-height:1.4;border-radius:8px;font-size:12px;font-weight:500;background:#f5f4ec;color:#304a37;overflow:hidden}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-recent strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-recent small{font-size:11px;color:#687363}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-recent.active{background:#e2ebd8;border-left:3px solid #426449}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-ai-context button[disabled]{opacity:.5;cursor:not-allowed}
+}
+
+/* Desktop information architecture. The mobile H5 canvas and the mini-program keep their original compositions. */
+@media screen and (min-width:1024px) {
+  :root:has(uni-layout.uni-app--showleftwindow) uni-main {font-family:system-ui,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif}
+  :root:has(uni-layout.uni-app--showleftwindow) .page:is(.sg-home,.sg-plan,.sg-personal,.plaza,#food-top) {--desk-gap:clamp(14px,1.5vw,24px);max-width:1600px;margin-inline:auto;padding:clamp(20px,2vw,34px) clamp(20px,2.2vw,40px) 44px}
+  :root:has(uni-layout.uni-app--showleftwindow) .page:is(.sg-home,.sg-plan,.sg-personal,.plaza,#food-top) :is(button,input) {font-family:inherit}
+
+  /* The welcome and the three live actions share the masthead; neither stretches across the window. */
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-home {display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:var(--desk-gap);align-items:start}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-home>* {grid-column:1/-1;min-width:0;order:5}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-home>.hero {order:0;grid-column:1;align-self:stretch;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;min-height:178px;margin:0;padding:clamp(18px,2vw,32px);border-radius:18px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .hero .hello {font-size:clamp(25px,2vw,34px);line-height:1.25}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .hero .wish {font-size:14px;line-height:1.5;margin:5px 0 11px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home>.sg-today-actions {grid-column:2;order:1;align-self:stretch;gap:8px;box-sizing:border-box;border:1px solid #e1e4d8;background:#fffdf7;border-radius:18px;padding:12px 15px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .sg-board-heading {flex-wrap:wrap;gap:2px 8px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .sg-board-heading h2 {font-size:16px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .sg-board-heading>span {font-size:11px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .sg-action-grid {display:flex;flex-direction:column;gap:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .sg-action-tile {display:grid;grid-template-columns:30px minmax(0,1fr) 12px;align-items:center;gap:10px;width:100%;padding:7px 4px;border:0;border-top:1px solid #e9eadf;border-radius:0;background:transparent}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .sg-action-tile:hover {background:#f0f4e9}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .sg-action-tile .sg-tile-icon {box-sizing:border-box;width:30px;height:30px;min-width:0;min-height:0;font-size:16px;border-radius:9px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .sg-tile-copy {display:flex;flex-flow:row wrap;align-items:baseline;justify-content:space-between;gap:1px 9px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .sg-tile-copy>strong {font-size:13px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .sg-tile-copy>span {font-size:12px}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-home>.message {order:2;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-home>.energy-card {order:3;grid-column:1;align-self:start;box-sizing:border-box;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-home>.today-card {order:4;grid-column:2;align-self:start;box-sizing:border-box;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-home>.body-card {box-sizing:border-box;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-home .sg-today-due {padding:6px 8px;font-size:12px}
+
+  /* Work surfaces and their supporting metrics sit next to each other at every desktop size. */
+  :root:has(uni-layout.uni-app--showleftwindow) .page#food-top {display:grid;grid-template-columns:minmax(0,1fr) clamp(228px,23vw,338px);grid-auto-flow:row dense;gap:var(--desk-gap);align-items:start}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top>* {grid-column:1/-1;min-width:0}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top>.pantry-title {margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top>.shelf-nav {margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top>.sg-pantry-overview {grid-column:2;display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0;padding:17px 18px 10px;box-sizing:border-box;border:1px solid #dce1d1;background:#f3f5ec;border-radius:16px}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-overview-head {font-size:16px;color:#274a35;line-height:1.4;margin:0 0 7px}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-overview-tile {position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;margin:0;padding:11px 7px;border:0;border-top:1px solid #dbe0ce;border-radius:0;background:none}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-overview-tile.selected {background:#e8efdf}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-overview-tile:hover {background:#e5ecd9}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-overview-tile>span:first-child {grid-column:1;grid-row:1;font-size:13px}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-overview-tile strong {grid-column:2;grid-row:1/3;font-size:26px}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-overview-tile>span:last-child {grid-column:1;grid-row:2;font-size:11px}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top>#pantry-stock {grid-column:1;box-sizing:border-box;padding:18px;border:1px solid #e5dfd1;background:#fffdf8;border-radius:16px}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top #pantry-stock .shelf-heading {margin:0 0 10px}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top #pantry-stock .shelf-heading .section {margin-top:0}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top #pantry-stock .empty-shelf {display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px 14px;padding:16px;background:#f6f4e8;border:1px dashed #cbd4bd;line-height:1.6}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .empty-shelf .sg-empty-note {flex:1 1 100%;font-size:13px;color:#546452}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .use-stock {width:max-content;max-width:100%;padding:8px 15px;margin:13px 0 0;font-size:14px}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-storage-map {border-top:1px solid #d9e0cb;margin:4px 0 2px;padding:12px 3px 2px}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-storage-map h3 {margin:0;font-size:13px;color:#37503d}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-storage-map p {margin:3px 0 8px;color:#5c6c58;font-size:11px;line-height:1.4}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-storage-map button {display:grid;grid-template-columns:44px 1fr 34px;align-items:center;gap:8px;margin:0;padding:4px 2px;width:100%;background:none;color:#465b46;font-size:12px;line-height:1.5;text-align:left}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-storage-map button:hover {background:#e7eddc}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-storage-map button b {text-align:right;font-weight:600}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-zone-track {display:block;height:5px;border-radius:8px;background:#dde4d4;overflow:hidden}
+  :root:has(uni-layout.uni-app--showleftwindow) #food-top .sg-zone-track i {display:block;height:100%;border-radius:inherit;background:#68895f}
+
+  /* A desktop discovery spread: editorial lead on the left, a compact category directory on the right. */
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza {grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--desk-gap);align-items:start}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.sg-plaza-head {grid-column:1/9;margin:0 0 13px;align-self:center;gap:8px;flex-wrap:wrap}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.cook-now {grid-column:9/-1;width:100%;align-self:center;box-sizing:border-box;margin:0 0 13px;padding:9px 13px;border-radius:12px;gap:6px;line-height:1.5;flex-wrap:wrap}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.searchbar {grid-column:1/9;width:100%;box-sizing:border-box;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.creator-entry {grid-column:9/-1;width:100%;box-sizing:border-box;justify-content:space-between;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.hot {justify-content:flex-start;gap:8px 13px;margin:10px 0 14px;flex-wrap:wrap}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.hot .chip {border:1px solid #e6d9c4;border-radius:999px;background:#fffaf1;line-height:1.45;padding:3px 10px}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.hot .filter-toggle {margin-left:auto}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza:has(>.food-types)>.featured {grid-column:1/8;grid-row:span 2;align-self:stretch;margin:0;overflow:hidden;border-radius:16px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .featured .featured-swiper {height:100%;min-height:224px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .featured-card {border-radius:16px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .featured .featured-copy {left:20px;top:40px;max-width:51%}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .featured .featured-name {font-size:clamp(20px,1.7vw,29px)}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza:has(>.featured)>.section-row:has(+.food-types) {grid-column:8/-1;align-self:stretch;margin:0;padding:12px 14px 6px;background:#f9f4e8;border:1px solid #e9dfcb;border-bottom:0;border-radius:16px 16px 0 0}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza:has(>.featured)>.food-types {grid-column:8/-1;align-self:stretch;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;padding:3px 10px 11px;gap:4px;box-sizing:border-box;background:#f9f4e8;border:1px solid #e9dfcb;border-top:0;border-radius:0 0 16px 16px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .food-type {justify-content:center;font-size:12px;gap:3px;min-width:0;padding:4px 1px;border-radius:9px}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .food-type:hover {background:#eee9d7}
+  :root:has(uni-layout.uni-app--showleftwindow) .plaza .food-type .dish {width:clamp(34px,3.1vw,49px);height:clamp(34px,3.1vw,49px)}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.grid {grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:clamp(12px,1.2vw,20px)}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.co-create-card {grid-column:1/8}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.co-create-card+.banquet-entry {grid-column:8/-1;align-self:stretch}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.topics {grid-template-columns:repeat(auto-fit,minmax(175px,1fr))}
+}
+@media screen and (min-width:1180px) {
+  /* Align the week chooser with the real weekly totals; keep each meal in its own lane. */
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-plan {grid-template-columns:repeat(6,minmax(0,1fr));column-gap:var(--desk-gap);row-gap:14px}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-plan>.heading {grid-column:1/-1;grid-row:1;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-plan:has(>.week-card)>.calendar-panel {grid-column:1/5;grid-row:2;align-self:start;margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-plan>.week-card {grid-column:5/-1;grid-row:2;align-self:start;box-sizing:border-box;padding:12px 14px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan>.week-card .section {margin:0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan>.week-card .metrics {margin:7px 0}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan>.week-card .secondary {display:inline-block;width:auto;max-width:100%;padding:5px 9px;margin:8px 6px 0 0;font-size:12px;line-height:1.5;text-align:left}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-plan>.day-head {grid-column:1/4}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-plan>.arrange-row {grid-column:4/-1}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-plan>.meal-card {grid-column:span 2}
+}
+@media screen and (min-width:1600px) {
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.grid {grid-template-columns:repeat(auto-fill,minmax(206px,1fr))}
+}
+
+@media screen and (min-width:1024px) {
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-home>:where(:not(.hero,.sg-today-actions,.message,.energy-card,.today-card,.body-card)) {order:6}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-home>.today-card {grid-row:span 2}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.sg-home>.body-card {grid-column:1;order:5;align-self:start}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-plan .sg-week-spread {grid-column:1/-1;box-sizing:border-box;width:100%;margin:0;padding:15px 17px;background:#fffdf8;border:1px solid #dfe3d4;border-radius:15px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread header {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread h2 {margin:0;color:#2c4d38;font-size:16px;line-height:1.4}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread p,:root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread .sg-week-legend {margin:3px 0 0;color:#5e6e5b;font-size:12px;line-height:1.5}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread table {width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:13px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread th,:root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread td {padding:3px 4px;border-bottom:1px solid #e6e9df;vertical-align:middle}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread th {color:#455d48;font-weight:600}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread thead th {background:#f3f5eb}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread thead th:first-child {width:54px;border-top-left-radius:8px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread thead th:last-child {border-top-right-radius:8px}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread thead th.selected {color:#285039;background:#e4ecdb}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread th small {display:block;color:#6d7e69;font-size:10px;line-height:1.3;font-weight:400}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread td button {display:flex;justify-content:center;align-items:center;gap:3px;width:100%;min-width:0;min-height:32px;padding:3px 5px;margin:0;box-sizing:border-box;border:1px solid transparent;border-radius:6px;background:transparent;color:#758174;font-size:12px;line-height:1.4}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread td button>span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread td button>small {flex:none;color:#466e4b}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread td button.selected {background:#f0f4e9}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread td button.filled {color:#30523b;background:#e8f0e0;font-weight:650}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread td button:hover,:root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread td button:focus-visible {border-color:#8dab83;background:#eef2e6}
+  :root:has(uni-layout.uni-app--showleftwindow) .sg-week-spread tbody tr:last-child :is(th,td) {border-bottom:0}
+}
+@media screen and (min-width:1024px){
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.sg-plaza-head,
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.searchbar{grid-column:1/-1}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.browse-links{grid-column:1/7;align-self:center;margin:12px 0}
+  :root:has(uni-layout.uni-app--showleftwindow) .page.plaza>.discover-actions{grid-column:7/-1;align-self:center;margin:12px 0}
+}

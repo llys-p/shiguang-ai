@@ -1,12 +1,29 @@
 package cn.shiguang.kitchen;
 
-import java.util.List;
+import java.util.*;
 import org.apache.ibatis.annotations.*;
 import static cn.shiguang.kitchen.Models.*;
 
 @Mapper
 interface MenuMapper {
     record RecipeLineRow(int recipeId, int id, String name, int grams, IngredientRole role) {}
+    record SwapRow(int recipeId, int sourceId, int targetId, String name, int gramsPerPerson, String note) {}
+
+    @Select("""
+        SELECT s.recipe_id, s.source_id, s.target_id, i.name, s.grams_per_person, s.note
+        FROM swap_option s JOIN ingredient i ON i.id=s.target_id
+        ORDER BY s.recipe_id, s.source_id, s.target_id
+        """)
+    List<SwapRow> allSwaps();
+
+    default Map<Integer, List<RecipeLine>> linesByDish(List<Integer> ids, int servings) {
+        Map<Integer, List<RecipeLine>> lines = new HashMap<>();
+        if (!ids.isEmpty()) for (RecipeLineRow row : recipeLinesBatch(ids, servings))
+            lines.computeIfAbsent(row.recipeId(), ignored -> new ArrayList<>())
+                    .add(new RecipeLine(row.id(), row.name(), row.grams(), row.role()));
+        return lines;
+    }
+
     record ToolRow(int recipeId, int id, String name) {}
     record StepRow(int recipeId, String instruction) {}
 
@@ -60,6 +77,24 @@ interface MenuMapper {
         WHERE f.recipe_id=#{id} ORDER BY f.flavor
         """)
     List<FlavorOption> flavorOptions(int id);
+
+    record FlavorRow(int recipeId, String flavor, int ingredientId, String ingredientName,
+                     int gramsPerPerson, String instruction) {}
+
+    @Select({"<script>",
+        "SELECT f.recipe_id, f.flavor, f.ingredient_id, i.name AS ingredient_name, f.grams_per_person, f.instruction",
+        "FROM recipe_flavor_option f JOIN ingredient i ON i.id=f.ingredient_id",
+        "WHERE f.recipe_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>",
+        "ORDER BY f.recipe_id, f.flavor", "</script>"})
+    List<FlavorRow> flavorOptionsBatch(@Param("ids") List<Integer> ids);
+
+    default Map<Integer, List<FlavorOption>> flavorsByDish(List<Integer> ids) {
+        Map<Integer, List<FlavorOption>> result = new HashMap<>();
+        if (!ids.isEmpty()) for (var row : flavorOptionsBatch(ids))
+            result.computeIfAbsent(row.recipeId(), ignored -> new ArrayList<>()).add(new FlavorOption(
+                    row.flavor(), row.ingredientId(), row.ingredientName(), row.gramsPerPerson(), row.instruction()));
+        return result;
+    }
 
     @Select("""
         SELECT t.id, t.name FROM recipe_tool r JOIN cookware t ON t.id=r.tool_id

@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view class="page journal">
     <view class="heading">身体趋势</view>
     <view class="meta">{{ role.name }} · 身体记录</view>
     <view v-if="error" class="message">{{ error }}</view>
@@ -7,7 +7,7 @@
       <view class="section first">体重趋势 · 7 日均值（kg）</view>
       <view v-if="!weightRows.length" class="meta">7 天内记录至少 4 次体重，就能看到均值。</view>
       <view v-else class="chart">
-        <view v-for="row in weightRows" :key="row.date" class="chart-column">
+        <view v-for="row in weightRows" :key="row.date" class="chart-column" :class="{ current: selected === row.date }" @click="selected = row.date">
           <view class="bar" :style="{height: row.height + '%'}" />
           <text class="bar-label">{{ row.average7 ?? '—' }}</text>
           <text class="bar-date">{{ row.date.slice(5) }}</text>
@@ -145,4 +145,16 @@ onShow(load)
 <style scoped>
 .first { margin-top: 0 }.chart { height: 240rpx; display: flex; gap: 5rpx; align-items: flex-end; margin: 22rpx 0 }.chart-column { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center }.bar { width: 32rpx; background: #9ab795; border-radius: 10rpx 10rpx 0 0 }.bar-label,.bar-date { font-size: 18rpx; color: #655b50 }.calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7rpx; margin: 18rpx 0 }.weekday { text-align: center; color: #7d6b5c; font-size: 22rpx }.calendar-pad { min-height: 50rpx }.day { min-width: 0; padding: 9rpx 0; font-size: 22rpx; background: #f8f4e9; color: #5c534b; border-radius: 12rpx; line-height: 1.2 }.day.selected { background: #8fae87; color: white }.day.logged .dot { color: #759b6e }.day.selected .dot { color: white }.dot { display: block; font-size: 17rpx }.comparison { font-size: 34rpx; font-weight: 700; color: #52734f; margin: 20rpx 0 }
 .risk { display: flex; align-items: center; gap: 8rpx; margin: 20rpx 0; font-size: 23rpx; color: #755b4c }.risk checkbox { transform: scale(.75) }.actions { display: flex; flex-wrap: wrap; gap: 10rpx; margin: 18rpx 0 }.actions button { flex: 1; min-width: 160rpx; margin: 0 }.gap { margin: 8rpx 0 }.basis { border-top: 1px solid #e4e8d9; margin-top: 14rpx; padding-top: 14rpx }.link { border: none; background: transparent; color: #52734f; font-size: 24rpx; padding: 12rpx 0; text-align: left }.history { display: flex; flex-direction: column; border-top: 1px solid #e9e5d9; padding: 16rpx 0; font-size: 23rpx; color: #655b50 }
+
+
+.journal .chart { height:290rpx; background:repeating-linear-gradient(0deg,transparent 0,transparent 68rpx,#edf0e9 68rpx,#edf0e9 70rpx) }
+.chart .bar { width:40rpx; border-radius:16rpx 16rpx 4rpx 4rpx; background:linear-gradient(#8cb88a,#d4e7c8) }
+.chart .current .bar { background:linear-gradient(#245741,#649473) }
+.chart .bar-label,.chart .bar-date { font-size:19rpx; color:#4a5d48; margin-top:6rpx }
+.chart .current .bar-label { font-weight:bold }
+.calendar .day { width:100%; margin:0; background:#faf8f2; padding:12rpx 0; border-radius:18rpx; font-size:25rpx }
+.calendar .day.logged { background:#edf4e7; color:#36563d }
+.calendar .day.selected { background:var(--pine); color:white }
+.calendar .weekday { text-align:center; padding:12rpx 0 }
+
 </style>

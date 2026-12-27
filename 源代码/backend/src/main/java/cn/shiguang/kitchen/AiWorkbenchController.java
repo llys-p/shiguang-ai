@@ -240,14 +240,18 @@ class AiWorkbenchController {
         Set<Integer> tools = c.tools() == null
                 ? db.tools().stream().map(Label::id).collect(java.util.stream.Collectors.toSet()) : c.tools();
         Set<Integer> avoid = new HashSet<>(safe(c.avoid()));
-        for (Label ingredient : db.ingredients())
-            if (request.message().matches("(?s).*(?:不想吃|不要|别放|忌口)\\s*" + java.util.regex.Pattern.quote(ingredient.name()) + ".*"))
-                avoid.add(ingredient.id());
-        if (request.message().matches("(?s).*(?:不想吃|不要|别放|忌口)\\s*鸡肉.*"))
-            db.ingredients().stream().filter(i -> i.name().contains("鸡胸肉")).forEach(i -> avoid.add(i.id()));
+        if (request.message().matches("(?s).*(?:不想吃|不要|别放|忌口).*")) {
+            var catalog = db.ingredients();
+            for (Label ingredient : catalog)
+                if (request.message().matches("(?s).*(?:不想吃|不要|别放|忌口)\\s*" + java.util.regex.Pattern.quote(ingredient.name()) + ".*"))
+                    avoid.add(ingredient.id());
+            if (request.message().matches("(?s).*(?:不想吃|不要|别放|忌口)\\s*鸡肉.*"))
+                catalog.stream().filter(i -> i.name().contains("鸡胸肉")).forEach(i -> avoid.add(i.id()));
+        }
         Map<Integer, Integer> stock = c.stockGrams() == null ? Map.of() : c.stockGrams();
-        List<ScoredRecipe> ranked = matcher.match(new PantryMatcher.Request(servings, new HashSet<>(stock.keySet()),
+        var matchData = matcher.matchWithLines(new PantryMatcher.Request(servings, new HashSet<>(stock.keySet()),
                 tools, avoid, stock, safe(c.priorityIngredients()), true));
+        List<ScoredRecipe> ranked = matchData.recipes();
         Matcher timeLimit = java.util.regex.Pattern.compile("(?:只有|最多|不超过|至多|限时|在)?\\s*(\\d{1,3})\\s*分钟(?:内|做饭|搞定|完成)?").matcher(request.message());
         if (timeLimit.find() && request.message().matches("(?s).*(?:只有|最多|不超过|至多|限时|分钟内|分钟做饭|分钟搞定).*")) {
             int maximumMinutes = Integer.parseInt(timeLimit.group(1));
@@ -264,7 +268,7 @@ class AiWorkbenchController {
             effectiveRecommendation = effective;
             var weighted = recommendationPreferences.rank(ranked, effective,
                     new RecommendationPreferences.Signals(c.likedIngredients(), c.dislikedIngredients(),
-                            c.lastRecipeIds() == null ? Set.of() : Set.copyOf(c.lastRecipeIds()), c.goal()));
+                            c.lastRecipeIds() == null ? Set.of() : Set.copyOf(c.lastRecipeIds()), c.goal()), matchData.lines());
             weighted.forEach(item -> weightedScores.put(item.recipe().dish().id(), item.score()));
             ranked = weighted.stream().map(RecommendationPreferences.Ranked::recipe).toList();
         }
@@ -272,15 +276,20 @@ class AiWorkbenchController {
                 .filter(h -> "user".equals(h.role())).map(History::content).reduce("", (a, b) -> a + " " + b));
         RecipeKnowledgeBase.Index knowledgeIndex = knowledge.index();
         boolean currentNamesDish = db.dishes().stream().anyMatch(d -> request.message().contains(d.title()));
-        List<ScoredRecipe> verified = ranked.stream()
-                .sorted(Comparator.comparingInt((ScoredRecipe r) -> intentScore(r, intent)
+        var intentScores = new HashMap<Integer, Integer>();
+        for (var r : ranked) {
+            var lines = matchData.lines().get(r.dish().id());
+            intentScores.put(r.dish().id(), intentScore(r, intent, lines)
                         + (namedDish != null && namedDish.equals(r.dish().title()) ? 100 : 0)
-                        + (recommendationPreferences == null ? preferenceScore(r, c.likedIngredients(), c.dislikedIngredients())
-                            + goalScore(r, c.goal(), c.todayPhysical()) : weightedScores.getOrDefault(r.dish().id(), 0d).intValue())
+                        + (recommendationPreferences == null ? preferenceScore(lines, c.likedIngredients(), c.dislikedIngredients())
+                            + goalScore(lines, c.goal(), c.todayPhysical()) : weightedScores.getOrDefault(r.dish().id(), 0d).intValue())
                         - ("light".equals(c.budget()) ? r.missing().size() * 2 : 0)
                         + knowledge.relevance(knowledgeIndex, r.dish(), request.message())
                         + (requested == Presentation.SINGLE_RECIPE && !currentNamesDish && c.lastRecipeIds() != null
-                        && c.lastRecipeIds().size() == 1 && c.lastRecipeIds().contains(r.dish().id()) ? 100 : 0)).reversed())
+                        && c.lastRecipeIds().size() == 1 && c.lastRecipeIds().contains(r.dish().id()) ? 100 : 0));
+        }
+        List<ScoredRecipe> verified = ranked.stream()
+                .sorted(Comparator.comparingInt((ScoredRecipe r) -> intentScores.get(r.dish().id())).reversed())
                 .limit(CANDIDATE_LIMIT).toList();
         List<RecipeKnowledgeBase.Document> knowledgeMatches = knowledge.documents(request.message(),
                 verified.stream().map(ScoredRecipe::dish).toList(), 6, knowledgeIndex);
@@ -551,9 +560,9 @@ class AiWorkbenchController {
                 || db.ingredients().stream().anyMatch(item -> item.name().equals(name))) return null;
         return name;
     }
-    private int intentScore(ScoredRecipe recipe, String intent) {
+    private int intentScore(ScoredRecipe recipe, String intent, List<RecipeLine> lines) {
         int score = intent.contains(recipe.dish().title()) ? 8 : 0;
-        for (RecipeLine line : db.recipeLines(recipe.dish().id(), 1)) {
+        for (RecipeLine line : lines) {
             String name = line.name();
             if (name.length() < 2 || !intent.contains(name)) continue;
             score += intent.matches("(?s).*(?:不要|不想吃|不喜欢|忌口)\\s*" + java.util.regex.Pattern.quote(name) + ".*") ? -8 : 4;
@@ -639,10 +648,13 @@ class AiWorkbenchController {
                 row.put("data", step.data()); row.put("error", step.error());
                 return row;
             }).toList());
+            var candidateIds = allowed.stream().map(r -> r.dish().id()).toList();
+            var candidateLines = db.linesByDish(candidateIds, 1);
+            var candidateFlavors = db.flavorsByDish(candidateIds);
             facts.put("verifiedCandidates", allowed.stream().map(r -> Map.of("id", r.dish().id(), "title", r.dish().title(),
                     "intro", r.dish().intro(), "minutes", r.dish().minutes(), "matchPercent", r.percent(),
-                    "ingredients", db.recipeLines(r.dish().id(), 1).stream().map(RecipeLine::name).toList(),
-                    "flavorOptions", db.flavorOptions(r.dish().id()).stream()
+                    "ingredients", candidateLines.getOrDefault(r.dish().id(), List.of()).stream().map(RecipeLine::name).toList(),
+                    "flavorOptions", candidateFlavors.getOrDefault(r.dish().id(), List.of()).stream()
                             .map(f -> f.flavor() + "可加" + f.ingredientName() + " " + f.gramsPerPerson() + "克/人").toList(),
                     "missingIngredients", r.missing().stream().filter(m -> !"SEASONING".equals(m.role())).map(MissingLine::name).toList())).toList());
             if (nutritionService != null) facts.put("serverCalculatedCandidateNutrition", allowed.stream().map(r -> {
@@ -930,10 +942,15 @@ class AiWorkbenchController {
         LocalDate start = message.contains("明天") ? LocalDate.now().plusDays(1) : LocalDate.now();
         int days = week ? 7 : 1;
         Map<String, Integer> occupied = occupiedCounts(currentPlan);
+        var planLines = db.linesByDish(eligible.stream().map(r -> r.dish().id()).toList(), 1);
+        var scores = new HashMap<Integer, Integer>();
+        for (var recipe : eligible) {
+            int id = recipe.dish().id();
+            scores.put(id, preferenceScore(planLines.get(id), likedIngredients, dislikedIngredients)
+                    + planNutritionScore(id, energy));
+        }
         List<ScoredRecipe> candidates = eligible.stream().sorted(Comparator
-                .comparingInt((ScoredRecipe recipe) -> preferenceScore(recipe, likedIngredients, dislikedIngredients)
-                        + planNutritionScore(recipe.dish().id(), energy)).reversed())
-                .toList();
+                .comparingInt((ScoredRecipe recipe) -> scores.get(recipe.dish().id())).reversed()).toList();
         List<PlanEntry> entries = new ArrayList<>();
         int recipeIndex = 0;
         for (int offset = 0; offset < days; offset++) {
@@ -1010,9 +1027,9 @@ class AiWorkbenchController {
         data.put("recipeId", proposal.recipeId()); data.put("servings", proposal.servings());
         return data;
     }
-    private int preferenceScore(ScoredRecipe recipe, Set<Integer> liked, Set<Integer> disliked) {
+    private int preferenceScore(List<RecipeLine> lines, Set<Integer> liked, Set<Integer> disliked) {
         int score = 0;
-        for (RecipeLine line : db.recipeLines(recipe.dish().id(), 1)) {
+        for (RecipeLine line : lines) {
             if (liked != null && liked.contains(line.id())) score += 2;
             if (disliked != null && disliked.contains(line.id())) score -= 8;
         }
@@ -1034,9 +1051,9 @@ class AiWorkbenchController {
         for (ScoredRecipe recipe : candidates) if (result.size() < 3 && !result.contains(recipe)) result.add(recipe);
         return result;
     }
-    private int goalScore(ScoredRecipe recipe, String goal, TodayPhysical physical) {
+    private int goalScore(List<RecipeLine> lines, String goal, TodayPhysical physical) {
         if (goal == null) return 0;
-        List<String> names = db.recipeLines(recipe.dish().id(), 1).stream().map(RecipeLine::name).toList();
+        List<String> names = lines.stream().map(RecipeLine::name).toList();
         if ("WEIGHT".equals(goal) && names.stream().anyMatch(AiWorkbenchController::isVegetableName)) return 2;
         if ("FITNESS".equals(goal) && names.stream().anyMatch(AiWorkbenchController::isProteinName))
             return physical != null && physical.activityMinutes() != null && physical.activityMinutes() > 0 ? 3 : 2;

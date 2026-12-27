@@ -151,6 +151,13 @@
       }
     }
   ],
+  // #ifdef H5
+  "leftWindow": {
+    "path": "components/DesktopRail.vue",
+    "style": { "width": "208px" },
+    "matchMedia": { "minWidth": 1024 }
+  },
+  // #endif
   "globalStyle": {
     "navigationBarBackgroundColor": "#fff6e9",
     "navigationBarTextStyle": "black",

@@ -1,9 +1,9 @@
 <template>
-  <view class="page">
+  <view class="page journal sg-personal">
     <view class="heading">我的</view>
     <view v-if="error" class="message">{{ error }}<button class="small retry" @click="load">重试</button></view>
     <template v-else>
-      <view class="card role-card">
+      <view class="card role-card cover">
         <view class="row">
           <view class="role-main">
             <view class="avatar">{{ role.avatar }}</view>
@@ -14,6 +14,7 @@
           </view>
           <button class="small" @click="go('roles')">角色档案</button>
         </view>
+        <view v-if="isSample" class="meta">虚构演示 · 两周饮食、训练和口味记录。切换到「我」可返回个人档案。</view>
         <view v-if="role.habits" class="meta">{{ role.habits }}</view>
         <view v-if="roles.length > 1" class="chips switch">
           <button v-for="item in roles" :key="item.id" class="chip" :class="{ picked: item.id === role.id }" @click="pickRole(item.id)">
@@ -36,14 +37,14 @@
       </view>
 
       <view class="rows">
-        <button class="link-row" :aria-expanded="expanded === 'goal'" @click="toggle('goal')">
+        <button class="link-row" :aria-expanded="expanded === 'goal'" @click="toggle('goal')"><image class="row-mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjMzc3MzUzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNMjEgMTJhOSA5IDAgMSAxLTktOW01IDlhNSA1IDAgMSAxLTUtNW0wIDUgOS05bS00IDB2NGg0Ii8+PC9zdmc+" />
           <text>目标与计划</text><text class="hint">{{ goalSummary }}　{{ expanded === 'goal' ? '−' : '＋' }}</text>
         </button>
         <view v-if="expanded === 'goal'" class="subrows">
           <button @click="go('goal')">饮食目标　›</button>
           <button @click="go('plan')">饮食计划　›</button>
         </view>
-        <button class="link-row" :aria-expanded="expanded === 'body'" @click="toggle('body')">
+        <button class="link-row" :aria-expanded="expanded === 'body'" @click="toggle('body')"><image class="row-mark warm" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjYWI2MzJlIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNNCA0aDE2djE2SDR6TTggOXE0LTQgOCAwbS00IDIgMi0zIi8+PC9zdmc+" />
           <text>身体数据</text><text class="hint">{{ bodySummary }}　{{ expanded === 'body' ? '−' : '＋' }}</text>
         </button>
         <view v-if="expanded === 'body'" class="subrows">
@@ -51,27 +52,27 @@
           <button @click="go('record?date=' + today + '&tab=body')">体重与训练记录　›</button>
           <button @click="go('profile?section=advanced')">高级身体与训练档案　›</button>
         </view>
-        <button class="link-row" @click="go('profile?section=preferences')">
+        <button class="link-row" @click="go('profile?section=preferences')"><image class="row-mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjMzc3MzUzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNMTIgMjAgNCAxMkMtMiA0IDggMSAxMiA3YzQtNiAxNC0zIDggNXoiLz48L3N2Zz4=" />
           <text>饮食偏好与忌口</text><text class="hint">{{ profileSummary }}　›</text>
         </button>
-        <button class="link-row" @click="go('recommendation-preferences')">
+        <button class="link-row" @click="go('recommendation-preferences')"><image class="row-mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjMzc3MzUzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNMyA2aDVtNCAwaDlNMyAxN2gxMG00IDBoNE04IDZhMiAyIDAgMSAwIDQgMCAyIDIgMCAxIDAtNCAwbTUgMTFhMiAyIDAgMSAwIDQgMCAyIDIgMCAxIDAtNCAwIi8+PC9zdmc+" />
           <text>推荐策略</text><text class="hint">按你的喜好选菜　›</text>
         </button>
-        <button class="link-row" @click="go('profile?section=kitchen')">
+        <button class="link-row" @click="go('profile?section=kitchen')"><image class="row-mark warm" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjYWI2MzJlIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNNCAxMGgxNnY2cTAgMy0zIDNIN3EtMyAwLTMtM3pNMyA3aDE4TTEwIDRoNE0yIDEyaDJtMTYgMGgyIi8+PC9zdmc+" />
           <text>厨房设备</text><text class="hint">{{ profile.tools.length }} 件厨具 · {{ profile.servings }} 人份　›</text>
 
         </button>
       </view>
 
       <view class="rows">
-        <button class="link-row" @click="go('record?date=' + today)"><text>饮食记录</text><text class="hint">›</text></button>
-        <button class="link-row" @click="go('trends')"><text>身体趋势</text><text class="hint">体重与目标调整　›</text></button>
-        <button class="link-row" @click="go('dashboard')"><text>每周报告</text><text class="hint">›</text></button>
-        <button class="link-row" @click="go('library')"><text>我的菜谱与收藏</text><text class="hint">›</text></button>
-        <button class="link-row" @click="go('ai-memory')"><text>AI 记忆</text><text class="hint">{{ memorySummary }}　›</text></button>
+        <button class="link-row" @click="go('record?date=' + today)"><image class="row-mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjMzc3MzUzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNNSA0aDE0djE3SDV6TTkgMnY0bTYtNHY0TTkgMTFoNm0tNiA1aDQiLz48L3N2Zz4=" /><text>饮食记录</text><text class="hint">›</text></button>
+        <button class="link-row" @click="go('trends')"><image class="row-mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjMzc3MzUzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNMyA0djE2aDE4TTYgMTVsNS02IDQgMyA2LTciLz48L3N2Zz4=" /><text>身体趋势</text><text class="hint">体重与目标调整　›</text></button>
+        <button class="link-row" @click="go('dashboard')"><image class="row-mark warm" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjYWI2MzJlIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNNCAyMFY5aDN2MTF6bTcgMFY0aDN2MTZ6bTcgMHYtN2gzdjd6Ii8+PC9zdmc+" /><text>每周报告</text><text class="hint">›</text></button>
+        <button class="link-row" @click="go('library')"><image class="row-mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjMzc3MzUzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNNSA0aDE0djE3bC03LTQtNyA0eiIvPjwvc3ZnPg==" /><text>我的菜谱与收藏</text><text class="hint">›</text></button>
+        <button class="link-row" @click="go('ai-memory')"><image class="row-mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjMzc3MzUzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNMTEgM3ExIDggOSA5LTggMS05IDktMS04LTktOSA4LTEgOS05ek0xOSAydjVtLTItMmg1Ii8+PC9zdmc+" /><text>AI 记忆</text><text class="hint">{{ memorySummary }}　›</text></button>
       </view>
       <view class="rows">
-        <button class="link-row" :aria-expanded="expanded === 'settings'" @click="toggle('settings')">
+        <button class="link-row" :aria-expanded="expanded === 'settings'" @click="toggle('settings')"><image class="row-mark warm" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjYWI2MzJlIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNMTIgMmw5IDV2MTBsLTkgNS05LTVWN3pNOCAxMmE0IDQgMCAxIDAgOCAwIDQgNCAwIDEgMC04IDAiLz48L3N2Zz4=" />
           <text>更多设置</text><text class="hint">数据与隐私　{{ expanded === 'settings' ? '−' : '＋' }}</text>
         </button>
         <view v-if="expanded === 'settings'" class="subrows">
@@ -81,7 +82,7 @@
           <view class="meta privacy">冰箱由家人共用，饮食和身体记录按角色保存。为他人建档前，请先取得同意。</view>
           <view class="meta privacy">使用 AI 时，身体档案、饮食记录和趋势摘要会发给服务端，并可能发给已配置的模型。</view>
         </view>
-        <button class="link-row" @click="go('api-settings')">
+        <button class="link-row" @click="go('api-settings')"><image class="row-mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlPSIjMzc3MzUzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS44Ij48cGF0aCBkPSJNNyA3SDVhNSA1IDAgMCAwIDAgMTBoM204IDBoM2E1IDUgMCAwIDAgMC0xMGgtM003IDEyaDEwIi8+PC9zdmc+" />
           <text>API 设置</text><text class="hint">{{ apiKeyConfigured ? '已填写密钥' : '连接 AI' }}　›</text>
         </button>
       </view>
@@ -108,6 +109,7 @@ import { readWellness, wellnessGoals } from '../wellness'
 import { estimateCurrentEnergy } from '../energy'
 import { hasAiKey } from '../ai-settings'
 import { memoryCount } from '../ai-memory'
+import { roleStorageKey } from '../roles'
 import { openDemoData } from '../demo-data'
 
 const today = ref(todayDate())
@@ -141,7 +143,7 @@ const bodySummary = computed(() => weight.value
   ? '体重 ' + weight.value.weightKg + ' 千克'
   : body.value.heightCm || body.value.age ? '继续完善' : '还没有填写身体数据')
 const profileSummary = computed(() => {
-  const parts = []
+  const parts = [...(profile.value.flavors || []).slice(0,2)]
   if (profile.value.allergies?.length) parts.push('过敏 ' + profile.value.allergies.length + ' 种')
   if (profile.value.exclusions?.length) parts.push('忌口 ' + profile.value.exclusions.length + ' 种')
   return parts.join(' · ') || '口味与食材'
@@ -192,6 +194,7 @@ function pickRole(id) {
   }
 }
 const demoBusy = ref(false)
+const isSample = computed(()=>['v2','v3'].includes(uni.getStorageSync(roleStorageKey('sampleHistory',role.value.id))))
 async function showDemo() {
   if (demoBusy.value) return
   demoBusy.value = true
@@ -226,4 +229,20 @@ onShow(load)
 .subrows button { font-size: 28rpx; padding-left: 42rpx; color: #385732 }
 .privacy { padding: 0 26rpx 18rpx }
 .retry { margin-left: 12rpx }
+
+
+.journal .role-card { margin-top:0; padding:30rpx }
+.role-card .title { color:white; font-weight:700; font-size:37rpx }
+.role-card .goal { color:#ffe4a6 }
+.role-card .avatar { background:#fff9e5; border:5rpx solid #ffffff40; background-clip:padding-box }
+.role-card .meta { margin-top:16rpx; font-size:23rpx }
+.role-card .chip,.role-card .small { color:#fff; border:1px solid #ffffff4a; background:#ffffff16 }
+.role-card .chip.picked { background:#ffedc5; color:#514631 }
+.role-card .summary { background:#fffcf2; border-radius:24rpx; padding:20rpx 24rpx }
+.targets .kcal { color:#204f38; font-size:48rpx }
+.journal .link-row { padding:20rpx 22rpx; gap:16rpx; color:#303f36; font-size:28rpx; font-weight:550 }
+.link-row .hint { margin-left:auto; font-weight:400; max-width:47%; font-size:23rpx }
+.row-mark { flex:none; width:54rpx; height:54rpx; padding:10rpx; box-sizing:border-box; background:#ecf4e7; border-radius:17rpx }
+.row-mark.warm { background:#fff0dc }
+
 </style>

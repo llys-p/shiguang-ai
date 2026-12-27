@@ -1,10 +1,7 @@
+import { request as appRequest, apiRoot, connectionError } from './preview-request'
 import { aiRequestHeaders } from './ai-settings'
 import { guestCredential, withGuestCredential } from './guest-plan'
 
-let apiRoot = import.meta.env.VITE_API_BASE || '/api'
-// #ifdef MP-WEIXIN
-apiRoot = import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8080/api'
-// #endif
 
 function headersFor(path, token) {
   const header = { ...aiRequestHeaders(path) }
@@ -13,7 +10,7 @@ function headersFor(path, token) {
 }
 
 function studioRequest(path, data, { method, token, timeout = 65000 } = {}) {
-  return new Promise((resolve, reject) => uni.request({
+  return new Promise((resolve, reject) => appRequest({
     url: apiRoot + '/recipe-studio' + path,
     method: method || (data === undefined ? 'GET' : 'POST'),
     header: headersFor('/recipe-studio' + path, token),
@@ -34,7 +31,7 @@ function studioRequest(path, data, { method, token, timeout = 65000 } = {}) {
       error.statusCode = r.statusCode
       reject(error)
     },
-    fail: () => reject(new Error('连不上食光服务，请检查网络或后端后重试。')),
+    fail: err => reject(new Error(connectionError(err))),
   }))
 }
 

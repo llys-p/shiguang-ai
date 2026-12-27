@@ -1,6 +1,7 @@
 <template>
-  <view class="page">
+  <view class="page journal sg-plan">
     <view class="heading">饮食计划</view>
+    <view class="calendar-panel card">
     <view class="week-nav">
       <button class="small" @click="moveWeek(-7)">上一周</button>
       <button class="small" :class="{ picked: currentWeek }" @click="openThisWeek">本周</button>
@@ -21,6 +22,7 @@
       </button>
     </view>
 
+    </view>
     <view v-if="readError" class="message">{{ readError }}<button class="small retry" @click="refresh">重试</button></view>
     <template v-else>
       <view v-if="actionError" class="message">{{ actionError }}</view>
@@ -40,7 +42,7 @@
       </view>
       <view v-if="dayEnergy?.targetKcal || dayNutrition?.listedItems" class="card nutrition-day">
         <view class="row">
-          <view class="section first">计划摄入 · 每人一份</view>
+          <view class="section first">计划摄入 · 按计划份量</view>
           <button v-if="dayNutrition?.listedItems" class="small" @click="showNutrition = !showNutrition">{{ showNutrition ? '收起' : '营养详情' }}</button>
         </view>
         <view v-if="dayEnergy?.targetKcal" class="meta">目标 {{ dayEnergy.targetKcal }} kcal／日 · 蛋白质 {{ dayEnergy.proteinGrams }} g／日</view>
@@ -53,18 +55,36 @@
             <view v-for="(row,index) in dayNutrition.items" :key="index">{{ selectedEntries[index]?.detail.dish.title }} · {{ row.complete ? '约 ' + row.total.kcal + ' kcal' : '待补充' }}</view>
             <view v-for="reason in dayNutrition.missing" :key="reason">{{ cleanReason(reason) }}</view>
           </template>
-          按每道菜各一份估算。实际吃了多少，可在下方点“记吃”。
+          普通菜按每人一份，留餐按安排份量估算。实际吃了多少，可在下方点“记吃”。
         </view>
       </view>
       <view class="meta">按目标、忌口和库存搭配，午晚餐各选至少两道菜。</view>
 
-      <view v-for="meal in dayMeals" :key="meal.id" class="card meal-card">
+      <view v-if="leftoverRows.length" class="card">
+        <view class="section">留餐备忘</view>
+        <view class="meta">请先确认保存情况。移除备忘不会记吃或扣库存。</view>
+        <view v-for="row in leftoverRows" :key="row.key" class="row">
+          <text>{{ row.date }} · {{ row.title }} · {{ row.reserved.length ? "已安排" : "剩余 "+row.available+" 人份" }}</text>
+          <button v-if="!row.reserved.length" class="small" @click="saveLeft(row,null)">移除</button>
+        </view>
+      </view>
+      <view v-for="meal in dayMeals" :key="meal.id" class="card meal-card" :data-sg-meal="meal.id">
         <view class="row meal-head">
           <view><text class="meal-title">{{ meal.label }}</text><text class="meal-count">{{ meal.entries.length }}/{{ mealTarget(meal.id) }} 道</text></view>
           <view class="row meal-tools">
             <button class="small" @click="go('ai-meal?date=' + selectedDate + '&meal=' + meal.id)">推荐</button>
             <button class="small" @click="go('select?pantry=1&planDate=' + selectedDate)">自己选</button>
           </view>
+        </view>
+        <button v-if="selectedDate <= today && meal.entries.length > 1 && pendingRows(meal).length" class="small" @click="openMeal(meal)">整餐记吃</button>
+        <view v-if="mealDraft?.id === meal.id && mealDraft.date === selectedDate" class="card">
+          <view class="meta">实际吃下几人份？没吃填 0</view>
+          <view v-for="row in mealDraft.rows" :key="row.entry.key" class="row">
+            <text>{{ row.entry.detail.dish.title }}</text>
+            <input style="width:120rpx;background:#fff" type="digit" v-model="row.servings"/>
+          </view>
+          <button class="small" @click="mealDraft=null">取消</button>
+          <button class="small picked" @click="saveMeal">确认记吃</button>
         </view>
         <view v-if="meal.entries.length < mealTarget(meal.id)" class="meta empty">{{ meal.entries.length ? '还可搭配 ' + (mealTarget(meal.id) - meal.entries.length) + ' 道菜' : '待安排' }}</view>
         <view v-for="entry in meal.entries" :key="entry.key" class="entry">
@@ -73,17 +93,20 @@
             <view class="entry-title">{{ entry.detail.dish.title }} <text class="entry-arrow">›</text></view>
             <view v-if="entry.allergens.length" class="conflict">过敏提醒 · 含{{ entry.allergens.join('、') }}，请勿食用</view>
             <view v-if="entry.conflict.length" class="conflict">含忌口：{{ entry.conflict.join('、') }}</view>
-            <view v-if="recipeNutrition[entry.key]?.complete" class="meta">每份约 {{ recipeNutrition[entry.key].total.kcal }} kcal · 蛋白质 {{ recipeNutrition[entry.key].total.protein }} g</view>
+            <view v-if="recipeNutrition[entry.key]?.complete" class="meta">{{ entry.leftoverKey ? "本次留餐" : "每份" }}约 {{ recipeNutrition[entry.key].total.kcal }} kcal · 蛋白质 {{ recipeNutrition[entry.key].total.protein }} g</view>
           </button>
           <view class="entry-actions">
-            <button v-if="!household.cooked.includes(entry.key)" class="small" aria-label="已做并扣库存" @click="cook(entry)">做</button>
+            <button v-if="!entry.leftoverKey && !household.cooked.includes(entry.key)" class="small" aria-label="已做并扣库存" @click="cook(entry)">做</button>
+            <text v-else-if="entry.leftoverKey" class="small done">留餐 {{ entry.leftoverPortion }} 份</text>
             <text v-else class="small done">已做</text>
             <button v-if="entry.date <= today && !eaten.some(row => row.key === entry.key)" class="small" aria-label="记录已吃" @click="eat(entry)">记吃</button>
             <text v-else-if="eaten.some(row => row.key === entry.key)" class="small done">已吃</text>
             <button class="small more-trigger" aria-label="更多操作" @click="toggleMore(entry.key)">⋯</button>
           </view>
           <view v-if="expanded.includes(entry.key)" class="more">
-            <view class="entry-detail">{{ entry.detail.servings }} 人份 · 约 {{ entry.detail.dish.minutes }} 分钟</view>
+            <view class="entry-detail">{{ entry.detail.batchText || (entry.detail.servings+' 人份') }} · 约 {{ entry.detail.dish.minutes }} 分钟</view>
+            <button v-if="household.cooked.includes(entry.key) && !leftovers.some(row=>row.key===entry.key)" class="small" @click="keepLeft(entry)">留作下餐</button>
+            <button v-if="household.deductions?.[entry.key] && !leftovers.some(row=>row.key===entry.key)" class="small" @click="restoreCook(entry)">撤销已做</button>
             <button class="small" :class="{ picked: feedback.some(row => row.dishId === entry.detail.dish.id && row.rating === 'like') }" @click="rate(entry, 'like')">喜欢</button>
             <button class="small" :class="{ picked: feedback.some(row => row.dishId === entry.detail.dish.id && row.rating === 'dislike') }" @click="rate(entry, 'dislike')">不喜欢</button>
             <button class="small" @click="confirmRemove(entry)">移除</button>
@@ -91,6 +114,13 @@
         </view>
       </view>
 
+      <!-- #ifdef H5 -->
+      <section v-if="desktop" class="sg-week-spread" aria-labelledby="sg-week-title">
+        <header><div><h2 id="sg-week-title">一周餐表</h2><p>对照七天的三餐，选择一格查看当天的安排。</p></div><span class="sg-week-legend">— 未安排</span></header>
+        <table aria-label="本周早餐午餐晚餐安排"><thead><tr><th scope="col">餐次</th><th v-for="day in days" :key="day.date" scope="col" :class="{selected:day.date===selectedDate}">{{ day.weekday }}<small>{{ day.date.slice(5).replace('-','/') }}</small></th></tr></thead>
+          <tbody><tr v-for="meal in desktopWeekMeals" :key="meal.id"><th scope="row">{{ meal.label }}</th><td v-for="cell in meal.cells" :key="cell.date"><button :class="{selected:cell.date===selectedDate,filled:cell.count}" :title="cell.summary" :aria-label="cell.description" @click="visitPlannedMeal(cell.date,meal.id)"><span>{{ cell.first || '—' }}</span><small v-if="cell.count>1">+{{ cell.count-1 }}</small></button></td></tr></tbody></table>
+      </section>
+      <!-- #endif -->
       <view class="card week-card">
         <view class="section first">本周概览</view>
         <view class="metrics">
@@ -117,18 +147,23 @@
 </template>
 
 <script setup>
+import { remainder, tasteProfile } from '../meal-advice'
 // #ifdef MP-WEIXIN
 import MpPrimaryNav from '../components/MpPrimaryNav.vue'
 // #endif
 import GlobalAiAssistant from '../components/GlobalAiAssistant.vue'
 import { computed, ref } from 'vue'
+// #ifdef H5
+import { nextTick } from 'vue'
+import { useDesktopWorkspace } from '../desktop-context'
+// #endif
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api, getProfile, go } from '../kitchen'
 import { recipePhoto } from '../recipe-photos'
 import { removeGuestPlan, syncGuestPlans, withGuestCredential } from '../guest-plan'
-import { markCooked, readHousehold, shoppingNeeds } from '../household'
+import { stockSignals, undoCooked, markCooked, readHousehold, shoppingNeeds } from '../household'
 import { effectiveGoal } from '../goal-periods'
-import { rateRecipe, readActualMeals, readRecipeFeedback, recordEaten } from '../progress'
+import { rateRecipe, readActualMeals, readRecipeFeedback, recordEaten, recordMeal, readLeftovers, setLeftover } from '../progress'
 import {
   getPlanEntries, mealTarget, planMeals, planWeekDates, removePlanEntry,
   savePlanEntry, shiftPlanDate, todayDate,
@@ -180,6 +215,35 @@ const days = computed(() => dates.value.flatMap((date, index) => {
     planned: weekEntries.value.filter((entry) => entry.date === date).length,
   }]
 }))
+// #ifdef H5
+const desktop = useDesktopWorkspace()
+const desktopWeekMeals = computed(() => {
+  const slots = new Map()
+  for (const entry of weekEntries.value) {
+    const key = entry.date + ':' + entry.meal
+    if (!slots.has(key)) slots.set(key, [])
+    slots.get(key).push(entry.detail?.dish?.title || '已安排菜谱')
+  }
+  return planMeals.map(meal => ({
+    ...meal, cells: days.value.map(day => {
+      const names = slots.get(day.date + ':' + meal.id) || []
+      const summary = names.length ? names.join('、') : '未安排'
+      return { date:day.date, first:names[0] || '', count:names.length, summary,
+        description:day.weekday + day.date.slice(5) + '，' + meal.label + '：' + summary + '。查看该餐' }
+    })
+  }))
+})
+async function visitPlannedMeal(date, meal) {
+  selectDate(date)
+  await nextTick()
+  const target = [...document.querySelectorAll('.sg-plan .meal-card')].find(el => el.dataset.sgMeal === meal && el.getClientRects().length)
+  if (target) {
+    const action = target.querySelector('.meal-tools [tabindex],.meal-tools button,.meal-tools uni-button')
+    target.scrollIntoView({block:'center', behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth'})
+    action?.focus({preventScroll:true})
+  }
+}
+// #endif
 const selectedEntries = computed(() => weekEntries.value.filter((entry) => entry.date === selectedDate.value))
 const selectedDone = computed(() => selectedEntries.value.filter((entry) => eaten.value.some((row) => row.key === entry.key)).length)
 const selectedLabel = computed(() => {
@@ -204,7 +268,48 @@ function fullDate(value) {
   return Number(value.slice(0, 4)) + '年' + shortDate(value)
 }
 
+const leftovers = ref([]), mealDraft = ref(null)
+const leftoverRows = computed(()=>leftovers.value.map(row=>({...row,...remainder(row,entries.value,eaten.value)}))
+  .filter(row=>row.available>0 || row.reserved.length))
+function pendingRows(meal) {
+  return meal.entries.filter(entry=>!eaten.value.some(row=>row.key===entry.key))
+}
+function openMeal(meal) {
+  mealDraft.value = {id:meal.id,date:selectedDate.value,rows:pendingRows(meal).map(entry=>({entry,servings:String(entry.leftoverPortion || 1)}))}
+}
+function saveMeal() {
+  try {
+    const items = mealDraft.value.rows.map(({entry,servings})=>({entry,servings:String(servings).trim() ? Number(servings) : NaN})).filter(row=>row.servings!==0)
+    if (!items.length) throw new Error('请填写吃下的份量')
+    eaten.value = recordMeal(items)
+    mealDraft.value = null
+    actionError.value = ''
+    loadNutrition()
+  } catch (e) { actionError.value = e.message }
+}
+function saveLeft(entry,amount) {
+  try { leftovers.value = setLeftover(entry,amount); actionError.value = '' }
+  catch (e) { actionError.value = e.message }
+}
+function keepLeft(entry) {
+  if (leftovers.value.some(row=>row.key===entry.key)) {
+    actionError.value='这道菜已登记过留餐，请核对留餐备忘或记吃记录'
+    return
+  }
+  uni.showModal({title:'还剩几人份？',editable:true,placeholderText:'例如 0.5',success:({confirm,content})=>{
+    if (!confirm) return
+    const amount = Number(content)
+    const consumed = eaten.value.find(row=>row.key===entry.key)?.servings || 0
+    if (amount + consumed > entry.detail.servings) {
+      actionError.value='已吃和留餐合计不能超过制作份量'
+      return
+    }
+    saveLeft(entry, amount)
+  }})
+}
 function refresh() {
+  leftovers.value = []
+  mealDraft.value = null
   today.value = todayDate()
   readError.value = ''
   actionError.value = ''
@@ -216,6 +321,7 @@ function refresh() {
     allergies.value = profile.allergies
     household.value = readHousehold()
     eaten.value = readActualMeals()
+    leftovers.value = readLeftovers()
     feedback.value = readRecipeFeedback()
     loadNutrition()
   } catch (e) {
@@ -230,7 +336,7 @@ async function loadNutrition() {
   recipeNutrition.value = {}
   const date = selectedDate.value, roleId = currentRole().id
   const day = entries.value.filter(entry => entry.date === date)
-  const foods = day.map(entry => planNutritionFood(entry.detail))
+  const foods = day.map(entry => planNutritionFood(entry.detail, entry.leftoverPortion || 1))
   try {
     const [energy, summary] = await Promise.all([
       estimateCurrentEnergy(date),
@@ -272,12 +378,21 @@ function toggleMore(key) {
     ? expanded.value.filter((value) => value !== key)
     : [...expanded.value, key]
 }
-function cook(entry) {
-  try { household.value = markCooked(entry); actionError.value = '' }
+function cook(entry, allowShortage = false) {
+  try { household.value = markCooked(entry, allowShortage); actionError.value = '' }
+  catch (e) {
+    if (!e.shortage) { actionError.value = e.message; return }
+    uni.showModal({ title: '食材还没备齐', content: e.message + '。已用其他来源补齐？仅扣现有库存。', confirmText: '确认已做',
+      success: ({confirm}) => { if (confirm) cook(entry, true) } })
+  }
+}
+function restoreCook(entry) {
+  if (leftovers.value.some(row=>row.key===entry.key)) { actionError.value='请先移除这道菜的留餐备忘'; return }
+  try { household.value = undoCooked(entry.key); actionError.value = '' }
   catch (e) { actionError.value = e.message }
 }
 function eat(entry) {
-  uni.showModal({ title: '实际吃下几人份？', editable: true, placeholderText: '例如 1 或 0.5', content: '', success: ({ confirm, content }) => {
+  uni.showModal({ title: entry.leftoverKey ? '留餐共 '+entry.leftoverPortion+' 份，实际吃了多少？' : '实际吃下几人份？', editable: true, placeholderText: '例如 1 或 0.5', content: '', success: ({ confirm, content }) => {
     if (!confirm) return
     try { eaten.value = recordEaten(entry, Number(content)); actionError.value = '' }
     catch (e) { actionError.value = e.message }
@@ -286,7 +401,7 @@ function eat(entry) {
 function rate(entry, rating) {
   try {
     const current = feedback.value.find((row) => row.dishId === entry.detail.dish.id)?.rating
-    feedback.value = rateRecipe(entry.detail.dish.id, current === rating ? 'clear' : rating)
+    feedback.value = rateRecipe(entry.detail.dish.id, current === rating ? 'clear' : rating, entry.detail)
     actionError.value = ''
   } catch (e) { actionError.value = e.message }
 }
@@ -311,7 +426,8 @@ function confirmRemove(entry) {
 
 async function collectDishes(rounds) {
   const profile = getProfile()
-  const stock = readHousehold().stock
+  const { stock, priority } = stockSignals(readHousehold())
+  const taste = tasteProfile(profile)
   const recent = entries.value.filter((entry) => entry.detail.dish.id > 0).slice(-8).map((entry) => entry.detail.dish.id)
   const dishes = []
   const seen = new Set()
@@ -321,10 +437,11 @@ async function collectDishes(rounds) {
       tools: profile.tools,
       avoid: profile.avoid,
       stockGrams: stock,
+      priorityIngredients: priority.slice(0,100),
       requestText: '',
       goal: effectiveGoal(selectedDate.value),
       recentRecipeIds: [...new Set([...recent, ...seen])].slice(-20),
-      likedIngredients: profile.likes,
+      likedIngredients: taste.likes,
       dislikedIngredients: profile.dislikes,
       dislikedRecipeIds: feedback.value.filter((row) => row.rating === 'dislike' && row.dishId > 0).map((row) => row.dishId),
     }, { headers: { Authorization: `Bearer ${token}` } }))
@@ -351,7 +468,7 @@ async function detailsFor(ids) {
 
 async function breakfastDetails() {
   const profile = getProfile()
-  const stock = readHousehold().stock
+  const {stock} = stockSignals(readHousehold())
   const disliked = new Set(feedback.value.filter(row => row.rating === 'dislike').map(row => row.dishId))
   const details = (await detailsFor(breakfastRecipeIds)).filter(detail =>
     !disliked.has(detail.dish.id) &&
@@ -408,12 +525,18 @@ async function arrange({ scopeDays }) {
     ])
     const energyByDate = new Map(scopeDays.map((date, i) => [date, energyRows[i]]))
     const candidateNutrition = new Map(candidates.map((detail, i) => [detail.dish.id, nutritionRows[i]]))
+    const signals = stockSignals(household.value)
+    const learned = new Set(tasteProfile().inferred)
+    const ratings = new Map(feedback.value.map(row=>[row.dishId,row.rating]))
     const nutritionFit = (detail, slot) => {
       const target = energyByDate.get(slot.date), nutrition = candidateNutrition.get(detail.dish.id)
-      const stock = household.value.stock || {}
+      const {stock,priority} = signals
       const needed = detail.ingredients.reduce((sum, item) => sum + item.grams, 0)
-      const stocked = detail.ingredients.reduce((sum, item) => sum + Math.min(item.grams, stock[item.id] || 0), 0)
-      const pantryFit = needed ? 8 * stocked / needed : 0
+      const stocked = detail.ingredients.reduce((sum, item) => sum + Math.min(item.grams, (household.value.storage?.[item.id]?.expires || slot.date) < slot.date ? 0 : stock[item.id] || 0), 0)
+      const rating = ratings.get(detail.dish.id)
+      const urgent = detail.ingredients.some(item=>priority.includes(item.id) && household.value.storage[item.id].expires>=slot.date)
+      const pantryFit = (detail.ingredients.some(item=>learned.has(item.id)) ? 1 : 0) + (needed ? 8 * stocked / needed : 0) + (urgent ? 3 : 0)
+        + (rating === 'like' ? 2 : rating === 'dislike' ? -6 : 0)
       if (target?.status !== 'READY' || !nutrition?.complete) return pantryFit
       const share = slot.meal === 'breakfast' ? 0.25 : slot.meal === 'lunch' ? 0.35 / 2 : 0.40 / 2
       const kcalGap = Math.abs(Number(nutrition.perServing.kcal) - target.targetKcal * share)
@@ -527,5 +650,23 @@ onShow(() => {
 .metric { color: #4b3a32; font-size: 38rpx; font-weight: 700 }
 .summary { margin-top: 6rpx }
 .retry { margin-left: 12rpx }
+
+
+.journal .calendar-panel { padding:20rpx 14rpx 16rpx; background:linear-gradient(140deg,#fffef9,#eef4e8) }
+.calendar-panel .week-nav { padding:0 10rpx }
+.calendar-panel .days { gap:6rpx; margin:0 }
+.calendar-panel .day-chip { border:0; border-radius:24rpx; padding:16rpx 0 12rpx; background:transparent; color:#465541 }
+.calendar-panel .day-num { font-size:33rpx; margin:4rpx 0 8rpx; font-weight:650 }
+.calendar-panel .day-dot.filled { background:#d48643 }
+.calendar-panel .day-chip.picked { background:var(--pine); color:#fff; box-shadow:0 6rpx 14rpx #24574126 }
+.calendar-panel .picked .day-dot.filled { background:#f9d29d }
+.journal .meal-card { padding:22rpx; margin:18rpx 0 }
+.meal-head .meal-title { font-size:32rpx; font-weight:700; color:#285940; border-left:8rpx solid #eda955; padding-left:14rpx }
+.meal-head .small,.entry-actions .small { padding:10rpx 14rpx; font-size:23rpx }
+.meal-card .entry { padding-top:18rpx; margin-top:16rpx; gap:14rpx }
+.entry .entry-photo { width:116rpx; height:116rpx; border-radius:24rpx }
+.entry .entry-actions { gap:9rpx }
+@media(max-width:460px) { .entry .entry-actions { width:100%; justify-content:flex-end } }
+
 </style>
 

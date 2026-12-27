@@ -5,9 +5,9 @@
       <button v-for="tag in tags" :key="tag" class="chip" :class="{ picked: scene === tag }" @click="scene = scene === tag ? '' : tag">{{ tag }}</button>
     </view>
     <view class="row actions">
+      <button class="chip" :class="{picked: onlyNew}" @click="onlyNew = !onlyNew">新收录</button>
       <button class="chip" :class="{picked: onlyGuides}" @click="onlyGuides = !onlyGuides">实拍图文</button>
       <button class="chip" :class="{picked: onlyNotes}" @click="onlyNotes = !onlyNotes">有笔记 · {{ noted.size }}</button>
-      <button class="small" @click="go('lesson-import')">批量导入</button>
     </view>
     <input v-model="query" class="search" placeholder="搜菜名、食材或博主" confirm-type="search" />
     <view class="filters">
@@ -18,7 +18,7 @@
     </view>
     <view class="row">
       <text class="meta">{{ results.length }} 道菜 · {{ count }} 条视频</text>
-      <button v-if="scene || onlyGuides || onlyNotes || query || authorIndex || platform !== platforms[0]" class="small" @click="reset">清除筛选</button>
+      <button v-if="scene || onlyNew || onlyGuides || onlyNotes || query || authorIndex || platform !== platforms[0]" class="small" @click="reset">清除筛选</button>
     </view>
     <view v-if="!count" class="message">没有匹配的教程，试试换个平台或只搜食材。</view>
     <CreatorRecipes v-for="item in results" :key="item.id" :entry="item" />
@@ -27,12 +27,12 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { go } from '../kitchen'
 import { noteStatus } from '../lesson-notes'
-import recipes from '../creator-recipes.json'
+import recipes from '../creator-catalog'
 import { platformOf } from '../creator-lessons'
 import CreatorRecipes from '../components/CreatorRecipes.vue'
 
+const onlyNew = ref(false)
 const onlyNotes = ref(false), noted = ref(new Set())
 onShow(() => {
   noted.value = new Set(recipes.flatMap(r => r.videos.filter(noteStatus).map(v => v.url)))
@@ -48,6 +48,7 @@ const results = computed(() => {
     (!onlyGuides.value || r.guide)).map(r => ({
     ...r,
     videos: r.videos.filter(v =>
+      (!onlyNew.value || v.originalOnly) &&
       (!onlyNotes.value || noted.value.has(v.url)) &&
       (platform.value === platforms[0] || platformOf(v) === platform.value) &&
       (!authorIndex.value || v.author === authors[authorIndex.value]) &&
@@ -57,6 +58,7 @@ const results = computed(() => {
 const count = computed(() => results.value.reduce((n, r) => n + r.videos.length, 0))
 function reset() {
   scene.value = ''
+  onlyNew.value = false
   onlyGuides.value = false
   onlyNotes.value = false
   query.value = ''

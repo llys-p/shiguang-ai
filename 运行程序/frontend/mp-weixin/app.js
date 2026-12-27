@@ -1,1 +1,1 @@
-"use strict";Object.defineProperty(exports,Symbol.toStringTag,{value:"Module"});const e=require("./common/vendor.js");Math;const t={};function o(){return{app:e.createSSRApp(t)}}o().app.mount("#app"),exports.createApp=o;
+"use strict";Object.defineProperty(exports,Symbol.toStringTag,{value:"Module"});const e=require("./common/vendor.js"),r=require("./preview-request.js"),t=require("./recipe-photos.js");Math;const p={};function o(){return{app:e.createSSRApp(p)}}t.setCoverOrigin(r.apiRoot.replace(/[/]api[/]?$/,"")),o().app.mount("#app"),exports.createApp=o;

@@ -26,13 +26,13 @@ test('AI 安排本周只填数据库菜谱，冰箱能据此算出采购缺口',
   await expect(page.locator('.meal-card').filter({ hasText: '早餐' }).locator('.entry-title')).toContainText('油条豆浆早餐')
   await expect(page.locator('.metric').nth(2)).not.toHaveText('0')
 
-  await page.goto('/index.html#/pages/pantry')
+  await page.getByText('查看本周食材需求与采购清单').click()
   await expect(page.getByText('采购清单', { exact: true })).toBeVisible()
   const buyRow = page.locator('.shop-row:visible').first()
   await expect(buyRow).toBeVisible()
-  const stockBefore = Number(await page.locator('.metric').first().textContent())
+  const stockBefore = Number(await page.locator('.shelf-nav .metric').first().textContent())
   await buyRow.locator('.buy').click()
-  await expect(page.locator('.metric').first()).toHaveText(String(stockBefore + 1))
+  await expect(page.locator('.shelf-nav .metric').first()).toHaveText(String(stockBefore + 1))
 })
 
 test('今日页按计划与真实记录区分状态，切角色后不沿用上一个角色的计划', async ({ page }) => {

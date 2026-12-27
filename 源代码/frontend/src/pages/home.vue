@@ -1,7 +1,10 @@
 <template>
-  <view class="page">
-    <view class="hero">
-      <view class="hello">{{ greeting }}</view>
+  <view class="page journal sg-home">
+    <view class="hero cover">
+      <image class="hero-food" src="/static/recipe-images/8.jpg" mode="aspectFill" />
+      <view class="hero-shade" />
+      <view class="date-stamp">{{ today.slice(5,7) }} 月 {{ today.slice(8) }} 日</view>
+      <view class="hello">{{ greeting }}<view class="wish">今天也要好好吃饭。</view></view>
       <view class="row role-line">
         <button class="plain switch" @click="go('personal')">当前角色：{{ role.name }} ﹀</button>
         <button class="plain goal" @click="go('goal')">{{ goalLabel }} ›</button>
@@ -10,6 +13,25 @@
 
     <view v-if="error" class="message">{{ error }}<button class="small retry" @click="refresh">重试</button></view>
 
+    <!-- #ifdef H5 -->
+    <section v-if="desktop" class="sg-today-actions" aria-label="今天从这里开始">
+      <div class="sg-board-heading"><h2>今天从这里开始</h2><span>把食材、计划和目标串起来</span></div>
+      <div class="sg-action-grid">
+        <button class="sg-action-tile" @click="startFromPantry">
+          <span class="sg-tile-icon">🥬</span><span class="sg-tile-copy"><strong>冰箱里有什么</strong>
+          <span v-if="desktopPantry">{{ desktopPantry.count }} 种食材<span v-if="desktopPantry.due.length"> · {{ desktopPantry.due.length }} 种需核对日期</span></span><span v-else>打开库存查看</span></span><span class="sg-tile-arrow">›</span>
+        </button>
+        <button class="sg-action-tile" @click="openPlan">
+          <span class="sg-tile-icon">📅</span><span class="sg-tile-copy"><strong>安排今天的饮食</strong>
+          <span v-if="error || pending">打开今日计划</span><span v-else-if="unfinishedMeals">{{ unfinishedMeals }} 餐待安排</span><span v-else>三餐已有安排或记录</span></span><span class="sg-tile-arrow">›</span>
+        </button>
+        <button class="sg-action-tile" @click="askTodayAi">
+          <span class="sg-tile-icon sg-tile-ai">✦</span><span class="sg-tile-copy"><strong>让 AI 推荐下一餐</strong><span>结合今日目标、库存与运动</span></span><span class="sg-tile-arrow">›</span>
+        </button>
+      </div>
+      <div v-if="desktopPantry?.due.length" class="sg-today-due"><strong>先检查日期</strong><span>{{ desktopPantry.due.slice(0,4).map(item=>item.name + ' · ' + item.status).join('；') }}<template v-if="desktopPantry.due.length > 4"> 等</template></span><button @click="startFromPantry('due')">查看冰箱 ›</button></div>
+    </section>
+    <!-- #endif -->
     <view class="card energy-card">
       <view class="row card-head">
         <text class="section first">今日能量</text>
@@ -41,9 +63,9 @@
       </view>
       <view v-else-if="energy?.status === 'READY'" class="intake meta">今天还没记录饮食</view>
       <view v-if="energy?.status === 'READY' && actualNutrition?.complete" class="nutrition-progress">
-        <view v-for="item in nutrients" :key="item.key" class="nutrient-row">
+        <view v-for="(item, index) in nutrients" :key="item.key" class="nutrient-row">
           <view class="row"><text>{{ item.label }}</text><text>{{ actualNutrition.total[item.key] }} / {{ item.target }} g</text></view>
-          <progress :percent="Math.min(100, Math.round(actualNutrition.total[item.key] / item.target * 100))" activeColor="#60815a" backgroundColor="#e9ecdf" />
+          <progress :percent="Math.min(100, Math.round(actualNutrition.total[item.key] / item.target * 100))" :activeColor="['#418563','#d79143','#c47357','#7199a5'][index]" backgroundColor="#f2efe7" />
         </view>
       </view>
       <view v-if="showDetails" class="details">
@@ -84,6 +106,8 @@
         <button class="small action" @click.stop="go('record?date=' + today)">记录今天吃了什么</button>
       </view>
     </view>
+    <LeftoverChoice pair />
+    <button v-if="tip" class="setup" @click="useTip">{{ tip.text }} ›</button>
     <button class="next-meal" @click="askTodayAi">
       <text>✦　问 AI 下一餐怎么吃</text><text>›</text>
     </button>
@@ -103,17 +127,23 @@
   <GlobalAiAssistant page="home" />
 </template>
 <script setup>
+import LeftoverChoice from '../components/LeftoverChoice.vue'
 // #ifdef MP-WEIXIN
 import MpPrimaryNav from '../components/MpPrimaryNav.vue'
 // #endif
 import GlobalAiAssistant from '../components/GlobalAiAssistant.vue'
 import { computed, ref } from 'vue'
+// #ifdef H5
+import { inventoryOverview, useDesktopWorkspace } from '../desktop-context'
+// #endif
 import { onShow } from '@dcloudio/uni-app'
-import { go } from '../kitchen'
+import { readHousehold, stockSignals, shoppingNeeds } from '../household'
+import { getProfile, go } from '../kitchen'
 import { recipePhoto } from '../recipe-photos'
 import { effectiveGoal } from '../goal-periods'
-import { getPlanEntries, planMeals, planNutritionFood, todayDate } from '../meal-plan'
-import { readActualMeals } from '../progress'
+import { shiftPlanDate, getPlanEntries, planMeals, planNutritionFood, todayDate } from '../meal-plan'
+import { roleStorageKey } from '../roles'
+import { readRecipeFeedback, readActualMeals } from '../progress'
 import { currentRole } from '../roles'
 import { readWellness, wellnessGoals } from '../wellness'
 import { estimateCurrentEnergy, nutritionSummary, actualFoods } from '../energy'
@@ -141,7 +171,7 @@ const warnings = computed(() => (energy.value?.notes || []).filter(note => note.
 const greeting = computed(() => {
   const hour = new Date().getHours()
   const word = hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
-  return word + '，今天也要好好吃饭。'
+  return word
 })
 const goalLabel = computed(() => wellnessGoals.find((item) => item.id === goal.value)?.label || '')
 const todayEntries = computed(() => entries.value.filter((entry) => entry.date === today.value))
@@ -178,6 +208,40 @@ function openPlan() {
   try { uni.setStorageSync('sg.pendingPlanDate', today.value) } catch { /* 计划页仍可从本周开始 */ }
   go('plan')
 }
+// #ifdef H5
+const desktop = useDesktopWorkspace()
+const desktopPantry = ref(null)
+const unfinishedMeals = computed(() => mealRows.value.filter(meal=>meal.status==='待安排').length)
+function startFromPantry(mode) {
+  if (mode === 'due') uni.setStorageSync('sg.desktopPantryView', 'due')
+  else uni.setStorageSync('sg.desktopPantryView', 'all')
+  go('pantry')
+}
+// #endif
+const tip = ref(null)
+function nextTip() {
+  const household = readHousehold(), profile = getProfile()
+  const blocked = new Set([...profile.exclusions,...profile.allergies])
+  const due = stockSignals(household).priority.filter(id=>!blocked.has(id)).map(id=>household.storage[id].name).slice(0,3)
+  if (due.length) return {text:due.join('、')+' 快到期了，看看怎么搭配', prompt:'优先消耗临近到期的'+due.join('、')+'，结合忌口和库存推荐下一餐。'}
+  const pending = todayEntries.value.filter(entry=>!eaten.value.some(row=>row.key===entry.key))
+  const gaps = shoppingNeeds(pending,household).filter(row=>row.buy>0 && !blocked.has(row.id))
+  if (gaps.length) return {text:'今天的计划还缺 '+gaps.length+' 种食材，去核对',shop:true}
+  if (uni.getStorageSync(roleStorageKey('tastePaused'))) return
+  const feedback = readRecipeFeedback()
+  const since = shiftPlanDate(today.value,-6)
+  const recent = eaten.value.filter(row=>row.date>=since && row.date<=today.value)
+  const repeated = recent.find(row=>recent.filter(r=>r.dishId===row.dishId).length>=2)
+  if (repeated) {
+    const liked = feedback.some(row=>row.dishId===repeated.dishId && row.rating==='like')
+    return {text:'最近几次都吃了'+repeated.title+'，换道菜试试',prompt:'最近吃过多次'+repeated.title+'，'+(liked?'我喜欢它的口味，推荐类似的其他菜。':'请换一道不同的菜。')+'结合库存，避开忌口。'}
+  }
+}
+function useTip() {
+  if (tip.value.shop) return go('pantry?week='+today.value)
+  uni.setStorageSync('sg.aiHandoff',tip.value.prompt)
+  go('ai-workbench')
+}
 function askTodayAi() {
   try { uni.setStorageSync('sg.aiHandoff', '结合我今天的饮食、运动和冰箱里的食材，推荐下一餐。') }
   catch { /* 工作台仍可手动提问 */ }
@@ -186,10 +250,14 @@ function askTodayAi() {
 async function refresh() {
   const version = ++refreshVersion
   pending.value = true
+  // #ifdef H5
+  try { desktopPantry.value = inventoryOverview(readHousehold()) } catch { desktopPantry.value=null }
+  // #endif
   error.value = ''
   today.value = todayDate()
   energy.value = actualNutrition.value = plannedNutrition.value = null
   entries.value = []
+  tip.value = null
   eaten.value = []
   diary.value = {}
   try {
@@ -199,12 +267,13 @@ async function refresh() {
     goal.value = effectiveGoal(today.value)
     entries.value = getPlanEntries()
     eaten.value = readActualMeals()
+    try { tip.value = nextTip() } catch { tip.value = null }
     diary.value = readWellness().days[today.value] || { foods: [] }
     const foods = actualFoods(today.value, entries.value, eaten.value, diary.value)
     const [estimate, actual, planned] = await Promise.all([
       estimateCurrentEnergy(today.value),
       foods.length ? nutritionSummary(foods) : null,
-      todayEntries.value.length ? nutritionSummary(todayEntries.value.map(entry => planNutritionFood(entry.detail))) : null,
+      todayEntries.value.length ? nutritionSummary(todayEntries.value.map(entry => planNutritionFood(entry.detail, entry.leftoverPortion || 1))) : null,
     ])
     if (version !== refreshVersion || nextRole.id !== currentRole().id) return
     energy.value = estimate
@@ -253,4 +322,24 @@ onShow(refresh)
 .links .small { padding: 16rpx 22rpx }
 .physical { width: 100%; color: #7d6b5c; padding: 8rpx 0 }
 .retry { margin-left: 12rpx }
+
+
+.hero.cover { padding: 30rpx; margin:0 0 24rpx }
+.hero-food,.hero-shade { position:absolute; right:-1px; top:0; height:100%; width:54% }
+.hero .hero-shade { width:56%; background:linear-gradient(90deg,#275440 5%,rgba(39,84,64,.75) 25%,transparent 76%) }
+.hero.cover { background:#275440 }
+.hero .hello,.hero .role-line,.date-stamp { position:relative; color:#fffdf1 }
+.date-stamp { font-size:23rpx; color:#d8e9c4; letter-spacing:2rpx }
+.hero .hello { margin:14rpx 0 20rpx; font-size:45rpx; width:440rpx; text-shadow:0 1px 6px #214532 }
+.hero .wish { font-size:30rpx; font-weight:500; margin-top:4rpx }
+.hero .role-line { justify-content:flex-start; gap:12rpx; flex-wrap:wrap }
+.hero .plain { margin:0; border-radius:99rpx; padding:10rpx 18rpx; background:#ffffff24; color:white }
+.hero .plain.goal { background:#fbe4b6; color:#65451c }
+.energy-card .energy-metrics { background:transparent; gap:14rpx; padding:0; margin:22rpx 0 }
+.energy-metrics > view { background:#eef5e8; border-radius:24rpx; padding:18rpx 8rpx; text-align:center }
+.energy-metrics > view + view { background:#fcf1de; border:0 }
+.energy-metrics .metric { font-size:48rpx; line-height:1.35 }
+.nutrient-row progress { border-radius:99rpx; overflow:hidden; margin-top:8rpx }
+.meal-row .meal-photo { width:104rpx; height:104rpx; border-radius:24rpx }
+
 </style>

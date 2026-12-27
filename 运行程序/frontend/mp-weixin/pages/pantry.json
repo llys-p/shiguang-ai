@@ -2,6 +2,7 @@
   "navigationBarTitleText": "我的冰箱",
   "usingComponents": {
     "mp-primary-nav": "../components/MpPrimaryNav",
-    "global-ai-assistant": "../components/GlobalAiAssistant"
+    "global-ai-assistant": "../components/GlobalAiAssistant",
+    "pantry-food-guide": "../components/PantryFoodGuide"
   }
 }

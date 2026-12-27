@@ -28,6 +28,7 @@ test('底部五个入口和全局 AI 可进入各自页面，且不出现横向�
   await page.goto('/index.html#/pages/pantry')
   await expect(page.locator('.heading:visible')).toHaveText('我的冰箱')
   await expect(page.getByText('库存概览', { exact: true })).toBeVisible()
+  await page.locator('.shelf-link').filter({ hasText: '去采购' }).click()
   await expect(page.getByText('采购清单', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
 

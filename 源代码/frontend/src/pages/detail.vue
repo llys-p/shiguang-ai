@@ -10,59 +10,81 @@
         {{
           planKey ? '计划中的菜谱' : customKey ? '我的自定义菜谱' : sourceLabel
         }}
-        · {{ detail.servings }} 人份
+        · {{ detail.batchText || (detail.servings+' 人份') }}
       </view>
       <view class="heading">{{ detail.dish.title }}</view>
       <view v-if="photo" class="recipe-photo-wrap">
+        <!-- #ifdef H5 -->
+        <TutorialPlayer v-if="coverVideo" :key="coverVideo.url" :auto-start="!!selectedUrl" ref="tutorialPlayer" :url="coverVideo.url">
+          <image class="recipe-photo" :src="photo.src" mode="widthFix" />
+        </TutorialPlayer>
+        <VideoChoices v-if="coverVideo" :videos="videoOptions" :selected="coverVideo.url" @choose="selectedUrl = $event.url" />
+        <VideoCover v-else-if="videoSrc && !videoError" @play="playDemo">
+          <image class="recipe-photo" :src="photo.src" mode="widthFix" />
+        </VideoCover>
+        <image v-else class="recipe-photo" :src="photo.src" mode="widthFix" />
+        <view v-if="coverVideo" class="photo-credit">{{ coverVideo.label || coverVideo.title }} · {{ coverVideo.author }}</view>
+        <!-- #endif -->
+        <!-- #ifndef H5 -->
         <image class="recipe-photo" :src="photo.src" mode="widthFix" />
+        <!-- #endif -->
         <view v-if="photo.kind === 'generated'" class="photo-credit">AI 生成菜品示意图 · 实际成品可能不同</view>
+        <view v-else-if="photo.kind === 'reference'" class="photo-credit">网络参考图 · {{ photo.author }}</view>
         <view v-else class="photo-credit">菜品示例照片 · {{ photo.author }} · {{ photo.license }}</view>
-        <button v-if="photo.source" class="photo-source" @click="openPhotoSource">查看照片来源</button>
+        <view v-if="photo.caption || photo.changes" class="photo-credit">{{ photo.caption }}<text v-if="photo.changes"> · {{photo.changes}}</text></view>
+        <view class="chips"><button v-if="photo.source" class="photo-source" @click="openPhotoSource">查看照片来源</button>
+          <button v-if="photo.licenseUrl" class="photo-source" @click="openExtra(photo.licenseUrl)">查看照片许可</button></view>
       </view>
       <view class="copy">{{ detail.dish.intro }}</view>
       <view class="meta">
-        {{ detail.dish.minutes }} 分钟 ·
+        约 {{ detail.dish.minutes }} 分钟 ·
         {{ detail.tools.map((t) => t.name).join('、') || '厨具未指定' }}
       </view>
       <view v-if="videoPreview" class="card video-preview-card">
         <view class="title">这道菜的视频预览</view>
         <video
           v-if="videoSrc && !videoError"
+          id="recipe-demo"
           class="recipe-video"
+          @timeupdate="syncDemo"
+          @play="demoPaused = false"
+          @pause="demoPaused = true"
+          @ended="demoPaused = true"
           :src="videoSrc"
-          :poster="videoPreview.frames[0].src"
+          :poster="photo?.src || ''"
           :title="detail.dish.title"
           object-fit="contain"
           controls
           @error="videoError = true"
         />
-        <image
-          v-else
-          class="video-storyboard"
-          :src="videoPreview.frames[selectedFrame].src"
-          mode="aspectFill"
-        />
-        <view v-if="videoError" class="meta">视频暂时无法播放，可先查看下方关键画面。</view>
+
+        <view v-if="videoError" class="meta">视频暂时无法播放，可查看下方文字步骤。</view>
         <view v-else-if="videoSrc" class="meta">24 秒烹饪演示 · 用量和步骤以本页文字为准</view>
-        <view v-else class="meta">视频暂不可播放 · 先看四张关键画面</view>
-        <view v-if="!videoSrc || videoError" class="video-frame-list">
+        <view v-else class="meta">视频暂不可播放 · 可查看下方文字步骤</view>
+        <view v-if="demoPaused && videoSrc && !videoError" class="pause-note">
+          <view class="pause-title">{{ selectedFrame + 1 }} / {{ videoPreview.frames.length }}　{{ videoPreview.frames[selectedFrame].label }}</view>
+          <view>{{ videoPreview.frames[selectedFrame].tip }}</view>
+          <button class="small picked" @click="continueDemo">继续播放 ▶</button>
+        </view>
+        <view v-if="!videoSrc || videoError || demoPaused" class="video-frame-list">
           <view
             v-for="(frame, index) in videoPreview.frames"
             :key="frame.src"
             class="video-frame"
             :class="{ active: selectedFrame === index }"
-            @click="selectedFrame = index"
+            @click="selectDemoFrame(index)"
           >
-            <image :src="frame.src" mode="aspectFill" />
+            <text class="frame-number">第 {{ index+1 }} 步 · </text>
             <text>{{ frame.label }}</text>
           </view>
         </view>
-        <view v-if="!videoSrc || videoError" class="meta">AI 生成分镜示意图；实际视频与成品可能不同。</view>
+
+
       </view>
       <view v-if="!isSnapshot" class="serving-control">
-        <text>按人数调整食材</text>
+        <text>{{ detail.batchText ? '按原方比例调整' : '按人数调整食材' }}</text>
         <button class="small" :disabled="loading || detail.servings <= 1" @click="changeServings(-1)">−</button>
-        <text>{{ detail.servings }} 人</text>
+        <text>{{ detail.batchText || (detail.servings+' 人') }}</text>
         <button class="small" :disabled="loading || detail.servings >= 12" @click="changeServings(1)">＋</button>
       </view>
       <view v-if="allergens.length" class="message">过敏提醒 · 含{{ allergens.join('、') }}，请勿食用。</view>
@@ -70,24 +92,33 @@
         含本餐忌口食材：{{ conflict.join('、') }}
       </view>
       <view class="section">食材准备与冰箱核对</view>
-      <view
-        v-for="line in detail.ingredients"
-        :key="line.id"
-        class="subline row"
-      >
-        <view><text>{{ line.name }}　{{ line.grams }} 克</text><view class="stock-note" :class="{ short: stockFor(line.id) < line.grams }">{{ stockFor(line.id) >= line.grams ? '冰箱够用' : '冰箱有 ' + stockFor(line.id) + ' 克 · 还缺 ' + (line.grams - stockFor(line.id)) + ' 克' }}</view></view>
-        <button
-          v-if="!isSnapshot && !detail.flavorExtras?.some(extra => extra.id === line.id)"
-          class="small"
-          :disabled="busy"
-          @click="suggest(line)"
-        >
-          换食材
-        </button>
+      <view v-for="group in stockGroups" :key="group.id" class="stock-group" :class="group.id">
+        <view class="stock-heading">
+          <text class="stock-label">{{ group.label }}</text>
+          <text class="stock-summary">够用 {{ group.ready }} / {{ group.items.length }} 种</text>
+        </view>
+        <view class="stock-grid">
+          <view v-for="{ line, have, gap, state } in group.items" :key="line.id"
+            class="subline stock-tile" :class="state">
+            <button class="stock-toggle" :aria-expanded="openedStock === line.id"
+              @click="openedStock = openedStock === line.id ? null : line.id">
+              <text class="stock-title">{{ line.name }}　{{ line.amountText || (line.grams + ' 克') }}</text>
+              <text class="stock-note">{{ line.measured === false ? '按原单位核对' : !gap ? '✓ 够用' : have ? '◐ 还缺 ' + gap + ' 克' : '○ 暂无 · 还缺 ' + gap + ' 克' }}</text>
+              <text v-if="openedStock === line.id" class="stock-detail">冰箱有 {{ have }} 克</text>
+            </button>
+            <button v-if="!isSnapshot && !detail.atlasKey && !detail.flavorExtras?.some(extra => extra.id === line.id)"
+              class="stock-swap" :disabled="busy" @click="suggest(line)">换食材</button>
+          </view>
+        </view>
       </view>
-      <view class="meta">油、盐和水按步骤酌量使用。</view>
+      <view v-if="detail.atlasKey" class="meta">原方用料保留克、毫升及杯数等单位。无明确克重的用料，请按原单位核对库存。</view>
+      <view v-else class="meta">油、盐和水按步骤酌量使用。</view>
+      <view v-if="!isSnapshot && hasShortages" class="chips atlas-shop-actions">
+        <button class="small picked" @click="shopMissing">缺少食材加入采购清单</button>
+        <button v-if="shopNotice" class="small" @click="goShopping">去采购 ›</button>
+      </view><view v-if="shopNotice" class="meta" aria-live="polite">{{shopNotice}}</view>
       <view v-if="detail.sourceNote" class="meta">可选调料请自备。</view>
-      <view class="meta">库存取自当前设备的家庭冰箱；没有登记的食材显示为 0 克，实际下厨前请核对。</view>
+      <view class="meta">点食材查看库存，未登记的显示为「暂无」。</view>
       <view class="card tutorial-note">
         <view class="title">烹饪前准备</view>
         <view class="copy">{{ guidance?.prep || detail.steps?.[0] || '先核对食材和厨具，洗净食材，再按步骤切配。' }}</view>
@@ -142,6 +173,8 @@
         <button class="primary" @click="confirm">确认保存为自定义菜谱</button>
         <button class="secondary" @click="offer = null">取消</button>
       </view>
+      <button v-if="detail.steps?.length && !conflict.length && !allergens.length" class="primary" @click="startCooking">开始做饭</button>
+      <CookAlong v-if="cooking" :detail="detail" :video="cookingUrl" @close="cooking=false" @finish="finishCooking"/>
       <view class="section">烹饪步骤</view>
       <view v-for="(step, i) in detail.steps" :key="i" class="step">
         <text class="num">{{ i + 1 }}</text>
@@ -197,12 +230,21 @@
         <!-- #endif -->
         <button class="small" @click="copyTutorial">复制教程链接</button>
       </view>
-      <CreatorRecipes v-if="!isSnapshot" :dish="detail.dish" />
+      <view v-if="detail.atlasSources?.length" class="card"><view class="title">更多作者教程</view><view v-for="extra in detail.atlasSources" :key="extra.url" class="subline"><view>{{extra.title}} · {{extra.author}}（{{extra.platform}}）</view><button class="small" @click="openExtra(extra.url)">查看原教程</button></view></view>
+      <CreatorRecipes v-if="!isSnapshot && !detail.atlasKey" :dish="detail.dish" />
       <view v-if="videoLink" class="card">
         <view class="title">同名菜视频参考</view>
-        <view class="copy">{{ videoTutorial.title }} · {{ videoTutorial.author }}</view>
+        <view class="copy">
+          <!-- #ifdef H5 -->
+          {{ coverVideo?.label || coverVideo?.title }} · {{ coverVideo?.author }}
+          <!-- #endif -->
+          <!-- #ifndef H5 -->
+          {{ videoTutorial.title }} · {{ videoTutorial.author }}
+          <!-- #endif -->
+        </view>
         <view class="meta">独立视频教程，做法和用量可能与本页不同；以本页食材清单和步骤安排计划。</view>
         <!-- #ifdef H5 -->
+        <TutorialPlayer v-if="!photo" ref="tutorialPlayer" :url="videoLink" />
         <button class="small" @click="openVideo">打开视频教程</button>
         <!-- #endif -->
         <button class="small" @click="copyVideo">复制视频链接</button>
@@ -249,17 +291,42 @@
   </view>
 </template>
 <script setup>
+// #ifdef H5
+import VideoCover from '../components/VideoCover.vue'
+import creatorRecipes from '../creator-catalog'
+const selectedUrl = ref('')
+const videoOptions = computed(() => {
+  if (isSnapshot.value) return []
+  const dish = detail.value?.dish
+  const items = creatorRecipes.find(r => r.id === Number(dish?.id) && r.title === dish?.title)?.videos || []
+  const all = videoTutorial.value ? [videoTutorial.value, ...items] : items
+  return all.filter((item, i) => all.findIndex(v => v.url.replace(/\/$/, '') === item.url.replace(/\/$/, '')) === i)
+})
+const coverVideo = computed(() => videoOptions.value.find(v => v.url === selectedUrl.value) || videoOptions.value[0])
+function playDemo() {
+  continueDemo()
+  uni.pageScrollTo({ selector: '.video-preview-card', duration: 180 })
+}
+import VideoChoices from '../components/VideoChoices.vue'
+import TutorialPlayer from '../components/TutorialPlayer.vue'
+const tutorialPlayer = ref(null)
+onHide(() => tutorialPlayer.value?.stop())
+// #endif
+import CookAlong from '../components/CookAlong.vue'
 import CreatorRecipes from '../components/CreatorRecipes.vue'
 import { ref, computed } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onHide, onLoad, onShow } from '@dcloudio/uni-app'
 import PlanRecipe from '../components/PlanRecipe.vue'
 import { recipeVideoTutorial } from '../recipe-video-tutorials'
 import { recipeVideoPreview } from '../recipe-video-previews'
 import { recipePhoto } from '../recipe-photos'
+import { atlasRow } from '../atlas-recipes'
+import { addKitchenShortages } from '../kitchen-shopping'
 import { tutorialGuidance } from '../recipe-tutorial-guidance'
-import { readHousehold } from '../household'
+import { recipeIngredientGroup } from '../ingredient-groups'
+import { readHousehold, usableStock, markCooked } from '../household'
 import { loadFavorites, toggleFavorite as togglePlazaFavorite } from '../plaza'
-import { getPlannedDetail, planNutritionFood } from '../meal-plan'
+import { getPlanEntries, getPlannedDetail, planNutritionFood, todayDate } from '../meal-plan'
 import { nutritionSummary } from '../energy'
 import { rateRecipe, readRecipeFeedback } from '../progress'
 import { libraryRecipe } from '../recipe-studio'
@@ -293,10 +360,27 @@ const customKey = ref(''),
 const pendingFlavorTips = ref([]), pendingFlavorExtras = ref([])
 const studioInfo = ref(null)
 const sourceLabel = computed(() => {
+  if (detail.value?.atlasKey) return '作者食谱 · '+(atlasRow(detail.value.dish.id)?.category||'菜谱')
   const source = studioInfo.value?.source
   return { SYSTEM: '家常菜谱', AI_GENERATED: 'AI 共创菜谱', USER_CREATED: '我的原创菜谱', IMPORTED: '导入菜谱' }[source] || '家常菜谱'
 })
-const stock = ref({})
+const inventory = ref({ stock: {}, custom: [] })
+const demoPaused = ref(false)
+function syncDemo(event) {
+  const seconds = event.detail.currentTime
+  videoPreview.value?.frames.forEach((frame, index) => {
+    if (seconds >= frame.start) selectedFrame.value = index
+  })
+}
+function selectDemoFrame(index) {
+  selectedFrame.value = index
+  if (videoSrc.value && !videoError.value) {
+    uni.createVideoContext('recipe-demo').seek(videoPreview.value.frames[index].start)
+  }
+}
+function continueDemo() {
+  uni.createVideoContext('recipe-demo').play()
+}
 const selectedFrame = ref(0), videoError = ref(false)
 const isSnapshot = computed(() => Boolean(planKey.value || customKey.value))
 const videoPreview = computed(() =>
@@ -347,7 +431,7 @@ function refreshRestrictions() {
   q.value = selection()
   allergies.value = getProfile().allergies
   links.value = household.customLinks || {}
-  stock.value = household.stock || {}
+  inventory.value = household
 }
 function refreshStar() {
   starred.value = library().favorites.some((d) => d.dish.id === id)
@@ -373,14 +457,59 @@ function refreshFeedback() {
 function feedbackOn(value) {
   if (!detail.value) return
   try {
-    const rows = rateRecipe(detail.value.dish.id, feedback.value === value ? 'clear' : value)
+    const rows = rateRecipe(detail.value.dish.id, feedback.value === value ? 'clear' : value, detail.value)
     feedback.value = rows.find((row) => row.dishId === detail.value.dish.id)?.rating || ''
     toast(feedback.value ? '已记录你的口味' : '已取消标记')
   } catch (e) {
     error.value = e.message
   }
 }
-function stockFor(ingredientId) { return Math.max(0, Number(stock.value[ingredientId]) || 0) }
+const cooking = ref(false), cookingUrl = ref('')
+function startCooking() {
+  // #ifdef H5
+  tutorialPlayer.value?.stop?.()
+  cookingUrl.value = coverVideo.value?.url || ''
+  // #endif
+  cooking.value = true
+}
+function finishCooking() {
+  cooking.value = false
+  if (!planKey.value || planKey.value.startsWith("saved-") || inventory.value.cooked.includes(planKey.value)) return toast('跟做完成')
+  uni.showModal({title:'标记已做并扣减库存？',content:'按计划用量扣减，实际吃了多少可稍后记录。',success:({confirm})=>{
+    if (!confirm) return
+    try {
+      const entry = getPlanEntries().find(row=>row.key===planKey.value)
+      if (!entry) return toast('计划已变更')
+      markCooked(entry)
+      refreshRestrictions()
+      toast('已更新库存')
+    } catch(e) { toast(e.message) }
+  }})
+}
+const openedStock = ref(null)
+const shopNotice=ref('')
+function shopMissing(){try{const result=addKitchenShortages(detail.value,readHousehold());shopNotice.value=result.message;toast(result.message)}catch(e){toast(e.message||'采购清单未能保存')}}
+function goShopping(){go('pantry?week='+todayDate())}
+const stockLines = computed(() => (detail.value?.ingredients || []).map(line => {
+  const have = usableStock(inventory.value, line.id)
+  const gap = Math.max(0, line.grams - have)
+  return { line, have, gap, state: line.measured===false ? 'partial' : !gap ? 'ready' : have ? 'partial' : 'missing' }
+}))
+const hasShortages=computed(()=>stockLines.value.some(x=>x.gap>0 || x.line.measured===false))
+const stockGroups = computed(() => {
+  const groups = {
+    main: { id: 'main', label: '主食材', items: [] },
+    seasoning: { id: 'seasoning', label: '调味料', items: [] },
+    auxiliary: { id: 'auxiliary', label: '辅助用料', items: [] },
+  }
+  for (const item of stockLines.value) {
+    const key = recipeIngredientGroup(item.line, detail.value.flavorExtras)
+    groups[key].items.push(item)
+  }
+  return Object.values(groups).filter(group => group.items.length).map(group => ({
+    ...group, ready: group.items.filter(item => item.line.measured!==false && !item.gap).length,
+  }))
+})
 async function changeServings(delta) {
   const next = (detail.value?.servings || 0) + delta
   if (isSnapshot.value || next < 1 || next > 12 || loading.value) return
@@ -411,11 +540,13 @@ async function load() {
   nutrition.value = null
   loading.value = true
   error.value = ''
+  shopNotice.value=''
   selectedFrame.value = 0
+  demoPaused.value = false
   videoError.value = false
   try {
     refreshRestrictions()
-    servings = servings || q.value.servings
+    servings = servings || (atlasRow(id)?.batch ? 1 : q.value.servings)
     studioInfo.value = null
     if (planKey.value) {
       detail.value = getPlannedDetail(planKey.value)
@@ -440,7 +571,7 @@ async function load() {
       }
     }
     refreshStar()
-    if (!planKey.value && !customKey.value && Number.isInteger(id) && id > 0) {
+    if (!planKey.value && !customKey.value && Number.isInteger(id) && id > 0 && !atlasRow(id)) {
       libraryRecipe(id).then((meta) => { studioInfo.value = meta }).catch(() => {})
     }
   } catch (e) {
@@ -489,9 +620,17 @@ function openTutorial() {
   window.open(sourceLink.value, '_blank', 'noopener,noreferrer')
 }
 function openVideo() {
-  window.open(videoLink.value, '_blank', 'noopener,noreferrer')
+  window.open(coverVideo.value?.url || videoLink.value, '_blank', 'noopener,noreferrer')
 }
 // #endif
+function openExtra(raw){const url=tutorialUrl(raw);if(!url)return
+  // #ifdef H5
+  window.open(url,'_blank','noopener,noreferrer')
+  // #endif
+  // #ifndef H5
+  uni.setClipboardData({data:url})
+  // #endif
+}
 function copyTutorial() {
   uni.setClipboardData({
     data: sourceLink.value,
@@ -499,8 +638,12 @@ function copyTutorial() {
   })
 }
 function copyVideo() {
+  let data = videoLink.value
+  // #ifdef H5
+  data = coverVideo.value?.url || data
+  // #endif
   uni.setClipboardData({
-    data: videoLink.value,
+    data,
     fail: () => toast('复制链接失败，请重试'),
   })
 }
@@ -531,8 +674,8 @@ async function suggest(line) {
 function askAi() {
   const current = detail.value
   if (!current) return
-  const ingredients = current.ingredients.map((item) => item.name).join('、')
-  const message = '帮我分析这道菜：' + current.dish.title + '（' + current.servings + ' 人份，约 '
+  const ingredients = current.ingredients.map((item) => current.atlasKey ? item.name+' '+item.amountText : item.name).join('、')
+  const message = '帮我分析这道菜：' + current.dish.title + '（' + (current.batchText || (current.servings+' 人份')) + '，约 '
     + current.dish.minutes + ' 分钟，主要食材：' + ingredients + '）。'
     + '结合我当前的饮食目标、口味偏好和冰箱库存，说明它是否适合，要不要调整用量或替换食材。'
   try {
@@ -589,8 +732,23 @@ function confirm() {
 }
 .serving-control { display:flex; align-items:center; gap:12rpx; flex-wrap:wrap; margin:20rpx 0; color:#785d4e }
 .serving-control .small { margin:0; min-width:58rpx }
-.stock-note { margin-top:4rpx; font-size:22rpx; color:#785d4e }
-.stock-note.short { color:#a66a43 }
+.stock-heading { display:flex; align-items:center; justify-content:space-between; margin:22rpx 0 14rpx }
+.stock-label { font-size:29rpx; font-weight:650; border-left:7rpx solid #679368; padding-left:14rpx; line-height:1.1 }
+.seasoning .stock-label { border-color:#d69442 }
+.auxiliary .stock-label { border-color:#8199af }
+.stock-summary { font-size:24rpx; color:#786453 }
+.stock-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14rpx; margin-bottom:20rpx; align-items:start }
+.stock-tile { padding:0; border:1px solid #dbb69e; border-radius:24rpx; color:#994525; background:#fffaf4; overflow:hidden }
+.stock-tile.missing { border-style:dashed }
+.stock-tile.ready { background:#e5f2df; border-color:#a3c59b; color:#285d38 }
+.stock-tile.partial { background:#fff0cd; border-color:#e6bb62; color:#805007 }
+.stock-toggle,.stock-swap { margin:0; color:inherit; background:transparent; border-radius:0; line-height:1.45; font-size:24rpx }
+.stock-toggle { text-align:left; padding:18rpx 16rpx; white-space:normal; word-break:break-word }
+.stock-title,.stock-note,.stock-detail { display:block }
+.stock-title { font-weight:650; color:#423629; font-size:27rpx }
+.stock-note,.stock-detail { margin-top:6rpx }
+.stock-swap { border-top:1px solid rgba(96,71,40,.13); padding:12rpx; font-weight:600 }
+.stock-toggle:active,.stock-swap:active { background:rgba(96,71,40,.07) }
 .tutorial-note { margin:18rpx 0 }
 .recipe-photo-wrap { margin: 18rpx 0 24rpx; overflow: hidden; border-radius: 22rpx; background: #fbf2e8 }
 .recipe-photo { width: 100%; height: auto; display: block }
@@ -599,6 +757,9 @@ function confirm() {
 .sub-title { margin-top:20rpx }
 .video-preview-card { margin: 20rpx 0; overflow: hidden }
 .recipe-video, .video-storyboard { display: block; width: 100%; height: 540rpx; margin-top: 16rpx; border-radius: 18rpx; background: #f2e5d5 }
+.pause-note { padding:24rpx; border-radius:20rpx; background:#f1f6eb; line-height:1.6; margin-top:16rpx }
+.pause-title { color:#315f42; font-weight:700; margin-bottom:8rpx }
+.pause-note button { margin-top:16rpx }
 .video-frame-list { display: flex; gap: 12rpx; margin-top: 18rpx }
 .video-frame { flex: 1; min-width: 0; padding: 8rpx; border: 2rpx solid transparent; border-radius: 14rpx; color: #785d4e; font-size: 21rpx; text-align: center }
 .video-frame.active { border-color: #785d4e; background: #fbf2e8 }

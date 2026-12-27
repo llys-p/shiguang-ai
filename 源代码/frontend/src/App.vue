@@ -183,4 +183,35 @@ uni-tabbar .uni-tabbar__item:has(img[src*="-selected.png"]) .uni-tabbar__label {
     transition: none !important;
   }
 }
+
+
+/* Daily journal surfaces */
+.page.journal {
+  padding: 24rpx 28rpx calc(235rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(160deg,#f6f2e3,transparent 760rpx),#faf7ef;
+  --pine: #245741;
+  --mint: #eaf2e4;
+}
+.journal .card, .journal .rows {
+  background: #fffefa;
+  border: 1px solid #eee9dc;
+  border-radius: 32rpx;
+  box-shadow: 0 9rpx 26rpx rgba(69,59,27,.045);
+}
+.journal .heading { font-size: 43rpx; color: #263f31; margin: 4rpx 0 24rpx; font-weight: 700 }
+.journal .section { color: #273f31; font-size: 32rpx; line-height: 1.45 }
+.journal .primary, .journal .small.picked { background: var(--pine); color: white }
+.journal .primary,.journal .secondary { border-radius: 24rpx }
+.journal .metric { font-variant-numeric: tabular-nums; color: var(--pine) }
+.journal .small:not(.picked) { border-color: #e3e6da }
+.journal .week-nav,.journal .nav { display:flex; justify-content: space-between; align-items:center; margin:0; gap:10rpx }
+.journal .week-nav .small,.journal .nav .small { margin:0; padding:12rpx 23rpx; font-size:25rpx }
+.journal .week-range,.journal .range { text-align:center; font-size:25rpx; font-weight:500; color:#62725e; margin:16rpx 0 }
+.journal .cover { position:relative; overflow:hidden; border-radius:34rpx; color:white; background:radial-gradient(ellipse at top right,#507e55,#214f3e 75%); border:none }
+.journal .cover .section,.journal .cover .metric { color:#fffef2 }
+.journal .cover .meta { color:#e2efdc }
+
+/* #ifdef H5 */
+uni-page:has(input:focus, textarea:focus, [role="dialog"]) .dock-area { visibility:hidden }
+/* #endif */
 </style>

@@ -123,7 +123,7 @@ import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import RecipePlanPicker from '../components/ai-workbench/RecipePlanPicker.vue'
 import { api, toast, go } from '../kitchen'
-import { readHousehold, stockForIngredient } from '../household'
+import { cookingInventory, stockForIngredient } from '../household'
 
 const scenes = [
   { value: 'family', label: '家庭聚餐' },
@@ -176,7 +176,7 @@ function toggleTool(id) {
 }
 
 function shoppingFor(result) {
-  const household = readHousehold()
+  const household = cookingInventory()
   return result.shopping.map((line) => {
     const stock = stockForIngredient(household, line.ingredientId)
     return { ...line, stock, buy: Math.max(0, line.grams - stock) }

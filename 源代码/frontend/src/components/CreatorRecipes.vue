@@ -5,7 +5,14 @@
       <button v-if="!dish && !entry" class="small" @click="go('plaza')">美食广场 ›</button>
       <button v-if="entry" class="small" @click="detail">图文做法 ›</button>
     </view>
+    <!-- #ifdef H5 -->
+    <VideoCover v-if="entry" class="entry-cover" @play="go('lesson?id=' + lessonId(current.videos[0]) + '&play=1')">
+      <image class="cover" :src="current.photo.src" mode="aspectFill" lazy-load />
+    </VideoCover>
+    <!-- #endif -->
+    <!-- #ifndef H5 -->
     <image v-if="entry" class="cover" :src="current.photo.src" mode="aspectFill" lazy-load @click="detail" />
+    <!-- #endif -->
     <scroll-view v-if="!dish && !entry" scroll-x class="rail">
       <view v-for="item in items" :key="item.id" class="tile" :class="{ chosen: current.id === item.id }" @click="selected = item.id">
         <image :src="item.photo.src" mode="aspectFill" />
@@ -22,7 +29,7 @@
       <view class="summary" @click="go('lesson?id=' + lessonId(video))">
         <view>{{ video.label }}</view>
         <view class="meta">{{ platformOf(video) }} · {{ video.author }}</view>
-        <view class="note-link">{{ statuses[video.url] || (current.guide ? '实拍图文与视频笔记' : '视频笔记 · 导入字幕') }} ›</view>
+        <view class="note-link">{{ statuses[video.url] || (video.originalOnly ? '分段解析与原片' : current.guide ? '实拍图文与视频笔记' : '查看做法与视频') }} ›</view>
       </view>
       <!-- #ifdef H5 -->
       <button class="small watch" @click="open(video.url)">看原片 ↗</button>
@@ -34,10 +41,13 @@
   </view>
 </template>
 <script setup>
+// #ifdef H5
+import VideoCover from './VideoCover.vue'
+// #endif
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { lessonId, noteStatus } from '../lesson-notes'
-import recipes from '../creator-recipes.json'
+import recipes from '../creator-catalog'
 import { recipePhoto } from '../recipe-photos'
 import { go, getProfile, cookbookImage } from '../kitchen'
 import { platformOf, requestAdaptation } from '../creator-lessons'
@@ -81,7 +91,8 @@ function open(url) {
 </script>
 <style scoped>
 .note-link { color: #9e4924; font-size: 24rpx; margin-top: 6rpx }
-.cover { width: 100%; height: 330rpx; margin: 18rpx 0 6rpx; border-radius: 18rpx }
+.entry-cover { margin:18rpx 0 6rpx }
+.cover { display:block; width: 100%; height: 330rpx; border-radius: 18rpx }
 .rail { white-space: nowrap; margin: 20rpx 0 10rpx; width: 100% }
 .tile { display: inline-block; width: 187rpx; text-align: center; margin-right: 14rpx; border-radius: 18rpx; overflow: hidden; background: #fff0df; font-size: 25rpx; line-height: 56rpx }
 .tile image { display: block; width: 100%; height: 130rpx }

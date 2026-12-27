@@ -7,12 +7,13 @@
 
     <view class="privacy">
       <button class="privacy-toggle" :aria-expanded="privacyOpen" @click="privacyOpen = !privacyOpen"><text>隐私说明</text>{{ privacyOpen ? '收起' : '›' }}</button>
-      <view v-if="privacyOpen">启用 AI 后，当前角色的身体资料、目标、偏好、饮食和运动记录、库存、计划摘要与近期对话会发送给所选模型。本地推荐无需连接模型。</view>
+      <view v-if="privacyOpen">启用 AI 后，当前角色的身体资料、目标、偏好、饮食和运动记录、库存、留餐、口味摘要、计划与近期对话会发送给所选模型。本地推荐无需连接模型。</view>
     </view>
     <view class="mode-tabs"><button :class="{ active: !localMode }" @click="localMode = false">AI 推荐与对话</button><button :class="{ active: localMode }" @click="showLocal">本地推荐</button></view>
     <view v-if="loadError" class="notice error">{{ loadError }}</view>
 
     <scroll-view v-if="localMode" class="local-panel" scroll-y>
+      <LeftoverChoice />
       <view class="local-heading">先用冰箱里的食材找一餐</view>
       <view class="local-copy">按人数、厨具和忌口筛选。</view>
       <button class="local-adjust" @click="go('select?pantry=1')">调整食材、人数和口味　›</button>
@@ -23,11 +24,26 @@
     </scroll-view>
 
     <scroll-view v-show="!localMode" class="conversation" scroll-y :scroll-top="conversationScrollTop" :scroll-into-view="bottomId" :scroll-with-animation="true">
-      <view v-if="!messages.length" class="welcome"><view class="welcome-orb">🥗</view><view class="welcome-title">今天想怎么照顾自己？</view><view class="welcome-copy">告诉我想吃什么，或者让我翻翻冰箱。</view></view>
+      <view v-if="!messages.length" class="welcome"><view class="ask-hero">
+          <image class="ask-photo" src="/static/recipe-images/1.jpg" mode="aspectFill" />
+          <view class="ask-caption">
+            <view class="welcome-title">今天想怎么照顾自己？</view>
+            <view class="welcome-copy">告诉我想吃什么，或者让我翻翻冰箱。</view>
+          </view>
+        </view>
+        <view v-if="!draft.trim()" class="ask-list">
+          <view class="ask-label">试试这样问 · 点选后可编辑</view>
+          <button v-for="idea in ideas" :key="idea.title" class="ask-idea" :disabled="sending || photoBusy" @click="draft = idea.prompt">
+            <image v-if="idea.photo" class="ask-thumb" :src="idea.photo" mode="aspectFill" /><view v-else class="ask-thumb idea-letter">{{idea.title.slice(0,1)}}</view>
+            <view class="ask-text">{{ idea.title }}<view class="ask-sub">{{ idea.subtitle }}</view></view>
+            <text class="ask-arrow">↗</text>
+          </button>
+        </view></view>
       <view v-for="message in messages" :id="message.id" :key="message.id" class="message-row" :class="[message.role, { 'with-recipes': hasRecipeGrid(message) }]">
         <view v-if="message.role === 'assistant'" class="avatar assistant-avatar">✦</view>
         <view class="bubble-wrap"><view v-if="message.role === 'assistant'" class="assistant-byline"><text>食光助手</text><text v-if="message.source" class="source" :class="message.source === 'AI' ? 'ai' : 'rule'">{{ message.source === 'AI' ? 'AI 建议' : '规则建议' }}</text></view>
           <view class="bubble" :class="message.role"><textarea v-if="message.role === 'user' && editingId === message.id" v-model="editingText" class="edit-input" :maxlength="500" :auto-height="true" /><text v-else-if="message.role === 'user'">{{ message.content }}</text><template v-else><BlockRenderer :blocks="message.blocks" @confirm="confirmAction" @cancel="dismissProfileChange" @recipe-select="selectRecipe" @recipe-combo-select="selectCombo" @recipe-draft-open="openRecipeDraft" @recipe-draft-select="selectRecipeDraft" /><view v-if="message.photoFoods?.length" class="photo-foods"><view v-if="!message.photoApplied" v-for="(food, index) in message.photoFoods" :key="index" class="photo-food"><input v-model="food.name" maxlength="40" placeholder="食材名" /><input v-model="food.grams" type="number" placeholder="克数" /><text>克</text></view><button v-if="!message.photoApplied" class="photo-apply" @click="applyChatPhoto(message)">确认放进冰箱</button><button class="photo-ask" @click="askFromPhoto(message)">用这些食材推荐一餐</button></view></template></view>
+          <LeftoverChoice v-if="message.id === savedMessageId" />
           <view class="message-tools"><template v-if="message.role === 'user'"><button v-if="editingId === message.id" class="message-tool" :disabled="sending" @click="saveEdit(message)">重新生成</button><button v-if="editingId === message.id" class="message-tool" @click="cancelEdit">取消</button><button v-else class="message-tool" :disabled="sending" @click="beginEdit(message)">编辑</button></template><template v-else><button class="message-tool" :disabled="sending" @click="regenerate(message)">重新生成</button><button class="message-tool" :disabled="sending" @click="branchFrom(message)">分支</button></template></view>
           <view v-if="message.error" class="message-error">{{ message.error }}</view>
         </view>
@@ -37,21 +53,52 @@
       <view id="conversation-end" class="end-spacer" />
     </scroll-view>
 
-    <view v-show="!localMode" class="composer"><view class="quick"><button v-for="prompt in quickPrompts" :key="prompt" class="quick-item" :disabled="sending" @click="send(prompt)">{{ prompt }}</button></view><view v-if="photoError" class="notice error">{{ photoError }}<button v-if="photoNeedsSetup" class="small" @click="go('api-settings')">去连接 AI</button></view><view class="input-row"><button class="photo-button" :disabled="sending || photoBusy" aria-label="发送食材照片" @click="sendPhoto">{{ photoBusy ? '…' : '📷' }}</button><textarea v-model="draft" class="input" :maxlength="500" :auto-height="true" :disabled="sending || photoBusy" placeholder="例如：用冰箱食材安排一顿高蛋白晚餐" confirm-type="send" @confirm="sendDraft" /><button class="send" :disabled="sending || photoBusy || !draft.trim()" @click="sendDraft">{{ sending ? '…' : '发送' }}</button></view></view>
+    <view v-show="!localMode" class="composer"><view v-if="draftKitchenMatch && !sending" class="atlas-intent"><text>广场已有这道菜</text><button class="small" @click="openDraftRecipe">{{draftKitchenMatch.title}} ›</button></view><view class="quick"><button v-for="prompt in quickPrompts" :key="prompt" class="quick-item" :disabled="sending" @click="send(prompt)">{{ prompt }}</button></view><view v-if="photoError" class="notice error">{{ photoError }}<button v-if="photoNeedsSetup" class="small" @click="go('api-settings')">去连接 AI</button></view><view class="input-row"><button class="photo-button" :disabled="sending || photoBusy" aria-label="发送食材照片" @click="sendPhoto">{{ photoBusy ? '…' : '📷' }}</button><textarea v-model="draft" class="input" :maxlength="500" :auto-height="true" :disabled="sending || photoBusy" placeholder="例如：用冰箱食材安排一顿高蛋白晚餐" confirm-type="send" @confirm="sendDraft" /><button class="send" :disabled="sending || photoBusy || !draft.trim()" @click="sendDraft">{{ sending ? '…' : '发送' }}</button></view></view>
 
+    <!-- #ifdef H5 -->
+    <aside v-if="desktop" class="sg-ai-context" aria-label="AI 饮食工作台侧面板">
+      <section class="sg-ai-context-card">
+        <div class="sg-board-heading"><h2>本次饮食上下文</h2></div>
+        <div class="sg-ai-user"><strong>{{ role.avatar }} {{ role.name }}</strong><button @click="go('roles')">切换角色 ›</button></div>
+        <div class="sg-ai-stat"><span>现有食材</span><b>{{ desktopSnapshot ? desktopSnapshot.count+' 种' : '待读取' }}</b><button @click="go('pantry')">查看 ›</button></div>
+        <div v-if="desktopSnapshot?.due.length" class="sg-ai-due">{{ desktopSnapshot.due.length }} 种食材需要核对标注日期</div>
+        <div class="sg-ai-stat"><span>推荐偏好</span><button @click="go('recommendation-preferences')">调整 ›</button></div>
+        <div class="sg-ai-stat"><span>AI 连接</span><button @click="go('api-settings')">{{ aiConfigured ? '已配置 · 设置' : '未配置 · 设置' }} ›</button></div>
+        <button class="sg-ai-local" @click="localMode ? (localMode=false) : showLocal()">{{ localMode ? '切换回 AI 对话' : '无需模型，查看本地推荐' }} ›</button>
+      </section>
+      <section class="sg-ai-context-card">
+        <div class="sg-board-heading"><h2>常用任务</h2><span>先填入，确认后发送</span></div>
+        <button v-for="prompt in quickPrompts" :key="prompt" class="sg-ai-task" :disabled="sending || photoBusy" @click="prepareDesktopPrompt(prompt)"><span>{{ prompt }}</span><b>↗</b></button>
+      </section>
+      <section class="sg-ai-context-card sg-ai-conversations">
+        <div class="sg-board-heading"><h2>最近对话</h2><button :disabled="sending || photoBusy" @click="historyOpen=true;localMode=false">管理 ›</button></div>
+        <button class="sg-ai-new" :disabled="sending || photoBusy" @click="startDesktopConversation">＋ 开始新对话</button>
+        <button v-for="item in conversations.slice(0,8)" :key="item.id" class="sg-ai-recent" :class="{active:item.id===conversationId}" :disabled="sending || photoBusy" @click="switchDesktopConversation(item.id)">
+          <strong>{{ item.title }}</strong><small>{{ formatTime(item.updatedAt) }}</small>
+        </button>
+        <div v-if="!conversations.length" class="meta">这里会显示当前角色的本机对话。</div>
+      </section>
+    </aside>
+    <!-- #endif -->
     <view v-if="!localMode && historyOpen" class="history-mask" @click.self="historyOpen = false"><view class="history-panel"><view class="history-head"><view><text class="history-title">对话历史</text><text class="history-sub">仅保存在当前角色的设备上</text></view><button class="close" @click="historyOpen = false">×</button></view><view v-if="conversations.length" class="history-list"><view v-for="item in conversations" :key="item.id" class="history-item" :class="{ active: item.id === conversationId }"><button class="history-open" @click="openConversation(item.id)"><view class="history-name">{{ item.title }}</view><view class="history-date">{{ formatTime(item.updatedAt) }}</view></button><button class="history-delete" @click="removeConversation(item.id)">删除</button></view></view><view v-else class="no-history">还没有历史对话。</view><button class="new-history" @click="newConversation">开始新对话</button></view></view>
     <RecipePlanPicker v-if="selectedRecipe" :recipe="selectedRecipe" @close="selectedRecipe = null" @added="recipeAdded" />
   </view>
 </template>
 
 <script setup>
+// #ifdef H5
+import { useDesktopWorkspace, inventoryOverview } from '../desktop-context'
+// #endif
+import { tasteProfile } from '../meal-advice'
+import { atlasIntent } from '../atlas-recipes'
+import LeftoverChoice from '../components/LeftoverChoice.vue'
 import { computed, nextTick, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import BlockRenderer from '../components/ai-workbench/BlockRenderer.vue'
 import RecipeRecommendations from '../components/ai-workbench/RecipeRecommendations.vue'
 import RecipePlanPicker from '../components/ai-workbench/RecipePlanPicker.vue'
 import { api, toast, go, getProfile } from '../kitchen'
-import { readHousehold } from '../household'
+import { readHousehold, stockSignals } from '../household'
 import { currentRole, roleStorageKey } from '../roles'
 import { generateRecipe, saveRecipe } from '../recipe-studio'
 import { hasAiKey } from '../ai-settings'
@@ -76,9 +123,16 @@ import { addPantryGrams } from '../household'
 
 function hasRecipeGrid(message) { return message.role === 'assistant' && message.blocks?.some(block => ['recipe_recommendation', 'meal_combo', 'recipe_comparison'].includes(block.type) && block.recipes?.length > 1) }
 const role = ref({ name: '我', avatar: '🌿' }), messages = ref([]), conversations = ref([]), conversationId = ref('')
+const ideas = [
+  { title: '用现有食材搭一餐', subtitle: '翻翻冰箱，优先用掉快过期的菜', photo: '', prompt: '用冰箱里的食材帮我搭一餐，优先用快过期的食材。' },
+  { title: '猜猜我的口味', subtitle: '从最近的饮食记录里找灵感', photo: '', prompt: '根据我最近的饮食记录和反馈，我喜欢哪些口味？推荐一道没试过的菜。' },
+  { title: '训练后怎么吃？', subtitle: '结合今天的摄入，安排下一餐', photo: '/static/recipe-images/8.jpg', prompt: '结合我今天的摄入和饮食目标，推荐一顿训练后的餐食。' }
+]
 const draft = ref(''), sending = ref(false), historyOpen = ref(false), loadError = ref(''), bottomId = ref('conversation-end'), conversationScrollTop = ref(0), editingId = ref(''), editingText = ref(''), loadedRoleId = ref('')
 const localMode = ref(false), localRecipes = ref([]), localLoading = ref(false), localError = ref(''), selectedRecipe = ref(null)
 const privacyOpen = ref(false)
+function openDraftRecipe(){const card=draftKitchenMatch.value;if(card)go('detail?id='+card.id)}
+const draftKitchenMatch=computed(()=>atlasIntent(draft.value))
 const pendingRecipeQuery = ref(''), draftBusy = ref(false)
 const photoBusy = ref(false), photoError = ref(''), photoNeedsSetup = ref(false)
 
@@ -123,8 +177,18 @@ function bindActionProposals(blocks) {
   })
 }
 function historyForApi() { return messages.value.slice(-12).map(item => item.role === 'user' ? { role: 'user', content: safeText(item.content, 1000) } : { role: 'assistant', content: safeText(item.blocks?.filter(x => x.type === 'text').map(x => x.content).join('\n'), 1000) }).filter(x => x.content) }
+const hasLeftover = memory => memory?.source==='leftover'
+const showSavedMeal = computed(()=>{
+  const question = [...messages.value].reverse().find(m=>m.role==='user')?.content || ''
+  return /下一餐|下顿|下一顿|吃什么|吃啥|剩菜|留餐|怎么搭配|推荐.*餐|这顿|这餐/.test(question) && !/(不要|不想|不吃|不用|不要用|别用).{0,5}(剩菜|留餐)/.test(question)
+})
+const savedMessageId = computed(()=>{
+  const last = messages.value[messages.value.length-1]
+  return showSavedMeal.value && last?.role==='assistant' && last.contextSnapshot?.memories?.some(hasLeftover) ? last.id : null
+})
 function requestContext() {
   const context = buildAiContext()
+  if (!showSavedMeal.value) context.memories = context.memories.filter(m=>!hasLeftover(m))
   const date = todayDate()
   context.energyInput = energyInput(date)
   context.actualFoods = actualFoods(date, getPlanEntries(), readActualMeals(), readWellness().days[date] || { foods: [] })
@@ -188,14 +252,24 @@ async function send(message, { appendUser = true } = {}) {
       return
     }
     const context = requestContext()
+    const recallTaste = /(?:平时|平常|通常|记得|喜欢|偏爱|爱吃|喜好|偏好|口味|常吃)/.test(text) &&
+      /(?:喜欢吃什么|爱吃什么|常吃什么|平时吃什么|什么口味|哪些口味|口味偏好|我的口味|饮食偏好)/.test(text) &&
+      !/(?:推荐|安排|换一道|怎么做|做法|下一餐|明天|今晚|今天|这顿|帮我选)/.test(text)
+    const question = recallTaste ? '根据我之前吃过的食物和主动反馈，回答口味问题。只概括有记录的喜好与不喜欢，区分推测，不列菜单。用户问题：'+text.slice(0,400) : text
     const { result: response } = await withGuestCredential(true, credential => api('/ai/workbench',
-      { message: text, history: historyForApi().slice(0, -1), context, temporaryRecommendation: temporaryRecommendation() },
+      { message: question, history: historyForApi().slice(0, -1), context, temporaryRecommendation: temporaryRecommendation() },
       { headers: { Authorization: `Bearer ${credential}`, 'X-Shiguang-Features': 'recipe-discovery' } }))
     if (!stillActive()) return
     const discovery = response?.blocks?.find(block => block?.type === 'recipe_discovery')?.data?.query
     let blocks = bindActionProposals(normalizeBlocks(response)).filter(block => block.type !== 'recipe_discovery')
     let source = response?.source === 'AI' ? 'AI' : 'RULE_FALLBACK'
     let responseType = response?.responseType
+    if (recallTaste && (source !== 'AI' || blocks.some(b=>b.content==='我找到了几道菜，点开就能看做法。'))) {
+      const notes = context.memories.filter(m=>m.type==='PREFERENCE' || m.source==='meal_history').map(m=>m.content)
+      blocks = [{type:'text',content:notes.length ? '从你的反馈和记录来看，'+notes.join('；') : '目前还没有足够的口味记录。你可以在菜谱详情标记喜欢或不喜欢。'}]
+      source = 'RULE_FALLBACK'
+      responseType = 'CONVERSATION'
+    }
     if (typeof discovery === 'string' && discovery.trim()) {
       if (hasAiKey()) {
         try {
@@ -374,14 +448,15 @@ async function loadLocal() {
   if (localLoading.value) return
   localLoading.value = true; localError.value = ''; localRecipes.value = []
   try {
-    const profile = getProfile(), stock = readHousehold().stock || {}
+    const profile = getProfile(), {stock, priority} = stockSignals(readHousehold())
     const ingredients = Object.keys(stock).map(Number).filter(id => Number.isInteger(id) && id > 0 && stock[id] > 0)
     if (!ingredients.length) return
+    const taste = tasteProfile(profile)
     const results = await previewRecommendationPreference({
-      query: { servings: profile.servings, ingredients, tools: profile.tools, avoid: profile.avoid, stockGrams: stock, priorityIngredients: [] },
-      temporary: temporaryRecommendation(), likedIngredients: profile.likes || [],
+      query: { servings: profile.servings, ingredients, tools: profile.tools, avoid: profile.avoid, stockGrams: stock, priorityIngredients: priority.slice(0,100) },
+      temporary: temporaryRecommendation(), likedIngredients: taste.likes,
       dislikedIngredients: profile.dislikes || [], recentRecipeIds: recentViews(), goal: effectiveGoal(todayDate()) })
-    localRecipes.value = results.slice(0, 6).map(({ recipe: item }) => ({ id: item.dish.id, title: item.dish.title,
+    localRecipes.value = results.filter(({recipe})=>!taste.disliked.has(recipe.dish.id)).slice(0, 6).map(({ recipe: item }) => ({ id: item.dish.id, title: item.dish.title,
       intro: item.dish.intro, minutes: item.dish.minutes, servings: profile.servings,
       matchPercent: item.percent, reason: item.missing.length
         ? `会用到冰箱里的食材，还缺${item.missing.length}项；已按当前推荐偏好排序`
@@ -409,7 +484,40 @@ function consumeHandoff() {
   if (!draft.value) { draft.value = ''; return }
   toast('已带入菜谱，确认后点发送')
 }
-onShow(() => { load(); if (localMode.value) loadLocal(); consumeHandoff() })
+// #ifdef H5
+const desktop = useDesktopWorkspace(1240), desktopSnapshot = ref(null), aiConfigured = ref(false)
+function prepareDesktopPrompt(prompt) {
+  if (sending.value || photoBusy.value) return
+  localMode.value=false
+  if (draft.value.trim()) {
+    const combined = draft.value.trim()+'\n'+prompt
+    if (combined.length > 500) { toast('当前问题已接近 500 字，请先修改'); return }
+    draft.value=combined
+  } else draft.value=prompt
+}
+function startDesktopConversation() {
+  if (draft.value.trim()) { toast('请先发送或清空正在编辑的问题'); return }
+  if (sending.value || photoBusy.value) return
+  newConversation()
+  localMode.value=false
+}
+function switchDesktopConversation(id) {
+  if (id === conversationId.value) { localMode.value=false; return }
+  if (draft.value.trim()) { toast('请先发送或清空正在编辑的问题'); return }
+  if (sending.value || photoBusy.value) return
+  openConversation(id)
+  localMode.value=false
+}
+// #endif
+onShow(() => {
+  load()
+  // #ifdef H5
+  try { desktopSnapshot.value=inventoryOverview(readHousehold()) } catch { desktopSnapshot.value=null }
+  try { aiConfigured.value=hasAiKey() } catch { aiConfigured.value=false }
+  // #endif
+  if (localMode.value) loadLocal()
+  consumeHandoff()
+})
 </script>
 
 <style scoped>
@@ -448,4 +556,22 @@ onShow(() => { load(); if (localMode.value) loadLocal(); consumeHandoff() })
 /* #ifdef MP-WEIXIN */
 .workbench { height: calc(100vh - 100rpx - env(safe-area-inset-bottom)); min-height: 0 }
 /* #endif */
+
+
+.workbench .mode-tabs { background:#e9eee1; border-radius:23rpx; padding:7rpx }
+.workbench .mode-tabs button.active,.workbench .send:not([disabled]) { background:#245741; color:white; border-radius:18rpx }
+.conversation .welcome { padding:0 0 30rpx; text-align:left; max-width:100% }
+.ask-hero { position:relative; overflow:hidden; background:#28563e; border-radius:32rpx }
+.ask-photo { position:absolute; right:0; width:47%; height:100% }
+.ask-caption { position:relative; padding:38rpx 28rpx; background:linear-gradient(90deg,#24543e 53%,transparent 95%) }
+.ask-caption .welcome-title { color:#fffcef; font-size:35rpx; line-height:1.4 }
+.ask-caption .welcome-copy { width:58%; margin:14rpx 0 0; color:#e5f0dd; font-size:25rpx }
+.ask-label { margin:30rpx 4rpx 18rpx; color:#766d5f; font-size:24rpx }
+.ask-idea { display:flex; align-items:center; gap:20rpx; margin:14rpx 0; padding:16rpx; background:#fffefa; border-radius:26rpx; border:1px solid #eee7da; line-height:1.5; text-align:left }
+.ask-thumb { width:98rpx; height:98rpx; flex:none; border-radius:20rpx }
+.ask-text { font-size:29rpx; font-weight:650; color:#294533 }
+.ask-sub { font-size:23rpx; font-weight:400; color:#766d61; margin-top:4rpx }
+.ask-arrow { margin-left:auto; color:#447558; padding:0 10rpx; font-size:34rpx }
+
+.atlas-intent{display:flex;align-items:center;gap:12rpx;flex-wrap:wrap;margin-bottom:9rpx;color:#665d4d;font-size:23rpx}.atlas-intent .small{margin:0;padding:6rpx 16rpx;background:#eef2e4;color:#315d42}.idea-letter{display:grid;place-items:center;background:#edf0df;color:#45634d;font-weight:650}
 </style>
